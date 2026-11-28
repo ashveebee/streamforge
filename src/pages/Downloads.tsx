@@ -3,7 +3,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { ArrowDown, ArrowUp, CircleAlert, Download, Gauge, HardDrive, LoaderCircle, Pause, Play, Trash2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useClientItem, useClientLimits, useClientPause, useClients, useHasClients, type ClientItem, type ClientView, type ItemState, type ItemSummary } from '@/hooks/useClients';
-import { bytes, duration, relative, speed } from '@/lib/format';
+import { bytes, duration, num, relative, speed } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -167,7 +167,7 @@ function ClientCard({ c }: { c: ClientView }) {
                     onClick={() => setFilter(f)}
                     className={cn('rounded-lg border px-2.5 py-1 text-xs capitalize transition', filter === f ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-4 hover:text-ink-2')}
                   >
-                    {t(`library.dl.filters.${f}`)} <span className="tabular text-ink-4">{n}</span>
+                    {t(`library.dl.filters.${f}`)} <span className="tabular text-ink-4">{num(n)}</span>
                   </button>
                 );
               })}
@@ -177,7 +177,7 @@ function ClientCard({ c }: { c: ClientView }) {
             ) : (
               <ul className="max-h-[560px] divide-y divide-line overflow-y-auto">{items.map((i) => <ItemRow key={i.id} c={c} i={i} />)}</ul>
             )}
-            {inFilter > items.length && <p className="mt-2 text-xs text-ink-4">{t('library.dl.showingSome', { shown: items.length, total: inFilter })}</p>}
+            {inFilter > items.length && <p className="mt-2 text-xs text-ink-4">{t('library.dl.showingSome', { shown: num(items.length), total: num(inFilter) })}</p>}
             {pause.error && <p className="mt-2 text-xs text-bad">{(pause.error as Error).message}</p>}
           </>
         )}

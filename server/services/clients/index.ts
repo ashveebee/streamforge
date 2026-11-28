@@ -77,12 +77,13 @@ interface State {
   latencyMs?: number;
   failures: number;
   alerted: boolean;
-  inFlight?: Promise<void>;
   /** Current gap between samples; grows while the client is slow or failing. */
   intervalMs: number;
   nextAt: number;
 }
 const state = new Map<string, State>();
+/* Kept apart from `state`, which is reset when a client is edited, so a sample still running against the old settings is still waited for. */
+const running = new Map<string, Promise<void>>();
 const history: { t: number; down: number; up: number }[] = [];
 const SAMPLE_MS = config.clientSampleIntervalMs;
 const MAX_BACKOFF_MS = Math.max(SAMPLE_MS, 5 * 60_000);
@@ -122,6 +123,7 @@ export function pickShown(items: ClientItem[], limit = ITEM_LIMIT): ClientItem[]
 }
 
 async function run(c: ClientConfig, s: State) {
+  const startedAt = Date.now();
   const started = performance.now();
   s.lastCheck = new Date().toISOString();
   let ok = false;
@@ -151,14 +153,18 @@ async function run(c: ClientConfig, s: State) {
   const took = performance.now() - started;
   // Back off when the client failed or took longer than the interval; return to normal once it answers quickly.
   s.intervalMs = ok && took <= SAMPLE_MS ? SAMPLE_MS : Math.min(s.intervalMs * 2, MAX_BACKOFF_MS);
-  s.nextAt = Date.now() + s.intervalMs;
+  // Counted from the start, so a healthy client keeps a steady cadence; a backed-off one always waits a full interval after finishing.
+  s.nextAt = s.intervalMs === SAMPLE_MS ? startedAt + SAMPLE_MS : Date.now() + s.intervalMs;
 }
 
 /** Samples a client unless a sample is already running, in which case it waits for that one. */
 function sampleOne(c: ClientConfig): Promise<void> {
-  const s = stateFor(c.id);
-  if (!s.inFlight) s.inFlight = run(c, s).finally(() => (s.inFlight = undefined));
-  return s.inFlight;
+  let p = running.get(c.id);
+  if (!p) {
+    p = run(c, stateFor(c.id)).finally(() => running.delete(c.id));
+    running.set(c.id, p);
+  }
+  return p;
 }
 
 function tick() {
@@ -166,8 +172,7 @@ function tick() {
   for (const id of state.keys()) if (!list.some((c) => c.id === id)) state.delete(id);
   const now = Date.now();
   for (const c of list) {
-    const s = stateFor(c.id);
-    if (!s.inFlight && now >= s.nextAt) void sampleOne(c);
+    if (!running.has(c.id) && now >= stateFor(c.id).nextAt) void sampleOne(c);
   }
 }
 
@@ -180,7 +185,7 @@ function record() {
 
 export function startClientSampler() {
   tick();
-  setInterval(tick, Math.min(1000, SAMPLE_MS)).unref();
+  setInterval(tick, 250).unref();
   setInterval(record, SAMPLE_MS).unref();
 }
 
@@ -220,7 +225,7 @@ export async function refreshClient(id: string) {
   const c = getClient(id);
   if (!c) return;
   // A sample that started before the action may not include it, so let it finish and take a fresh one.
-  await state.get(id)?.inFlight;
+  await running.get(id);
   await sampleOne(c);
 }
 
