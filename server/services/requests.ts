@@ -505,6 +505,11 @@ export async function titleRequests(type: RequestType, tmdbId: number) {
   return presentAll(select('WHERE type = ? AND tmdb_id = ? ORDER BY id DESC LIMIT 20', type, tmdbId));
 }
 
+/** One person's latest requests, newest first (raw, for recommendations). */
+export function recentRequestsOf(userId: string, take = 5) {
+  return select('WHERE user_id = ? ORDER BY id DESC LIMIT ?', userId, take).map((r) => ({ type: r.type, tmdbId: r.tmdb_id, title: r.title, status: r.status }));
+}
+
 /** Seasons with an open request, for a series page. */
 export function requestedSeasons(tmdbId: number) {
   const out = new Set<number>();

@@ -71,6 +71,8 @@ export const useServiceConfig = () =>
         moonfin?: { openIn: 'web' | 'app'; web?: string };
         /** Where requests go: Seerr, or Silo's own request system. */
         requests?: 'seerr' | 'silo' | 'streamforge';
+        /** The Discover page has a source (TMDB key or Seerr) and this person can request. */
+        discover?: boolean;
       }>('/config'),
     staleTime: Infinity,
   });

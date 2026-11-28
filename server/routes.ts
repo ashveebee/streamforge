@@ -44,6 +44,8 @@ import { setAlertPercent, storageForecast } from './services/storage.js';
 import { prowlarrOverview } from './services/prowlarr.js';
 import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
+import { discoverHome, discoverySource, genrePage, row as discoverRow, ROWS as DISCOVER_ROWS } from './services/discover.js';
+import { describeTmdb, testTmdbKey, updateTmdb } from './services/tmdb.js';
 import { can4k, cancel, createRequest, importFromSeerr, knownPeople, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
 import { addUserPushSubscription, hasUserPushSubscription, pushPublicKey, removeUserPushSubscription, userPushDevices } from './services/notify.js';
 import { infinidiskOverview } from './services/infinidisk.js';
@@ -56,7 +58,7 @@ api.use(requireArea);
 
 /* --------------------------------- core --------------------------------- */
 
-api.get('/config', (req, res) => {
+api.get('/config', async (req, res) => {
   res.json({
     // Sonarr/Radarr count as configured when any instance is set up.
     services: Object.fromEntries(
@@ -86,6 +88,8 @@ api.get('/config', (req, res) => {
     moonfin: moonfinClientConfig(),
     /** Where requests go: Seerr, or Silo's own requests. Absent when neither is set up. */
     requests: knownRequestSource(),
+    /** Discovery pages: a TMDB key or Seerr, and the person can request. */
+    discover: (!!req.session?.isAdmin || canSee(req, 'requests')) && (await discoverySource()) !== undefined,
   });
 });
 api.get('/health', (req, res) => res.set('Cache-Control', 'no-store').json(healthSnapshot((kind) => canSee(req, kind))));
@@ -818,6 +822,63 @@ const requestSettingsView = async () => ({
 });
 
 api.get('/requests/settings', requireAdmin, handle(null, requestSettingsView));
+
+/* ------------------------------- discovery ------------------------------- */
+
+const tmdbBody = z
+  .object({ key: z.string().trim().min(16).max(400).nullable().optional(), language: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/).optional(), region: z.string().regex(/^[A-Za-z]{2}$/).nullable().optional() })
+  .strict();
+api.get('/requests/tmdb', requireAdmin, (_req, res) => {
+  res.json(describeTmdb());
+});
+api.put(
+  '/requests/tmdb',
+  requireAdmin,
+  handle(null, async (req) => {
+    const b = tmdbBody.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid settings');
+    if (b.data.key) {
+      try {
+        await testTmdbKey(b.data.key);
+      } catch (err) {
+        throw new HttpError(400, `TMDB didn’t accept that key: ${(err as Error).message}`);
+      }
+    }
+    const out = updateTmdb(b.data);
+    audit(req, `[requests] TMDB ${b.data.key ? 'key saved' : b.data.key === null ? 'key removed' : 'settings changed'}`);
+    return out;
+  }),
+);
+
+const canDiscover = (req: Request) => !!req.session!.isAdmin || canSee(req, 'requests');
+const ROW_IDS = new Set<string>(DISCOVER_ROWS);
+const pageOf = (req: Request) => Math.max(1, Math.min(500, Number(req.query.page) || 1));
+api.get(
+  '/discover',
+  handle(null, async (req) => {
+    if (!canDiscover(req)) throw new HttpError(403, 'Discovery isn’t available to your account.', 'forbidden');
+    return { ...(await discoverHome(ctxOf(req.session!))), canRequest: !!(await requestSource()) };
+  }),
+);
+api.get(
+  '/discover/row/:id',
+  handle(null, async (req) => {
+    if (!canDiscover(req)) throw new HttpError(403, 'Discovery isn’t available to your account.', 'forbidden');
+    const id = String(req.params.id);
+    if (!ROW_IDS.has(id)) throw new HttpError(404, 'Unknown list', 'not_found');
+    return discoverRow(ctxOf(req.session!), id as (typeof DISCOVER_ROWS)[number], pageOf(req));
+  }),
+);
+api.get(
+  '/discover/genre/:type/:id',
+  handle(null, async (req) => {
+    if (!canDiscover(req)) throw new HttpError(403, 'Discovery isn’t available to your account.', 'forbidden');
+    const type = String(req.params.type);
+    const id = Number(req.params.id);
+    if ((type !== 'movie' && type !== 'tv') || !Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid genre');
+    return genrePage(ctxOf(req.session!), type, id, pageOf(req));
+  }),
+);
 api.put(
   '/requests/settings',
   requireAdmin,

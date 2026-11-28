@@ -1,0 +1,151 @@
+import { readPref, writePref } from '../lib/db.js';
+import { cache } from '../lib/cache.js';
+import { requestJson, buildUrl } from '../lib/http.js';
+import { keyHint } from '../settings.js';
+
+/*
+ * The Movie Database (TMDB), for discovery pages and richer title pages
+ * when there's no Seerr. Needs a free TMDB API key (v3 key or v4 read access
+ * token), set in Settings → Requests → Discovery. Results are cached.
+ */
+
+const API = 'https://api.themoviedb.org/3';
+const IMG = 'https://image.tmdb.org/t/p';
+
+export interface TmdbSettings {
+  key?: string;
+  /** e.g. en-US: titles and overviews in this language where TMDB has them. */
+  language: string;
+  /** e.g. GB: release dates and "upcoming" for this country. */
+  region?: string;
+}
+
+const PREF = 'tmdb';
+export const tmdbSettings = (): TmdbSettings => ({ language: 'en-US', ...readPref<Partial<TmdbSettings>>(PREF, {}) });
+export const tmdbReady = () => !!tmdbSettings().key;
+
+export function describeTmdb() {
+  const s = tmdbSettings();
+  return { keySet: !!s.key, keyHint: s.key ? keyHint(s.key) : undefined, language: s.language, region: s.region };
+}
+
+export function updateTmdb(patch: { key?: string | null; language?: string; region?: string | null }) {
+  const cur = tmdbSettings();
+  const next: TmdbSettings = { ...cur };
+  if (patch.key === null) delete next.key;
+  else if (patch.key) next.key = patch.key.trim();
+  if (patch.language) next.language = patch.language;
+  if (patch.region === null || patch.region === '') delete next.region;
+  else if (patch.region) next.region = patch.region.toUpperCase();
+  writePref(PREF, next);
+  cache.delete('tmdb:');
+  return describeTmdb();
+}
+
+/** A v4 read access token is a long JWT and goes in a header; a v3 key goes in the query. */
+function auth(key: string): { headers: Record<string, string>; query: Record<string, string> } {
+  return key.startsWith('eyJ') ? { headers: { Authorization: `Bearer ${key}` }, query: {} } : { headers: {}, query: { api_key: key } };
+}
+
+export function tmdb<T>(path: string, query: Record<string, string | number | undefined> = {}, key = tmdbSettings().key) {
+  if (!key) throw new Error('No TMDB API key');
+  const s = tmdbSettings();
+  const a = auth(key);
+  return requestJson<T>(buildUrl(API, path, { language: s.language, ...a.query, ...query }), { headers: a.headers, service: 'tmdb' });
+}
+
+/** Checks a key before it's saved. */
+export async function testTmdbKey(key: string) {
+  await tmdb<{ images?: unknown }>('/configuration', {}, key.trim());
+  return { ok: true };
+}
+
+/* --------------------------------- shapes --------------------------------- */
+
+export interface TmdbListItem {
+  id: number;
+  media_type?: 'movie' | 'tv' | 'person';
+  title?: string;
+  name?: string;
+  release_date?: string;
+  first_air_date?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  overview?: string;
+  vote_average?: number;
+  genre_ids?: number[];
+}
+
+export interface TmdbPage {
+  page: number;
+  total_pages: number;
+  results: TmdbListItem[];
+}
+
+export const img = (path: string | null | undefined, size: string) => (path ? `${IMG}/${size}${path}` : undefined);
+
+export const cached = <T>(key: string, ttlMs: number, fn: () => Promise<T>) => cache.get(`tmdb:${tmdbSettings().language}:${key}`, ttlMs, fn);
+
+export function genres(type: 'movie' | 'tv') {
+  return cached(`genres:${type}`, 24 * 3600_000, async () => (await tmdb<{ genres: { id: number; name: string }[] }>(`/genre/${type}/list`)).genres);
+}
+
+/* ------------------------------ title details ------------------------------ */
+
+interface TmdbDetails {
+  id: number;
+  title?: string;
+  name?: string;
+  tagline?: string;
+  overview?: string;
+  release_date?: string;
+  first_air_date?: string;
+  runtime?: number;
+  episode_run_time?: number[];
+  vote_average?: number;
+  genres?: { name: string }[];
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  status?: string;
+  networks?: { name: string }[];
+  production_companies?: { name: string }[];
+  credits?: { cast?: { name: string; character?: string; profile_path?: string | null }[] };
+  videos?: { results?: { site?: string; key?: string; type?: string; name?: string }[] };
+  external_ids?: { tvdb_id?: number | null; imdb_id?: string | null };
+  imdb_id?: string;
+  seasons?: { season_number: number; episode_count?: number; name?: string; air_date?: string }[];
+  recommendations?: TmdbPage;
+}
+
+/**
+ * A title's details in the same (camel-case) shape Seerr returns, so title
+ * pages can use TMDB directly when there's no Seerr. Includes recommendations.
+ */
+export async function titleDetails(type: 'movie' | 'tv', id: number) {
+  const d = await cached(`details:${type}:${id}`, 6 * 3600_000, () =>
+    tmdb<TmdbDetails>(`/${type}/${id}`, { append_to_response: 'credits,videos,external_ids,recommendations' }),
+  );
+  return {
+    id: d.id,
+    title: d.title,
+    name: d.name,
+    tagline: d.tagline,
+    overview: d.overview,
+    releaseDate: d.release_date,
+    firstAirDate: d.first_air_date,
+    runtime: d.runtime,
+    episodeRunTime: d.episode_run_time,
+    voteAverage: d.vote_average,
+    genres: d.genres,
+    posterPath: d.poster_path ?? undefined,
+    backdropPath: d.backdrop_path ?? undefined,
+    status: d.status,
+    networks: d.networks,
+    productionCompanies: d.production_companies,
+    credits: { cast: d.credits?.cast?.map((c) => ({ name: c.name, character: c.character, profilePath: c.profile_path ?? undefined })) },
+    relatedVideos: d.videos?.results?.map((v) => ({ site: v.site, key: v.key, type: v.type, name: v.name })),
+    externalIds: { tvdbId: d.external_ids?.tvdb_id ?? undefined, imdbId: d.external_ids?.imdb_id ?? d.imdb_id ?? undefined },
+    seasons: d.seasons?.map((s) => ({ seasonNumber: s.season_number, episodeCount: s.episode_count, name: s.name, airDate: s.air_date })),
+    recommendations: (d.recommendations?.results ?? []).filter((r) => r.media_type !== 'person'),
+  };
+}

@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { Activity, BarChart3, History, Images, Inbox, Download, LayoutDashboard, Newspaper, Stethoscope, LogOut, PanelLeftClose, PanelLeftOpen, PlayCircle, ScrollText, Search, Settings, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Activity, BarChart3, Compass, History, Images, Inbox, Download, LayoutDashboard, Newspaper, Stethoscope, LogOut, PanelLeftClose, PanelLeftOpen, PlayCircle, ScrollText, Search, Settings, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUpdates } from '@/hooks/useUpdates';
 import { useCanSee, useHealth, useJellyfinServers, useMainServer, useNowPlaying, useSeerr, useServiceConfig } from '@/hooks/queries';
@@ -178,6 +178,7 @@ export function Sidebar({
             ) : undefined
           }
         />}
+        {config.data?.discover && <NavItem to="/discover" icon={Compass} label={t('req.discover.nav')} collapsed={collapsed} onNavigate={onNavigate} />}
         <NavItem to="/digest" icon={Newspaper} label={t('nav.thisWeek')} collapsed={collapsed} onNavigate={onNavigate} />
         {canSee('stats') && <NavItem to="/stats" icon={BarChart3} label={t('nav.stats')} collapsed={collapsed} onNavigate={onNavigate} />}
         {user?.isAdmin && <NavItem to="/history" icon={History} label={t('nav.watchHistory')} collapsed={collapsed} onNavigate={onNavigate} />}
