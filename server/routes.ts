@@ -46,6 +46,7 @@ import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
 import { discoverHome, discoverySource, genrePage, row as discoverRow, ROWS as DISCOVER_ROWS } from './services/discover.js';
 import { describeTmdb, testTmdbKey, updateTmdb } from './services/tmdb.js';
+import { account as localAccountOf, accountSettings, createInvite, listAccounts, listInvites, removeAccount, rename as renameAccount, revokeInvite, setDisabled as setAccountDisabled, updateAccountSettings } from './services/accounts.js';
 import { can4k, cancel, createRequest, importFromSeerr, knownPeople, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
 import { addUserPushSubscription, hasUserPushSubscription, pushPublicKey, removeUserPushSubscription, userPushDevices } from './services/notify.js';
 import { infinidiskOverview } from './services/infinidisk.js';
@@ -670,7 +671,16 @@ api.post(
 
 /* ---------------------------------- me ---------------------------------- */
 
-api.get('/me/overview', handle('jellyfin', (req) => myOverview(ctxOf(req.session!), req.session!.serverToken, req.session!.userName)));
+api.get(
+  '/me/overview',
+  handle(null, (req) => {
+    const s = req.session!;
+    // StreamForge accounts have no media server identity: nothing to continue watching, no history by name.
+    if (s.method === 'local') return myOverview(ctxOf(s), undefined, '', true);
+    if (!mediaReady()) throw new HttpError(404, 'No media server', 'not_configured');
+    return myOverview(ctxOf(s), s.serverToken, s.userName);
+  }),
+);
 api.get('/me/requests', handle(null, (req) => myRequests(ctxOf(req.session!))));
 
 
@@ -716,7 +726,7 @@ api.get(
   handle(null, async (req) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
     if (q.length < 2) return { library: [], managed: [], discover: [], canRequest: false, canAdd: false };
-    return search(ctxOf(req.session!), q, (a) => canSee(req, a as never), !!req.session!.isAdmin);
+    return search(ctxOf(req.session!), q, (a) => canSee(req, a as never), !!req.session!.isAdmin, req.session!.method === 'local');
   }),
 );
 
@@ -739,6 +749,7 @@ api.post(
     const b = requestBody.safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, 'Invalid request');
     const s = req.session!;
+    if (s.method === 'local' && source !== 'streamforge') throw new HttpError(409, 'StreamForge accounts can make requests when StreamForge’s own requests are in use. Ask an admin.', 'conflict');
     const r =
       source === 'streamforge'
         ? await createRequest({ id: s.userId, name: s.userName, isAdmin: !!s.isAdmin }, { type: b.data.mediaType, tmdbId: b.data.tmdbId, tvdbId: b.data.tvdbId, seasons: b.data.seasons, is4k: b.data.is4k })
@@ -822,6 +833,91 @@ const requestSettingsView = async () => ({
 });
 
 api.get('/requests/settings', requireAdmin, handle(null, requestSettingsView));
+
+/* -------------------------- StreamForge accounts -------------------------- */
+
+const accountsView = () => ({ settings: accountSettings(), accounts: listAccounts(), invites: listInvites() });
+const endSessionsOf = (userId: string) => {
+  for (const s of sessions.forUser(userId)) sessions.destroy(s.id);
+};
+const accountParam = (req: Request) => {
+  const id = String(req.params.id);
+  if (!/^sf-[a-f0-9]{16}$/.test(id)) throw new HttpError(400, 'Invalid account');
+  return id;
+};
+
+api.get('/accounts', requireAdmin, handle(null, async () => accountsView()));
+api.put(
+  '/accounts/settings',
+  requireAdmin,
+  handle(null, async (req) => {
+    const b = z.object({ signIn: z.boolean() }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid settings');
+    updateAccountSettings(b.data);
+    // Switching accounts off signs every StreamForge account out.
+    if (!b.data.signIn) for (const a of listAccounts()) endSessionsOf(a.id);
+    audit(req, `[accounts] StreamForge accounts ${b.data.signIn ? 'allowed to sign in' : 'switched off'}`);
+    return accountsView();
+  }),
+);
+api.post(
+  '/accounts/invites',
+  requireAdmin,
+  handle(null, async (req) => {
+    const b = z.object({ note: z.string().max(80).optional(), days: z.number().int().min(1).max(30).optional() }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid invite');
+    const inv = createInvite({ ...b.data, by: req.session!.userName });
+    audit(req, `[accounts] invite link created${b.data.note ? ` for “${b.data.note}”` : ''} (expires ${inv.expiresAt.slice(0, 10)})`);
+    return { ...inv, ...accountsView() };
+  }),
+);
+api.delete(
+  '/accounts/invites/:id',
+  requireAdmin,
+  handle(null, async (req) => {
+    revokeInvite(String(req.params.id));
+    audit(req, '[accounts] invite link revoked');
+    return accountsView();
+  }),
+);
+api.put(
+  '/accounts/:id',
+  requireAdmin,
+  handle(null, async (req) => {
+    const id = accountParam(req);
+    const b = z.object({ disabled: z.boolean().optional(), name: z.string().max(80).optional() }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid change');
+    if (b.data.name !== undefined) renameAccount(id, b.data.name);
+    if (b.data.disabled !== undefined) {
+      const acc = setAccountDisabled(id, b.data.disabled);
+      if (b.data.disabled) endSessionsOf(id);
+      audit(req, `[accounts] ${acc.username} ${b.data.disabled ? 'disabled' : 'enabled'}`);
+    }
+    return accountsView();
+  }),
+);
+api.post(
+  '/accounts/:id/reset',
+  requireAdmin,
+  handle(null, async (req) => {
+    const id = accountParam(req);
+    const inv = createInvite({ accountId: id, days: 2, by: req.session!.userName });
+    audit(req, `[accounts] password reset link created for ${localAccountOf(id)?.username ?? id}`);
+    return { ...inv, ...accountsView() };
+  }),
+);
+api.delete(
+  '/accounts/:id',
+  requireAdmin,
+  handle(null, async (req) => {
+    const id = accountParam(req);
+    const name = localAccountOf(id)?.username ?? id;
+    removeAccount(id);
+    endSessionsOf(id);
+    audit(req, `[accounts] ${name} removed`);
+    return accountsView();
+  }),
+);
 
 /* ------------------------------- discovery ------------------------------- */
 

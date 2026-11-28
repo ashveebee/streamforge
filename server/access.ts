@@ -39,8 +39,24 @@ export function setMemberAccess(patch: Partial<MemberAccess>) {
 
 /** The areas a request's user may see, or null for "everything" (admins). */
 export function allowedAreas(req: Request): Set<Area> | null {
+  // StreamForge accounts (no media server account) can only ever make requests.
+  if (req.session?.method === 'local') return new Set<Area>(['requests']);
   return req.session?.isAdmin ? null : new Set(access.areas);
 }
+
+/*
+ * Everything a StreamForge account may call (below /api). Anything else is
+ * refused, so a new page or endpoint is closed to them until it's added here.
+ */
+const LOCAL_ALLOWED = [
+  /^\/config$/,
+  /^\/me\/(overview|requests)$/,
+  /^\/requests\/(me|push-key|push\/(subscribe|unsubscribe|status)|\d{1,10}\/cancel)$/,
+  /^\/discover(\/row\/[a-z-]{1,30}|\/genre\/(movie|tv)\/\d{1,10})?$/,
+  /^\/search(\/request)?$/,
+  /^\/media\/(movie|tv)\/\d{1,10}(\/seasons\/\d{1,4})?$/,
+];
+export const localMayCall = (path: string) => LOCAL_ALLOWED.some((re) => re.test(path));
 
 export function canSee(req: Request, area: Area) {
   const allowed = allowedAreas(req);
@@ -62,6 +78,10 @@ function areasFor(path: string): Area[] | undefined {
 
 /** Blocks members from areas they haven't been given. Use after requireAuth. */
 export function requireArea(req: Request, res: Response, next: NextFunction) {
+  if (req.session?.method === 'local' && !localMayCall(req.path)) {
+    res.status(403).json({ error: 'forbidden', message: 'This page isn’t available to your account.' });
+    return;
+  }
   const allowed = allowedAreas(req);
   const areas = allowed ? areasFor(req.path) : undefined;
   if (allowed && areas && !areas.some((a) => allowed.has(a))) {
