@@ -288,13 +288,13 @@ export function arrTarget(api: Api, kind: Kind, id: string, name: string): Targe
 
 export function prowlarrTarget(api: Api, id: string, name: string): Target {
   const sections: Section[] = [
+    // New indexers need Prowlarr's own per-site setup, so they're added there; these can be changed or removed.
+    rest(api, '/api/v1/indexer', { id: 'indexer', label: 'Indexers', create: false, query: { forceSave: 'true' } }),
     rest(api, '/api/v1/appprofile', {
       id: 'appprofile',
       label: 'Sync profiles',
       validate: (i) => (!String(i.name ?? '').trim() ? 'needs a name' : undefined),
     }),
-    // New indexers need Prowlarr's own per-site setup, so they're added there; these can be changed or removed.
-    rest(api, '/api/v1/indexer', { id: 'indexer', label: 'Indexers', create: false, query: { forceSave: 'true' } }),
     rest(api, '/api/v1/applications', { id: 'applications', label: 'Apps', create: false, query: { forceSave: 'true' } }),
   ];
   const tools: Record<string, Tool> = {

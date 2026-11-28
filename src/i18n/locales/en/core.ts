@@ -71,6 +71,7 @@ const en = {
     systemStatus: 'System Status',
     settings: 'Settings',
     rules: 'Rules',
+    configure: 'Configure apps',
     auditLog: 'Audit log',
     services: 'Services',
     search: 'Search',

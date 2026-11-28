@@ -67,6 +67,7 @@ case "$MODE" in
     shot digest      /digest      1440,1100
     shot rules       /rules       1440,900
     shot audit       /audit       1440,900
+    shot configure   "/configure?app=sonarr&section=qualityprofile" 1440,900
     shot bazarr      /bazarr      1440,1100
     shot buffering   /now-playing/buffering 1440,900
     shot title       /media/movie/1000 1440,1950

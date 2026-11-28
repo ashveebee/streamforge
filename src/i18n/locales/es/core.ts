@@ -68,6 +68,7 @@ const es: Core = {
     systemStatus: 'Estado del sistema',
     settings: 'Ajustes',
     rules: 'Reglas',
+    configure: 'Configurar apps',
     auditLog: 'Registro de auditoría',
     services: 'Servicios',
     search: 'Buscar',

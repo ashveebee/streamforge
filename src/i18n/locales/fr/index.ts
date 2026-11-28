@@ -2,6 +2,7 @@
 import type { Messages } from '../en';
 import core from './core';
 import admin from './admin';
+import cfg from './cfg';
 import kometa from './kometa';
 import library from './library';
 import media from './media';
@@ -11,6 +12,6 @@ import ui from './ui';
 import watch from './watch';
 import widgets from './widgets';
 
-const fr: Messages = { ...core, admin, kometa, library, media, sec, svc, ui, watch, widgets };
+const fr: Messages = { ...core, admin, cfg, kometa, library, media, sec, svc, ui, watch, widgets };
 
 export default fr;
