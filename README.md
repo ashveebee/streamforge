@@ -1,4 +1,18 @@
-# StreamForge
+<p align="center">
+  <img src="public/favicon.svg" alt="StreamForge logo" width="112" height="112">
+</p>
+
+<h1 align="center">StreamForge</h1>
+
+<div align="center">
+
+[![Latest release](https://img.shields.io/github/v/release/ashveebee/streamforge?sort=semver&display_name=tag&label=latest&logo=github)](https://github.com/ashveebee/streamforge/releases/latest)
+[![Latest pre-release](https://img.shields.io/github/v/release/ashveebee/streamforge?include_prereleases&sort=semver&display_name=tag&label=pre-release&logo=github)](https://github.com/ashveebee/streamforge/releases)
+[![Release date](https://img.shields.io/github/release-date/ashveebee/streamforge?label=released)](https://github.com/ashveebee/streamforge/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/ashveebee/streamforge/ci.yml?branch=main&label=ci&logo=githubactions&logoColor=white)](https://github.com/ashveebee/streamforge/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/ashveebee/streamforge)](LICENSE)
+
+</div>
 
 A modern control centre for a **Jellyfin, Plex, Emby or Silo** media server and the
 services around it: **Sonarr, Radarr, Lidarr, Readarr, Bazarr, Prowlarr, Seerr,
