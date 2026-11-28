@@ -108,6 +108,21 @@ const migrations = [
      event TEXT NOT NULL,
      data  TEXT NOT NULL
    );`,
+  // What each settings change replaced, so it can be undone (see services/configure).
+  `CREATE TABLE config_snapshots (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     at          INTEGER NOT NULL,
+     target      TEXT NOT NULL,
+     target_name TEXT NOT NULL,
+     app         TEXT NOT NULL,
+     user_name   TEXT,
+     summary     TEXT NOT NULL,
+     data        TEXT NOT NULL,
+     failed      TEXT,
+     undo_of     INTEGER,
+     undone_by   INTEGER
+   );
+   CREATE INDEX config_snapshots_target ON config_snapshots(target, at);`,
 ];
 
 /** Reads a JSON preference, or `fallback` when missing or unreadable. */

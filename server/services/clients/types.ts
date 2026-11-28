@@ -55,4 +55,49 @@ export interface ClientAdapter {
   item(id: string, action: ItemAction): Promise<void>;
   /** Bytes/s, 0 = unlimited. `up` is ignored by usenet clients. */
   setLimits(down: number, up: number): Promise<void>;
+  /** Categories, schedules and seeding limits, where the client supports them. */
+  settings?: ClientSettingsApi;
+}
+
+/* ------------------------------- settings ------------------------------- */
+
+/** A download category and where its files go. */
+export interface ClientCategory {
+  name: string;
+  savePath: string;
+}
+
+export type ScheduleDays = 'every' | 'weekdays' | 'weekends' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+/** Speed limits in bytes/s (0 = unlimited) and when the alternative limits apply. */
+export interface SpeedSettings {
+  downLimit: number;
+  upLimit: number;
+  altDownLimit: number;
+  altUpLimit: number;
+  schedule: { enabled: boolean; from: string; to: string; days: ScheduleDays };
+}
+
+/** When a finished torrent stops seeding. */
+export interface SeedingSettings {
+  ratioEnabled: boolean;
+  ratio: number;
+  timeEnabled: boolean;
+  minutes: number;
+  /** qBittorrent: what happens at the limit. Transmission always stops. */
+  action?: 'stop' | 'remove' | 'remove-data' | 'superseed';
+  /** Transmission counts minutes without activity, qBittorrent minutes seeding. */
+  timeMeaning: 'seeding' | 'idle';
+}
+
+/** The settings StreamForge can change in a client; each part is optional. */
+export interface ClientSettingsApi {
+  categories?: {
+    list(): Promise<ClientCategory[]>;
+    create(c: ClientCategory): Promise<void>;
+    update(c: ClientCategory): Promise<void>;
+    remove(name: string): Promise<void>;
+  };
+  speed?: { get(): Promise<SpeedSettings>; set(s: SpeedSettings): Promise<void> };
+  seeding?: { get(): Promise<SeedingSettings>; set(s: SeedingSettings): Promise<void> };
 }

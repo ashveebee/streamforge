@@ -1,5 +1,5 @@
 import { buildUrl, requestRaw, UpstreamError } from '../../lib/http.js';
-import type { ClientAdapter, ClientConfig, ItemState } from './types.js';
+import type { ClientAdapter, ClientConfig, ItemState, ScheduleDays } from './types.js';
 
 /* Transmission RPC. Handles the X-Transmission-Session-Id handshake. */
 
@@ -21,6 +21,42 @@ interface Torrent {
   labels?: string[];
   error: number;
   errorString?: string;
+}
+
+/* `alt-speed-time-day` is a bitmask: Sunday 1, Monday 2 … Saturday 64. */
+const TR_DAYS: [ScheduleDays, number][] = [
+  ['every', 127],
+  ['weekdays', 62],
+  ['weekends', 65],
+  ['sun', 1],
+  ['mon', 2],
+  ['tue', 4],
+  ['wed', 8],
+  ['thu', 16],
+  ['fri', 32],
+  ['sat', 64],
+];
+const minutesToHhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const hhmmToMinutes = (s: string) => {
+  const [h, m] = s.split(':').map(Number);
+  return Math.min(23, Math.max(0, h || 0)) * 60 + Math.min(59, Math.max(0, m || 0));
+};
+
+interface TrSession {
+  'speed-limit-down': number;
+  'speed-limit-down-enabled': boolean;
+  'speed-limit-up': number;
+  'speed-limit-up-enabled': boolean;
+  'alt-speed-down'?: number;
+  'alt-speed-up'?: number;
+  'alt-speed-time-enabled'?: boolean;
+  'alt-speed-time-begin'?: number;
+  'alt-speed-time-end'?: number;
+  'alt-speed-time-day'?: number;
+  seedRatioLimited?: boolean;
+  seedRatioLimit?: number;
+  'idle-seeding-limit-enabled'?: boolean;
+  'idle-seeding-limit'?: number;
 }
 
 export function transmission(c: ClientConfig): ClientAdapter {
@@ -93,6 +129,61 @@ export function transmission(c: ClientConfig): ClientAdapter {
       if (action === 'pause') await rpc('torrent-stop', { ids: ids(id) });
       else if (action === 'resume') await rpc('torrent-start', { ids: ids(id) });
       else await rpc('torrent-remove', { ids: ids(id), 'delete-local-data': action === 'remove-data' });
+    },
+    settings: {
+      speed: {
+        async get() {
+          const s = await rpc<TrSession>('session-get');
+          const kb = (on: boolean, v: number) => (on && v > 0 ? v * 1000 : 0);
+          return {
+            downLimit: kb(s['speed-limit-down-enabled'], s['speed-limit-down']),
+            upLimit: kb(s['speed-limit-up-enabled'], s['speed-limit-up']),
+            altDownLimit: (s['alt-speed-down'] ?? 0) * 1000,
+            altUpLimit: (s['alt-speed-up'] ?? 0) * 1000,
+            schedule: {
+              enabled: !!s['alt-speed-time-enabled'],
+              from: minutesToHhmm(s['alt-speed-time-begin'] ?? 0),
+              to: minutesToHhmm(s['alt-speed-time-end'] ?? 0),
+              days: TR_DAYS.find(([, v]) => v === s['alt-speed-time-day'])?.[0] ?? 'every',
+            },
+          };
+        },
+        async set(v) {
+          const k = (b: number) => Math.max(1, Math.round(b / 1000));
+          await rpc('session-set', {
+            'speed-limit-down-enabled': v.downLimit > 0,
+            'speed-limit-up-enabled': v.upLimit > 0,
+            ...(v.downLimit > 0 ? { 'speed-limit-down': k(v.downLimit) } : {}),
+            ...(v.upLimit > 0 ? { 'speed-limit-up': k(v.upLimit) } : {}),
+            'alt-speed-down': v.altDownLimit > 0 ? k(v.altDownLimit) : 0,
+            'alt-speed-up': v.altUpLimit > 0 ? k(v.altUpLimit) : 0,
+            'alt-speed-time-enabled': v.schedule.enabled,
+            'alt-speed-time-begin': hhmmToMinutes(v.schedule.from),
+            'alt-speed-time-end': hhmmToMinutes(v.schedule.to),
+            'alt-speed-time-day': TR_DAYS.find(([d]) => d === v.schedule.days)?.[1] ?? 127,
+          });
+        },
+      },
+      seeding: {
+        async get() {
+          const s = await rpc<TrSession>('session-get');
+          return {
+            ratioEnabled: !!s.seedRatioLimited,
+            ratio: s.seedRatioLimit ?? 0,
+            timeEnabled: !!s['idle-seeding-limit-enabled'],
+            minutes: s['idle-seeding-limit'] ?? 0,
+            timeMeaning: 'idle' as const,
+          };
+        },
+        async set(v) {
+          await rpc('session-set', {
+            seedRatioLimited: v.ratioEnabled,
+            seedRatioLimit: Math.max(0, v.ratio),
+            'idle-seeding-limit-enabled': v.timeEnabled,
+            'idle-seeding-limit': Math.max(1, Math.round(v.minutes)),
+          });
+        },
+      },
     },
     async setLimits(down, up) {
       await rpc('session-set', {
