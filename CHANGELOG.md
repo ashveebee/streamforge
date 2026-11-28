@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.2.2](https://github.com/ashveebee/streamforge/compare/v2.2.1...v2.2.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* **clients:** keep one sample per client across edits, steadier cadence ([7cea3ce](https://github.com/ashveebee/streamforge/commit/7cea3ceb39d7050bc4f660d81a04ffbdb37bbefb)), closes [#39](https://github.com/ashveebee/streamforge/issues/39)
+* **clients:** stop the sampler from overloading large qBittorrent instances ([26de39d](https://github.com/ashveebee/streamforge/commit/26de39d3fdcac76832ceed926d2ae0db8881aa00))
+* **clients:** stop the sampler from overloading large qBittorrent instances ([6291b87](https://github.com/ashveebee/streamforge/commit/6291b87e4d9c5ac86d6bed0bfd5b80d2a778f433)), closes [#39](https://github.com/ashveebee/streamforge/issues/39)
+
 ## [2.2.1](https://github.com/ashveebee/streamforge/compare/v2.2.0...v2.2.1) (2026-11-28)
 
 
