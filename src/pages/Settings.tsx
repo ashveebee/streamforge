@@ -45,6 +45,7 @@ import { SsoSection } from '@/components/settings/SsoSection';
 import { MoonfinSection } from '@/components/settings/MoonfinSection';
 import { KometaSection } from '@/components/settings/KometaSection';
 import { UpdatesSection } from '@/components/settings/UpdatesSection';
+import { RequestsSection } from '@/components/settings/RequestsSection';
 import { EmptyState, ErrorState } from '@/components/ui/States';
 import { PageLoader } from '@/components/ui/Loader';
 import { useT, type MessageKey } from '@/i18n';
@@ -556,6 +557,7 @@ function ServicesTab() {
                 </Fragment>
               );
             })}
+            {g.id === 'requests' && <RequestsSection />}
             {g.id === 'requests' && config.data?.requests === 'silo' && (
               <li className="px-1 text-[11px] leading-relaxed text-ink-4">
                 {t('settings.siloRequests')}

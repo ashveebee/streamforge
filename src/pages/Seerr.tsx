@@ -24,16 +24,24 @@ const SPLIT = [
 export default function SeerrPage() {
   const q = useSeerr();
   const t = useT();
-  const silo = useServiceConfig().data?.requests === 'silo';
+  const source = useServiceConfig().data?.requests;
+  const silo = source === 'silo';
   return (
     <>
       {/* With Silo's own requests, this page shows those instead of Seerr's. */}
       {silo ? (
         <PageHeader icon={<ServiceIcon id="silo" size={52} />} eyebrow="Silo" title={t('nav.requests')} description={t('library.requests.silo')} />
+      ) : source === 'streamforge' ? (
+        <PageHeader
+          icon={<span className="grid size-[52px] shrink-0 place-items-center rounded-2xl border border-line bg-white/[0.04]"><Inbox className="size-6 text-brand" /></span>}
+          eyebrow="StreamForge"
+          title={t('nav.requests')}
+          description={t('req.pageDescription')}
+        />
       ) : (
         <ServiceHeader id="seerr" />
       )}
-      <QueryState query={q} skeleton={<PageLoader label={t('library.requests.loading')} hint={t('library.requests.asking', { server: silo ? 'Silo' : 'Seerr' })} />}>
+      <QueryState query={q} skeleton={<PageLoader label={t('library.requests.loading')} hint={t('library.requests.asking', { server: silo ? 'Silo' : source === 'streamforge' ? 'Sonarr/Radarr' : 'Seerr' })} />}>
         {(d) => {
           const split = SPLIT.map((s) => ({ name: s.label, value: d.counts[s.key], color: s.color }));
           return (

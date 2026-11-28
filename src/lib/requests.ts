@@ -1,0 +1,125 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { currentSubscription, pushSupport } from '@/lib/push';
+
+/* StreamForge's own requests: settings, what the signed-in person can ask for, and personal alerts. */
+
+export type Who = 'admins' | 'trusted' | 'everyone';
+
+export interface RequestSettings {
+  mode: 'auto' | 'on' | 'off';
+  autoApprove: Who;
+  allow4k: Who | 'none';
+  trusted: string[];
+  quota: { movies: number; seasons: number; days: number };
+  routing: { radarr?: string; sonarr?: string; radarr4k?: string; sonarr4k?: string };
+}
+
+export interface RequestSettingsView {
+  settings: RequestSettings;
+  source?: 'seerr' | 'silo' | 'streamforge';
+  seerr: boolean;
+  instances: { id: string; kind: 'sonarr' | 'radarr'; name: string; primary: boolean }[];
+  people: { id: string; name: string }[];
+  count: number;
+}
+
+export interface Quota {
+  exempt: boolean;
+  days: number;
+  movies: { used: number; limit: number };
+  seasons: { used: number; limit: number };
+}
+
+export interface MyRequestOptions {
+  source?: string;
+  own: boolean;
+  quota?: Quota;
+  can4k?: { movie: boolean; tv: boolean };
+  pushDevices?: number;
+}
+
+export const useRequestSettings = () => useQuery({ queryKey: ['requests', 'settings'], queryFn: () => api<RequestSettingsView>('/requests/settings') });
+
+export function useSaveRequestSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: Partial<RequestSettings>) => api<RequestSettingsView>('/requests/settings', { method: 'PUT', body: patch }),
+    onSuccess: (d) => {
+      qc.setQueryData(['requests', 'settings'], d);
+      // Where requests go may have changed: the menu, search and title pages follow.
+      void qc.invalidateQueries({ queryKey: ['config'] });
+      void qc.invalidateQueries({ queryKey: ['seerr'] });
+      void qc.invalidateQueries({ queryKey: ['requests', 'me'] });
+    },
+  });
+}
+
+export function useImportSeerr() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ added: number; skipped: number; total: number }>('/requests/import-seerr', { method: 'POST', body: {} }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['requests'] });
+      void qc.invalidateQueries({ queryKey: ['seerr'] });
+    },
+  });
+}
+
+export const useMyRequestOptions = (enabled = true) => useQuery({ queryKey: ['requests', 'me'], queryFn: () => api<MyRequestOptions>('/requests/me'), enabled, staleTime: 30_000 });
+
+export function useCancelRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number | string) => api(`/requests/${id}/cancel`, { method: 'POST', body: {} }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['me'] });
+      void qc.invalidateQueries({ queryKey: ['seerr'] });
+      void qc.invalidateQueries({ queryKey: ['requests', 'me'] });
+      void qc.invalidateQueries({ queryKey: ['media'] });
+    },
+  });
+}
+
+/* ------------------------------ personal push ------------------------------ */
+
+async function subscription() {
+  const reg = await navigator.serviceWorker.ready;
+  const existing = await reg.pushManager.getSubscription();
+  if (existing) return existing;
+  const { publicKey } = await api<{ publicKey: string }>('/requests/push-key');
+  const pad = '='.repeat((4 - (publicKey.length % 4)) % 4);
+  const raw = atob((publicKey + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
+}
+
+/** Whether this device tells the signed-in person about their requests, and a switch for it. */
+export function usePersonalPush() {
+  const qc = useQueryClient();
+  const supported = pushSupport();
+  const status = useQuery({
+    queryKey: ['requests', 'push'],
+    enabled: supported.ok,
+    queryFn: async () => {
+      const sub = await currentSubscription();
+      if (!sub) return false;
+      return (await api<{ subscribed: boolean }>('/requests/push/status', { method: 'POST', body: { endpoint: sub.endpoint } })).subscribed;
+    },
+  });
+  const toggle = useMutation({
+    mutationFn: async (on: boolean) => {
+      if (on) {
+        if ((await Notification.requestPermission()) !== 'granted') throw new Error('denied');
+        const sub = await subscription();
+        const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+        await api('/requests/push/subscribe', { method: 'POST', body: { endpoint: json.endpoint, keys: json.keys } });
+      } else {
+        const sub = await currentSubscription();
+        if (sub) await api('/requests/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } });
+      }
+      return on;
+    },
+    onSuccess: (on) => qc.setQueryData(['requests', 'push'], on),
+  });
+  return { supported, on: !!status.data, toggle };
+}

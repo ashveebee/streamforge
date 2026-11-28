@@ -363,6 +363,8 @@ export interface SeerrRequest {
   modifiedBy?: string;
   createdAt: string;
   tmdbId?: number;
+  /** StreamForge's own requests: why it was declined. */
+  reason?: string;
 }
 
 export interface SeerrOverview {

@@ -45,7 +45,7 @@ import { prowlarrOverview } from './services/prowlarr.js';
 import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
 import { can4k, cancel, createRequest, importFromSeerr, knownPeople, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
-import { addUserPushSubscription, hasUserPushSubscription, removeUserPushSubscription, userPushDevices } from './services/notify.js';
+import { addUserPushSubscription, hasUserPushSubscription, pushPublicKey, removeUserPushSubscription, userPushDevices } from './services/notify.js';
 import { infinidiskOverview } from './services/infinidisk.js';
 import { bazarrOverview, bazarrSearch } from './services/bazarr.js';
 import { musicMissing, musicOverview, musicQueueRemove, musicSearch, type BookOrMusic } from './services/music.js';
@@ -69,7 +69,7 @@ api.get('/config', (req, res) => {
     ),
     // A service the user can't see counts as switched off for them.
     // With Silo's own requests, the Requests area is on even when Seerr itself is switched off.
-    enabled: Object.fromEntries(SERVICE_IDS.map((id) => [id, (isEnabled(id) || (id === 'seerr' && knownRequestSource() === 'silo')) && canSee(req, id)])),
+    enabled: Object.fromEntries(SERVICE_IDS.map((id) => [id, (isEnabled(id) || (id === 'seerr' && (knownRequestSource() === 'silo' || knownRequestSource() === 'streamforge'))) && canSee(req, id)])),
     instances: arrInstances()
       .filter((i) => canSee(req, i.kind))
       .map((i) => ({ id: i.id, kind: i.kind, name: i.name, primary: i.primary })),
@@ -771,6 +771,10 @@ api.post(
     return { ok: true };
   }),
 );
+
+api.get('/requests/push-key', (_req, res) => {
+  res.json({ publicKey: pushPublicKey() });
+});
 
 const personalPush = z.object({ endpoint: z.string().url().max(1000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }).optional(), device: z.string().max(80).optional() }).strict();
 api.post(

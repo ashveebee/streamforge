@@ -198,6 +198,17 @@ server.
 - **Stalled download cleanup.** When turned on (System page), downloads with no
   progress for a chosen time, and optionally ones the client reports as failed,
   are removed, blocklisted and searched for again. At most 10 per sweep.
+- **Requests without Seerr.** StreamForge has its own request system. People
+  ask for a movie, or for chosen seasons of a series, from search or a title
+  page. An admin approves it, or it's approved straight away for admins,
+  trusted people or everyone. StreamForge adds it to the right Sonarr or Radarr
+  (a separate one for 4K, if you like), monitoring only the seasons asked for.
+  It then follows the request through the download queue until the files are
+  there, and tells the person who asked on their phone or browser. Quotas
+  limit how much each person can ask for in a period. Seerr's requests can be
+  imported in one click. It's on by default only when Seerr isn't connected,
+  and you choose in Settings → Services → Requests. See the
+  [requests guide](docs/guides/requests.md).
 - **Notifications.** Send alerts to Discord, ntfy, Pushover, any webhook
   (optionally HMAC-signed) or straight to your phone or browser with web push.
   Pick events per channel: service offline or back, disk almost full, imports

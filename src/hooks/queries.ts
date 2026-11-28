@@ -70,7 +70,7 @@ export const useServiceConfig = () =>
         downloadClients?: boolean;
         moonfin?: { openIn: 'web' | 'app'; web?: string };
         /** Where requests go: Seerr, or Silo's own request system. */
-        requests?: 'seerr' | 'silo';
+        requests?: 'seerr' | 'silo' | 'streamforge';
       }>('/config'),
     staleTime: Infinity,
   });
