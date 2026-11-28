@@ -12,6 +12,7 @@ import { allLibraryItems, idKeys, mainSilo, notJellyfinMain, openLink, type Libr
 import { seerr, seerrUserFor } from './seerr.js';
 import { seasonWatch, type Me } from './watchState.js';
 import { requestSource, siloRequests } from './requestSource.js';
+import * as own from './requests.js';
 
 /*
  * Title details: everything StreamForge knows about one movie or series,
@@ -235,8 +236,10 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
     ...jfSeasons.map((x) => x.number),
     ...(srvMeta?.seasons ?? []).map((x) => x.number),
   ]);
+  const source = await requestSource();
   const requestedSeasons = new Set<number>();
   for (const r of s?.mediaInfo?.requests ?? []) if (r.status === 1 || r.status === 2) for (const x of r.seasons ?? []) requestedSeasons.add(x.seasonNumber);
+  if (source === 'streamforge' && type === 'tv') for (const n of own.requestedSeasons(tmdbId)) requestedSeasons.add(n);
   const seasons =
     type === 'tv'
       ? [...seasonNumbers]
@@ -286,8 +289,12 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
     is4k: !!r.is4k,
     seasons: (r.seasons ?? []).map((x) => x.seasonNumber),
   }));
-  const source = await requestSource();
-  if (!canSeeRequests) {
+  if (source === 'streamforge') {
+    const mine = await own.titleRequests(type, tmdbId);
+    requests = mine
+      .filter((r) => canSeeRequests || r.requestedById === ctx.userId)
+      .map((r) => ({ id: r.id, status: r.status, requestedBy: r.requestedBy, createdAt: r.createdAt, is4k: r.is4k, seasons: r.seasons }));
+  } else if (!canSeeRequests) {
     // Members only see their own requests.
     const si = source === 'silo' ? mainSilo() : undefined;
     const myName = si
@@ -350,6 +357,10 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
       approve: opts.isAdmin && !!source,
     },
     sources: { seerr: !!s, jellyfin: !!jfItem },
+    /** For requests: Sonarr matches series by TVDB id. */
+    tvdbId: s?.externalIds?.tvdbId ?? (meta as { tvdbId?: number } | undefined)?.tvdbId ?? (sonarr as { tvdbId?: number } | undefined)?.tvdbId,
+    /** Which request system is in use, so the page can offer season and 4K choices with StreamForge's own. */
+    requestSource: source,
     /** More like this: TMDb recommendations from Silo or Seerr. */
     similar: source === 'silo' ? ((s as { similar?: unknown[] } | undefined)?.similar ?? []) : source === 'seerr' ? await seerrSimilar(type, tmdbId) : [],
   };

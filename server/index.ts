@@ -11,6 +11,7 @@ import { startHostMetrics } from './host.js';
 import { startAutoImport } from './services/autoImport.js';
 import { startCleanup } from './services/cleanup.js';
 import { startSeerrWatch } from './services/seerr.js';
+import { startRequestTracker } from './services/requests.js';
 import { startPlaybackRecorder } from './services/playStats.js';
 import { startStorageSampler } from './services/storage.js';
 import { startClientSampler } from './services/clients/index.js';
@@ -119,6 +120,7 @@ app.listen(config.port, config.host, () => {
   startAutoImport();
   startCleanup();
   startSeerrWatch();
+  startRequestTracker();
   startPlaybackRecorder();
   startStorageSampler();
   startClientSampler();

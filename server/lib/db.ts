@@ -123,6 +123,35 @@ const migrations = [
      undone_by   INTEGER
    );
    CREATE INDEX config_snapshots_target ON config_snapshots(target, at);`,
+  // StreamForge's own requests (see services/requests.ts).
+  `CREATE TABLE requests (
+     id             INTEGER PRIMARY KEY AUTOINCREMENT,
+     type           TEXT NOT NULL,
+     tmdb_id        INTEGER NOT NULL,
+     tvdb_id        INTEGER,
+     title          TEXT NOT NULL,
+     year           INTEGER,
+     poster         TEXT,
+     backdrop       TEXT,
+     seasons        TEXT NOT NULL DEFAULT '[]',
+     is4k           INTEGER NOT NULL DEFAULT 0,
+     status         TEXT NOT NULL,
+     user_id        TEXT NOT NULL,
+     user_name      TEXT NOT NULL,
+     created_at     INTEGER NOT NULL,
+     decided_at     INTEGER,
+     decided_by     TEXT,
+     reason         TEXT,
+     instance       TEXT,
+     arr_id         INTEGER,
+     error          TEXT,
+     available_at   INTEGER,
+     imported_from  TEXT
+   );
+   CREATE INDEX requests_status ON requests(status);
+   CREATE INDEX requests_user ON requests(user_id, created_at);
+   CREATE INDEX requests_tmdb ON requests(type, tmdb_id);
+   CREATE UNIQUE INDEX requests_imported ON requests(imported_from);`,
 ];
 
 /** Reads a JSON preference, or `fallback` when missing or unreadable. */

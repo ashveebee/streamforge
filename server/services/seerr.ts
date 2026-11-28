@@ -6,6 +6,7 @@ import { emit } from './notify.js';
 import { mainSilo } from './mainServer.js';
 import { requestSource, siloRequests } from './requestSource.js';
 import * as silo from './silo.js';
+import * as own from './requests.js';
 
 export const seerrClient = (url: string, apiKey: string) => createClient('seerr', url, { 'X-Api-Key': apiKey });
 export const seerr = derived('seerr', (s) => (s.url && s.apiKey ? seerrClient(s.url, s.apiKey) : undefined));
@@ -137,6 +138,7 @@ export async function seerrUserFor(jellyfinUserId: string) {
 
 /** One user's own requests, newest first (from Silo when its requests are in use). */
 export async function userRequests(jellyfinUserId: string, take = 20) {
+  if ((await requestSource()) === 'streamforge') return own.requestsOf(jellyfinUserId, take);
   const si = await siloRequests();
   if (si) return { linked: true, requests: await silo.requestsBy(si, jellyfinUserId) };
   const user = await seerrUserFor(jellyfinUserId);
@@ -148,6 +150,7 @@ export async function userRequests(jellyfinUserId: string, take = 20) {
 }
 
 export async function seerrOverview() {
+  if ((await requestSource()) === 'streamforge') return own.requestsOverview();
   const si = await siloRequests();
   if (si) return silo.requestsOverview(si);
   const [counts, recent, pending] = await Promise.all([
@@ -175,7 +178,11 @@ export async function seerrOverview() {
 /* Approvals                                                           */
 /* ------------------------------------------------------------------ */
 
-export async function decideRequest(id: string, decision: 'approve' | 'decline') {
+export async function decideRequest(id: string, decision: 'approve' | 'decline', by = 'An admin', reason?: string) {
+  if ((await requestSource()) === 'streamforge') {
+    if (!/^[1-9][0-9]{0,9}$/.test(id)) throw new UpstreamError('Unknown request', 400, 'requests');
+    return decision === 'approve' ? own.approve(Number(id), { name: by }) : own.decline(Number(id), by, reason);
+  }
   const si = await siloRequests();
   if (si) return silo.decideRequest(si, id, decision);
   if (!/^[1-9][0-9]{0,9}$/.test(id)) throw new UpstreamError('Unknown request', 400, 'seerr');
@@ -194,7 +201,8 @@ let known: Set<number | string> | undefined;
 
 async function checkPending() {
   const source = await requestSource();
-  if (!source) {
+  // StreamForge's own requests announce themselves when they're made.
+  if (!source || source === 'streamforge') {
     known = undefined;
     return;
   }
