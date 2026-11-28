@@ -1,5 +1,12 @@
 # StreamForge
 
+[![Latest release](https://img.shields.io/github/v/release/ashveebee/streamforge?sort=semver&display_name=tag&label=latest&logo=github)](https://github.com/ashveebee/streamforge/releases/latest)
+[![Latest pre-release](https://img.shields.io/github/v/release/ashveebee/streamforge?include_prereleases&sort=semver&display_name=tag&label=pre-release&logo=github)](https://github.com/ashveebee/streamforge/releases)
+[![Release date](https://img.shields.io/github/release-date/ashveebee/streamforge?label=released)](https://github.com/ashveebee/streamforge/releases/latest)
+[![Docker pulls](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fipitio.github.io%2Fbackage%2Fashveebee%2Fstreamforge%2Fstreamforge.json&query=%24.downloads&label=docker%20pulls&logo=docker&color=2496ED)](https://github.com/ashveebee/streamforge/pkgs/container/streamforge)
+[![CI](https://img.shields.io/github/actions/workflow/status/ashveebee/streamforge/ci.yml?branch=main&label=ci&logo=githubactions&logoColor=white)](https://github.com/ashveebee/streamforge/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/ashveebee/streamforge)](LICENSE)
+
 A modern control centre for a **Jellyfin, Plex, Emby or Silo** media server and the
 services around it: **Sonarr, Radarr, Lidarr, Readarr, Bazarr, Prowlarr, Seerr,
 Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, SABnzbd,
