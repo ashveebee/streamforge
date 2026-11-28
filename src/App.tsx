@@ -1,10 +1,10 @@
 import { Suspense } from 'react';
 import { lazyPage } from '@/lib/lazyPage';
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, useRouteError } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
 import { AnimatePresence } from 'motion/react';
 import { Lock } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { useCanSee, useSetupState } from '@/hooks/queries';
+import { useCanSee, useServiceConfig, useSetupState } from '@/hooks/queries';
 import type { Area } from '@/lib/types';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/States';
@@ -33,6 +33,7 @@ const History = lazyPage(() => import('@/pages/History'));
 const Rules = lazyPage(() => import('@/pages/Rules'));
 const Configure = lazyPage(() => import('@/pages/Configure'));
 const Discover = lazyPage(() => import('@/pages/Discover'));
+const Invite = lazyPage(() => import('@/pages/Invite'));
 const Digest = lazyPage(() => import('@/pages/Digest'));
 const Media = lazyPage(() => import('@/pages/MediaDetails').then((m) => ({ default: m.MediaPage })));
 const JellyfinMedia = lazyPage(() => import('@/pages/MediaDetails').then((m) => ({ default: m.JellyfinMediaPage })));
@@ -53,11 +54,18 @@ function Splash() {
   );
 }
 
+/** Pages a StreamForge account (requests only) can open. */
+const LOCAL_PAGES = /^\/(discover|me|media\/(movie|tv)\/\d+)\/?$/;
+
 function Protected() {
   const { status, user } = useAuth();
   const setup = useSetupState(status === 'authenticated' && !!user?.isAdmin);
+  const { pathname } = useLocation();
+  const discover = useServiceConfig().data?.discover;
   if (status === 'loading') return <Splash />;
   if (status === 'anonymous') return <Navigate to="/login" replace />;
+  // StreamForge accounts start on Discover (or their own page) and stay on what they can use.
+  if (user?.local && !LOCAL_PAGES.test(pathname)) return <Navigate to={discover === false ? '/me' : '/discover'} replace />;
   // First run, step 2: the first admin connects their apps before the dashboard.
   if (user?.isAdmin && setup.data?.appsDone === false) return <Navigate to="/setup" replace />;
   return <AppShell />;
@@ -124,6 +132,16 @@ function RouteError() {
 const router = createBrowserRouter([
   { element: <PublicOnly />, children: [{ path: '/login', element: <Login /> }] },
   { path: '/setup', element: <SetupRoute />, errorElement: <RouteError /> },
+  // Invite and password reset links work whether or not someone is signed in.
+  {
+    path: '/invite/:token',
+    element: (
+      <Suspense fallback={<Splash />}>
+        <Invite />
+      </Suspense>
+    ),
+    errorElement: <RouteError />,
+  },
   {
     element: <Protected />,
     errorElement: <RouteError />,

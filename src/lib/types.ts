@@ -11,6 +11,8 @@ export interface User {
   isAdmin: boolean;
   imageTag?: string;
   expiresAt: string;
+  /** A StreamForge account (no media server account): requests only. */
+  local?: boolean;
 }
 
 export interface HealthIssue {

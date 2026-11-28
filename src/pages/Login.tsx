@@ -553,6 +553,51 @@ function MfaStep({ challenge, onBack }: { challenge: string; onBack: (msg?: stri
   );
 }
 
+/** A StreamForge account (invited, without a media server account). */
+function LocalLogin({ onChallenge, onBack, server }: { onChallenge: (c: string) => void; onBack: () => void; server: string }) {
+  const { signedIn } = useAuth();
+  const t = useT();
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    try {
+      const r = await api<{ user?: AppUser; mfaRequired?: boolean; challenge?: string }>('/auth/local/login', { method: 'POST', body: { username, password } });
+      if (r.mfaRequired && r.challenge) {
+        onChallenge(r.challenge);
+        return;
+      }
+      signedIn(r.user!);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t('login.failed'));
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={submit} className="glass rounded-3xl p-6 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)] sm:p-7">
+      <div className="mb-4 flex items-center gap-2 text-sm font-medium text-ink"><User className="size-4 text-brand" /> {t('acct.login.title')}</div>
+      <div className="space-y-3">
+        <Field icon={User} placeholder={t('common.username')} autoComplete="username" autoCapitalize="none" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} required />
+        <Field icon={Lock} type="password" placeholder={t('common.password')} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      </div>
+      {error && <p role="alert" className="mt-3 rounded-lg border border-bad/25 bg-bad/10 px-3 py-2 text-xs text-bad">{error}</p>}
+      <button
+        type="submit"
+        disabled={busy || !username || !password}
+        className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 text-sm font-semibold text-white shadow-[0_12px_32px_-12px_rgb(168_85_247/0.8)] transition hover:brightness-110 disabled:opacity-50"
+      >
+        {busy ? <LoaderCircle className="size-4 animate-spin" /> : <>{t('login.signIn')} <ArrowRight className="size-4" /></>}
+      </button>
+      <p className="mt-4 text-center text-[11px] text-ink-4">{t('acct.login.note')}</p>
+      <button type="button" onClick={onBack} className="mt-2 w-full text-center text-xs text-ink-4 hover:text-ink-2">{t('acct.login.back', { server })}</button>
+    </form>
+  );
+}
+
 export default function Login() {
   const { login } = useAuth();
   const t = useT();
@@ -564,6 +609,9 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [server, setServer] = useState<ServerInfo>();
   const [setupType, setSetupType] = useState<SetupType>();
+  // StreamForge accounts: offered once at least one exists.
+  const [localOn, setLocalOn] = useState(false);
+  const [local, setLocal] = useState(() => new URLSearchParams(location.search).has('account'));
   const needsSetup = server?.configured === false;
   const plexSignIn = server?.type === 'plex';
   // Jellyfin and Emby both sign in with a name and password.
@@ -573,6 +621,7 @@ export default function Login() {
 
   useEffect(() => {
     api<ServerInfo>('/auth/server').then(setServer, () => setServer({ online: false }));
+    api<{ enabled: boolean }>('/auth/local').then((r) => setLocalOn(r.enabled), () => undefined);
     // Single sign-on reports problems back through the URL.
     const err = new URLSearchParams(location.search).get('error');
     if (err) {
@@ -653,6 +702,8 @@ export default function Login() {
               setError(msg);
             }}
           />
+        ) : local && !needsSetup ? (
+          <LocalLogin onChallenge={setChallenge} onBack={() => setLocal(false)} server={plexSignIn ? 'Plex' : pwName} />
         ) : plexSignIn ? (
           <PlexLogin server={server} initialError={error} onChallenge={setChallenge} />
         ) : (
@@ -720,7 +771,15 @@ export default function Login() {
             </div>
           </form>
         )}
-        {!(needsSetup && !setupType) && <p className="mt-6 text-center text-[11px] text-ink-4">
+        {localOn && !local && !needsSetup && !challenge && (
+          <div className="mt-4 text-center">
+            <button type="button" onClick={() => setLocal(true)} className="text-xs font-medium text-brand hover:underline">
+              {t('acct.login.link')}
+            </button>
+            <p className="mt-0.5 text-[11px] text-ink-4">{t('acct.login.linkHint', { server: plexSignIn ? 'Plex' : pwName })}</p>
+          </div>
+        )}
+        {!(needsSetup && !setupType) && !local && <p className="mt-6 text-center text-[11px] text-ink-4">
           {plexSignIn || setupType === 'plex'
             ? t('login.plexNote')
             : t('login.credentialsNote', { server: setupType === 'emby' ? 'Emby' : setupType === 'silo' ? 'Silo' : pwName })}

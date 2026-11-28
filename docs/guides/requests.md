@@ -125,6 +125,65 @@ imported. A gentle way to switch:
 3. Keep Seerr running for a while if people still use its link, then remove it
    when you're ready.
 
+## StreamForge accounts
+
+People who don't have an account on your media server (a friend, a
+relative) can still make requests with a **StreamForge account**.
+
+### Inviting someone
+
+1. Go to **Settings → Access → StreamForge accounts**.
+2. Under **Invite someone**, optionally say who it's for, choose how long the
+   link works (1 to 30 days), and click **Create invite link**.
+3. Copy the link and send it however you like.
+
+The link works **once**. Opening it shows a short form: their name, a
+username (3 to 32 letters, numbers, dots, dashes or underscores) and a
+password of at least 10 characters. They're signed in straight away.
+Unused links are listed under **Invite links not used yet**, where you can
+revoke them.
+
+### Signing in
+
+The sign-in page shows **Sign in with a StreamForge account** once at least
+one account exists. It works with any media server, including Plex. Accounts
+can turn on two-factor sign-in on their own page, like everyone else.
+
+### What these accounts can do
+
+Only make requests:
+
+- **Discover**, **search** (⌘K: titles to request, not your library) and
+  **title pages**,
+- **their own page**: their requests (cancel waiting ones), personal "ready to
+  watch" notifications, their signed-in devices, two-factor sign-in and
+  **changing their password**.
+
+They can't see what's playing, the library, stats, anyone's history, your
+apps, the Requests page or Settings. The server enforces this with a fixed
+list of what these accounts may call, so new pages stay closed to them.
+
+Requests from these accounts need **StreamForge's own requests** to be in
+use: they have no Seerr or Silo account to request with. Quotas,
+auto-approval for trusted people and 4K apply to them like anyone else.
+
+### Managing accounts
+
+Each account is listed with when it joined and last signed in:
+
+- **Disable** signs them out at once and stops them signing in, until you
+  **Enable** them again.
+- **Reset password** makes a reset link (works once, for 2 days) to send
+  them. Using it signs them out everywhere else.
+- **Remove** deletes the account. Their requests stay in the history.
+
+**StreamForge accounts can sign in** switches all of them off (and signs
+them out) in one go.
+
+Passwords are stored with scrypt, never in plain text, and you never see
+them. Every invite, sign-in, password change and admin action goes in the
+audit log.
+
 ## Discover
 
 The **Discover** page (in the main menu) is for finding something new:

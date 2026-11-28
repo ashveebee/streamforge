@@ -1,10 +1,13 @@
-import { Bell, Clock, History, Inbox, LaptopMinimal, ListVideo, LoaderCircle, LogOut, PlayCircle, Repeat, SkipForward } from 'lucide-react';
+import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { Bell, Clock, History, Inbox, KeyRound, LaptopMinimal, ListVideo, LoaderCircle, LogOut, PlayCircle, Repeat, SkipForward } from 'lucide-react';
 import { useMainServer, useServiceConfig } from '@/hooks/queries';
 import { useCancelRequest, useMyRequestOptions, usePersonalPush } from '@/lib/requests';
 import { Switch } from '@/components/ui/Switch';
 import { useAuth } from '@/hooks/useAuth';
 import { useEndSession, useMe, useMyRequests, useMySessions, type MeCard } from '@/hooks/useMe';
-import { jfImage, jfUserImage } from '@/lib/api';
+import { api, jfImage, jfUserImage } from '@/lib/api';
+import { Input } from '@/components/ui/Input';
 import { cn } from '@/lib/cn';
 import { duration, relative } from '@/lib/format';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -129,6 +132,44 @@ function CancelRequest({ r }: { r: { id: number | string; title: string; status:
   );
 }
 
+/** StreamForge accounts change their own password here. */
+function PasswordCard() {
+  const t = useT();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const save = useMutation({ mutationFn: () => api('/auth/password', { method: 'POST', body: { current, next } }) });
+  return (
+    <Card>
+      <CardHeader icon={KeyRound} accent="var(--color-brand)" title={t('acct.me.title')} subtitle={t('acct.me.intro')} />
+      <CardBody>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate(undefined, {
+              onSuccess: () => {
+                setCurrent('');
+                setNext('');
+              },
+            });
+          }}
+        >
+          <Input type="password" autoComplete="current-password" placeholder={t('acct.me.current')} aria-label={t('acct.me.current')} value={current} onChange={(e) => setCurrent(e.target.value)} />
+          <Input type="password" autoComplete="new-password" placeholder={t('acct.me.next')} aria-label={t('acct.me.next')} minLength={10} value={next} onChange={(e) => setNext(e.target.value)} />
+          <div className="flex items-center gap-3">
+            <Button type="submit" size="sm" variant="primary" disabled={!current || next.length < 10 || save.isPending}>
+              {save.isPending && <LoaderCircle className="size-3.5 animate-spin" />}
+              {t('acct.me.save')}
+            </Button>
+            {save.isSuccess && <span className="text-xs text-ok">{t('acct.me.saved')}</span>}
+            {save.isError && <span className="text-xs text-bad">{(save.error as Error).message}</span>}
+          </div>
+        </form>
+      </CardBody>
+    </Card>
+  );
+}
+
 export default function MePage() {
   const { user } = useAuth();
   const t = useT();
@@ -138,7 +179,7 @@ export default function MePage() {
   return (
     <>
       <PageHeader
-        icon={user ? <Avatar src={jfUserImage(user.id, user.imageTag, 160)} name={user.name} size={52} /> : undefined}
+        icon={user ? <Avatar src={user.local ? undefined : jfUserImage(user.id, user.imageTag, 160)} name={user.name} size={52} /> : undefined}
         eyebrow={t('me.eyebrow')}
         title={user?.name ?? t('me.title')}
         description={t('me.description')}
@@ -147,6 +188,7 @@ export default function MePage() {
       <QueryState query={q} skeleton={<PageLoader label={t('me.loading')} hint={t('me.loadingHint')} />}>
         {(d) => (
           <div className="space-y-5">
+            {!user?.local && <>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <StatTile label={t('me.playsMonth')} value={d.month.plays} icon={PlayCircle} accent="var(--color-jellyfin)" />
               <StatTile label={t('me.watchMonth')} value={d.month.watchedMs} format={(n) => duration(n)} icon={Clock} accent="var(--color-brand)" />
@@ -161,6 +203,7 @@ export default function MePage() {
               <CardHeader icon={SkipForward} accent="var(--color-sonarr)" title={t('me.nextUp')} subtitle={t('me.nextUpSubtitle')} />
               <CardBody><Shelf items={d.nextUp} empty={t('me.caughtUp')} /></CardBody>
             </Card>
+            </>}
             <div className="grid items-start gap-5 xl:grid-cols-2">
               {d.requestsAvailable && (
                 <Card>
@@ -193,7 +236,7 @@ export default function MePage() {
                   </CardBody>
                 </Card>
               )}
-              <Card>
+              {user?.local ? <PasswordCard /> : <Card>
                 <CardHeader icon={History} accent="var(--color-brand)" title={t('me.history')} subtitle={t('me.historySubtitle')} />
                 <CardBody>
                   {!d.history.length ? (
@@ -212,7 +255,7 @@ export default function MePage() {
                     </ul>
                   )}
                 </CardBody>
-              </Card>
+              </Card>}
             </div>
           </div>
         )}
