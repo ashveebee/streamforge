@@ -251,11 +251,27 @@ export async function login(url: string, username: string, password: string): Pr
   return { accessToken: r.access_token, refreshToken: r.refresh_token, user: r.user };
 }
 
+/**
+ * The id of the account's primary profile. Silo makes admin calls as that
+ * profile, and setup can't supply a PIN token, so a PIN-locked one is refused.
+ */
+async function primaryProfile(url: string, accessToken: string) {
+  const r = await requestJson<{ items?: { id: string; is_primary?: boolean; has_pin?: boolean }[] }>(buildUrl(base(url), '/api/v2/profiles'), {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    service: 'jellyfin',
+  });
+  const profile = r?.items?.find((p) => p.is_primary);
+  if (!profile) throw new UpstreamError('Your Silo account has no primary profile', undefined, 'jellyfin');
+  if (profile.has_pin) throw new UpstreamError('Your Silo primary profile has a PIN. Remove it for setup, then try again.', 400, 'jellyfin');
+  return profile.id;
+}
+
 /** Creates StreamForge's admin API key with an admin's session (setup). */
 export async function createApiKey(url: string, accessToken: string) {
+  const profile = await primaryProfile(url, accessToken);
   const r = await requestJson<{ key: string }>(buildUrl(base(url), '/api/v2/admin/api-keys'), {
     method: 'POST',
-    headers: { Authorization: `Bearer ${accessToken}` },
+    headers: { Authorization: `Bearer ${accessToken}`, 'X-Profile-Id': profile },
     // No scopes: an admin key, needed for sessions, history, scans and the catalog.
     body: { label: 'StreamForge', scopes: [] },
     service: 'jellyfin',
