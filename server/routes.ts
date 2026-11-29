@@ -44,13 +44,14 @@ import { setAlertPercent, storageForecast } from './services/storage.js';
 import { prowlarrOverview } from './services/prowlarr.js';
 import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
+import { ensureSeerrOwner, newApiKey as newSeerrKey, seerrApiPeople, seerrApiSettings, updateSeerrApi } from './seerr/core.js';
 import { browse, collection as discoverCollection, customRows, discoverHome, discoverySource, genrePage, person as discoverPerson, row as discoverRow, ROWS as DISCOVER_ROWS, saveCustomRows, searchKeywords, searchStudios, studioPage } from './services/discover.js';
-import { describeTmdb, testTmdbKey, updateTmdb } from './services/tmdb.js';
+import { describeTmdb, testTmdbKey, tmdbReady, updateTmdb } from './services/tmdb.js';
 import { comment as issueComment, createIssue, getIssue, ISSUE_KINDS, listIssues, removeIssue, setStatus as setIssueStatus, openIssueCount } from './services/issues.js';
 import { addToWatchlist, describePrefs as describeWatchlistPrefs, listWatchlist, removeFromWatchlist, syncPlexWatchlist, updateWatchlistPrefs } from './services/watchlist.js';
 import { describeShared, personalView, testPersonal, updatePersonal, updateShared } from './services/personal.js';
 import { account as localAccountOf, accountSettings, createInvite, listAccounts, listInvites, removeAccount, rename as renameAccount, revokeInvite, setDisabled as setAccountDisabled, updateAccountSettings } from './services/accounts.js';
-import { editRequest, requestMany, setBlocked, canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
+import { editRequest, requestMany, setBlocked, canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, ownRequestsOn, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
 import { addUserPushSubscription, hasUserPushSubscription, pushPublicKey, removeUserPushSubscription, userPushDevices } from './services/notify.js';
 import { infinidiskOverview } from './services/infinidisk.js';
 import { bazarrOverview, bazarrSearch } from './services/bazarr.js';
@@ -900,6 +901,8 @@ const requestSettingsBody = z
             target: z
               .object({ instance: z.string().max(64).optional(), profileId: z.number().int().positive().optional(), rootFolder: z.string().max(500).optional(), tags: z.array(z.string().max(40)).max(10).optional() })
               .strict(),
+            users: z.array(z.string().max(100)).max(100).optional(),
+            seerr: z.record(z.string(), z.unknown()).optional(),
           })
           .strict(),
       )
@@ -1097,6 +1100,38 @@ api.put(
     const out = updateShared(b.data);
     audit(req, '[notify] personal notification settings changed');
     return out;
+  }),
+);
+
+/* ------------------------- Seerr-compatible API ------------------------- */
+
+const seerrApiView = () => {
+  const s = seerrApiSettings();
+  return { enabled: s.enabled, apiKey: s.apiKey, people: seerrApiPeople(), tmdb: tmdbReady(), ownRequests: ownRequestsOn() };
+};
+api.get('/seerr-api', requireAdmin, (_req, res) => {
+  res.json(seerrApiView());
+});
+api.put(
+  '/seerr-api',
+  requireAdmin,
+  handle(null, async (req) => {
+    const b = z.object({ enabled: z.boolean() }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid settings');
+    updateSeerrApi({ enabled: b.data.enabled });
+    // The admin who switches it on becomes Seerr's user 1 (the owner), as in Seerr.
+    if (b.data.enabled) ensureSeerrOwner(req.session!);
+    audit(req, `[settings] Seerr-compatible API switched ${b.data.enabled ? 'on' : 'off'}`);
+    return seerrApiView();
+  }),
+);
+api.post(
+  '/seerr-api/regenerate',
+  requireAdmin,
+  handle(null, async (req) => {
+    updateSeerrApi({ apiKey: newSeerrKey() });
+    audit(req, '[settings] Seerr-compatible API key regenerated');
+    return seerrApiView();
   }),
 );
 

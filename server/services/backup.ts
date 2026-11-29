@@ -31,11 +31,15 @@ const TABLES = {
   issues: ['id', 'type', 'tmdb_id', 'title', 'poster', 'season', 'episode', 'kind', 'message', 'user_id', 'user_name', 'status', 'created_at', 'updated_at', 'resolved_at', 'resolved_by'],
   issue_comments: ['id', 'issue_id', 'user_id', 'user_name', 'is_admin', 'message', 'at'],
   watchlist: ['user_id', 'type', 'tmdb_id', 'title', 'year', 'poster', 'added_at', 'source'],
+  // The Seerr-compatible API's ids for people and titles (apps remember them).
+  seerr_users: ['id', 'sf_id', 'user_type', 'username', 'display_name', 'email', 'avatar', 'is_admin', 'settings', 'created_at', 'updated_at'],
+  seerr_media: ['id', 'media_type', 'tmdb_id', 'tvdb_id', 'imdb_id', 'status', 'status4k', 'created_at', 'updated_at', 'media_added_at'],
+  seerr_ids: ['kind', 'key', 'id'],
   config_snapshots: ['id', 'at', 'target', 'target_name', 'app', 'user_name', 'summary', 'data', 'failed', 'undo_of', 'undone_by'],
 } as const;
 type Table = keyof typeof TABLES;
-const CONFIG: Table[] = ['service_settings', 'app_settings', 'accounts', 'account_invites'];
-const HISTORY: Table[] = ['plays', 'disk_samples', 'audit', 'requests', 'issues', 'issue_comments', 'watchlist', 'config_snapshots'];
+const CONFIG: Table[] = ['service_settings', 'app_settings', 'accounts', 'account_invites', 'seerr_users', 'seerr_ids'];
+const HISTORY: Table[] = ['plays', 'disk_samples', 'audit', 'requests', 'issues', 'issue_comments', 'watchlist', 'seerr_media', 'config_snapshots'];
 
 async function key(passphrase: string, salt: Buffer) {
   return scrypt(passphrase.normalize('NFKC'), salt, 32, { ...KDF, maxmem: 128 * KDF.N * KDF.r * 2 });

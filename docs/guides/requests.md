@@ -330,6 +330,11 @@ Discover needs one of these:
 People see Discover when they can make requests: admins, and members given
 the **Requests** page.
 
+## Apps made for Seerr
+
+Moonfin, request bots and other apps made for Seerr can use StreamForge
+instead: see the [Seerr-compatible API](seerr-api.md).
+
 ## Good to know
 
 - **No TMDB key needed:** titles, posters and seasons come from Sonarr and

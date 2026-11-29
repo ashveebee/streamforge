@@ -48,6 +48,7 @@ import { UpdatesSection } from '@/components/settings/UpdatesSection';
 import { RequestsSection } from '@/components/settings/RequestsSection';
 import { TmdbSection } from '@/components/settings/TmdbSection';
 import { DiscoverRowsSection } from '@/components/settings/DiscoverRowsSection';
+import { SeerrApiSection } from '@/components/settings/SeerrApiSection';
 import { PersonalChannelsSection } from '@/components/settings/PersonalChannelsSection';
 import { AccountsSection } from '@/components/settings/AccountsSection';
 import { EmptyState, ErrorState } from '@/components/ui/States';
@@ -564,6 +565,7 @@ function ServicesTab() {
             {g.id === 'requests' && <RequestsSection />}
             {g.id === 'requests' && <TmdbSection />}
             {g.id === 'requests' && <DiscoverRowsSection />}
+            {g.id === 'requests' && <SeerrApiSection />}
             {g.id === 'requests' && config.data?.requests === 'silo' && (
               <li className="px-1 text-[11px] leading-relaxed text-ink-4">
                 {t('settings.siloRequests')}

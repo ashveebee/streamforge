@@ -233,7 +233,11 @@ server.
   requested straight from its poster. Titles come from TMDB with a free API
   key, or from Seerr when it's connected. With a TMDB key, title pages also get
   full details, cast, trailers and "more like this" without Seerr.
-- **Notifications.** Send alerts to Discord, ntfy, Pushover, any webhook
+- **Works with apps made for Seerr.** StreamForge can answer Seerr's API
+  (every endpoint), so Moonfin, request bots and dashboard widgets made for
+  Seerr use StreamForge's requests instead, with people signing in with
+  their own accounts. See the [Seerr-compatible API](docs/guides/seerr-api.md).
+- **Notifications.** Send alerts to Discord, Slack, Telegram, ntfy, Pushover, Gotify, Pushbullet, email, any webhook
   (optionally HMAC-signed) or straight to your phone or browser with web push.
   Pick events per channel: service offline or back, disk almost full, imports
   done or failed, stalled downloads removed, and new requests to approve.

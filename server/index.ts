@@ -28,6 +28,7 @@ import { dbPath } from './lib/db.js';
 import { resolve, SERVICE_IDS, SERVICE_NAMES } from './settings.js';
 import { mainExtra, mediaReady } from './services/mainServer.js';
 import { MEDIA_SERVER_NAMES } from './services/mediaServers.js';
+import { seerrRouter } from './seerr/index.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -64,6 +65,8 @@ app.use((req, res, next) => (req.path.startsWith('/api/hooks/') ? next() : (req.
 app.get('/healthz', (_req, res) => res.json({ ok: true, version: VERSION }));
 // Webhooks from Kometa: no session or CSRF header (Kometa can't send one); the address's token is the credential.
 app.use('/api/hooks', hooksRouter);
+// The Seerr-compatible API (apps like Moonfin): its own sign-in (connect.sid or X-Api-Key), no CSRF header.
+app.use(['/api/v1', '/seerr/api/v1'], seerrRouter);
 app.use('/api', requireCsrfHeader);
 app.use('/api/auth', authRouter);
 app.use('/api', api);

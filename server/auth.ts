@@ -82,10 +82,19 @@ export const ctxOf = (s: Session): jellyfin.JfCtx => ({
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const session = sessions.get(readCookie(req, SESSION_COOKIE));
-  if (!session) {
+  // Sessions made through the Seerr-compatible API only work there.
+  if (!session || session.client === 'seerr') {
     res.status(401).json({ error: 'unauthenticated', message: 'Please sign in' });
     return;
   }
+  if (await validateSession(req, res, session)) next();
+}
+
+/**
+ * Re-checks a session against where it came from (account disabled, access
+ * to the media server lost, …) and sets req.session. False after answering 401.
+ */
+export async function validateSession(req: Request, res: Response, session: Session): Promise<boolean> {
   // StreamForge accounts are checked on every request: disabling or removing one takes effect at once.
   if (session.method === 'local') {
     const acc = accountActive(session.userId) ? localAccount(session.userId) : undefined;
@@ -93,7 +102,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       sessions.destroy(session.id);
       res.clearCookie(SESSION_COOKIE, cookieOptions(req));
       res.status(401).json({ error: 'unauthenticated', message: 'Your account can’t sign in any more' });
-      return;
+      return false;
     }
     if (acc.name !== session.userName) {
       session.userName = acc.name;
@@ -101,17 +110,15 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     }
     sessions.touch(session, req.get('user-agent'));
     req.session = session;
-    next();
-    return;
+    return true;
   }
   if (Date.now() - session.lastValidatedAt > REVALIDATE_MS) {
     if (session.method === 'plex' || session.method === 'emby' || session.method === 'silo') {
       const check = session.method === 'plex' ? revalidatePlex : session.method === 'silo' ? revalidateSilo : revalidateEmby;
-      if (!(await check(req, res, session))) return;
+      if (!(await check(req, res, session))) return false;
       sessions.touch(session, req.get('user-agent'));
       req.session = session;
-      next();
-      return;
+      return true;
     }
     try {
       const user = session.method === 'oidc' ? await jellyfin.serverUser(session.userId) : await jellyfin.currentUser(session.token, session.deviceId);
@@ -127,14 +134,14 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
         sessions.destroy(session.id);
         res.clearCookie(SESSION_COOKIE, cookieOptions(req));
         res.status(401).json({ error: 'unauthenticated', message: 'Your Jellyfin session has ended' });
-        return;
+        return false;
       }
       // Jellyfin temporarily unreachable: keep the session, try again later.
     }
   }
   sessions.touch(session, req.get('user-agent'));
   req.session = session;
-  next();
+  return true;
 }
 
 /**

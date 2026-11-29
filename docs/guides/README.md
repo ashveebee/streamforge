@@ -12,6 +12,7 @@ Step-by-step guides for setting up and using StreamForge. The
 | [Watch history and stats](watch-history-and-stats.md) | How plays are recorded, the Watch history page, Stats, filtering by server, who's watched a title, privacy |
 | [Configure apps](configure.md) | Changing Sonarr, Radarr, Prowlarr, Bazarr, download client and media server settings from StreamForge: previews, undo, the release tester, copying profiles, importing custom formats |
 | [Requests](requests.md) | StreamForge's own request system: turning it on, approvals, quotas, 4K, seasons, telling people when it's ready, moving over from Seerr |
-| [Notifications](notifications.md) | Discord, ntfy, Pushover, webhooks and browser push, and which events you can subscribe to |
+| [Seerr-compatible API](seerr-api.md) | Using apps made for Seerr (Moonfin, request bots, widgets) with StreamForge: turning it on, Moonfin setup, signing in, how each part maps |
+| [Notifications](notifications.md) | Discord, Slack, Telegram, ntfy, Pushover, Gotify, Pushbullet, email, webhooks and browser push, and which events you can subscribe to |
 
 Something missing or wrong? [Open an issue](https://github.com/ashveebee/streamforge/issues).

@@ -30,6 +30,20 @@ export class TtlCache {
     return pending;
   }
 
+  /** How many entries there are per key prefix (the part before the first colon). */
+  stats() {
+    const out = new Map<string, number>();
+    const now = Date.now();
+    for (const [k, v] of this.store) if (v.expires > now) out.set(k.split(':')[0]!, (out.get(k.split(':')[0]!) ?? 0) + 1);
+    return out;
+  }
+
+  /** A cached value if there is a fresh one, without loading. */
+  peek<T>(key: string): T | undefined {
+    const hit = this.store.get(key) as Entry<T> | undefined;
+    return hit && hit.expires > Date.now() ? hit.value : undefined;
+  }
+
   delete(prefix: string) {
     for (const key of this.store.keys()) if (key.startsWith(prefix)) this.store.delete(key);
   }

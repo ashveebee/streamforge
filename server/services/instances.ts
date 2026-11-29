@@ -147,3 +147,13 @@ export function onInstancesChange(fn: () => void) {
 onSettingsChange((id) => {
   if (id === 'sonarr' || id === 'radarr') for (const fn of listeners) fn();
 });
+
+/** Where an instance is (address and key), for the Seerr-compatible API's settings. Never sent to non-admins. */
+export function instanceAddress(id: string): { url: string; apiKey: string; publicUrl?: string } | undefined {
+  if (id === 'sonarr' || id === 'radarr') {
+    const s = serviceSettings(id);
+    return s?.url ? { url: s.url, apiKey: s.apiKey ?? '', publicUrl: s.publicUrl || undefined } : undefined;
+  }
+  const s = stored.find((x) => x.id === id);
+  return s ? { url: s.url, apiKey: s.apiKey } : undefined;
+}

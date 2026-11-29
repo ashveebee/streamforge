@@ -1533,6 +1533,15 @@ app.put('/api/discover/rows', (req, res) => {
 });
 app.get('/api/discover/keywords', (req, res) => res.json({ keywords: ['space', 'space station', 'spaceship'].filter((k) => k.includes(String(req.query.q ?? '').toLowerCase())).map((name, i) => ({ id: 9882 + i, name })) }));
 
+/* Seerr-compatible API (demo). */
+const demoSeerrApi = { enabled: true, apiKey: 'MTc5NTk1NjAwMDAwMGRlbW9kZW1vZGVtb2RlbW9kZW1v', people: 4, tmdb: true, ownRequests: true };
+app.get('/api/seerr-api', json(() => demoSeerrApi));
+app.put('/api/seerr-api', (req, res) => {
+  demoSeerrApi.enabled = !!req.body?.enabled;
+  res.json(demoSeerrApi);
+});
+app.post('/api/seerr-api/regenerate', json(() => demoSeerrApi));
+
 /* StreamForge accounts (demo). */
 const demoAccounts = {
   settings: { signIn: true },

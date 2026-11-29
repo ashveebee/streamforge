@@ -93,7 +93,7 @@ export interface RequestSettings {
   /** Per-person overrides of the settings above. */
   people: Record<string, PersonOverrides>;
   /** Titles that can't be requested (and are hidden from Discover). */
-  blocklist: { type: RequestType; tmdbId: number; title: string }[];
+  blocklist: { type: RequestType; tmdbId: number; title: string; at?: number; by?: string }[];
   /** When a request counts as available: once Sonarr/Radarr have the files, or once the media server shows it. */
   availableWhen: 'files' | 'library';
 }
@@ -111,6 +111,10 @@ export interface RouteRule {
   /** Only 4K requests, only normal ones, or both. */
   is4k?: boolean;
   target: { instance?: string; profileId?: number; rootFolder?: string; tags?: string[] };
+  /** Only for these people (StreamForge user ids); everyone when empty. */
+  users?: string[];
+  /** The rule as an app using the Seerr API last saved it, so it reads back the same. */
+  seerr?: Record<string, unknown>;
 }
 
 export interface PersonOverrides {
@@ -188,10 +192,10 @@ export function autoApproves(u: Requester, type: RequestType) {
 export const isBlocked = (type: RequestType, tmdbId: number) => requestSettings().blocklist.some((b) => b.type === type && b.tmdbId === tmdbId);
 export const blockedKeys = () => new Set(requestSettings().blocklist.map((b) => `${b.type}:${b.tmdbId}`));
 
-export function setBlocked(item: { type: RequestType; tmdbId: number; title: string }, blocked: boolean) {
+export function setBlocked(item: { type: RequestType; tmdbId: number; title: string; by?: string }, blocked: boolean) {
   const s = requestSettings();
   const rest = s.blocklist.filter((b) => !(b.type === item.type && b.tmdbId === item.tmdbId));
-  return updateRequestSettings({ blocklist: blocked ? [...rest, { type: item.type, tmdbId: item.tmdbId, title: item.title.slice(0, 200) }] : rest }).blocklist;
+  return updateRequestSettings({ blocklist: blocked ? [...rest, { type: item.type, tmdbId: item.tmdbId, title: item.title.slice(0, 200), at: Date.now(), by: item.by }] : rest }).blocklist;
 }
 
 export interface Choices {
@@ -238,6 +242,13 @@ export const can4k = (u: Requester, type: RequestType) => {
 
 const select = (where = '', ...args: (string | number)[]) => db.prepare(`SELECT * FROM requests ${where}`).all(...args) as unknown as Row[];
 const one = (id: number) => db.prepare('SELECT * FROM requests WHERE id = ?').get(id) as Row | undefined;
+/** Raw rows, for the Seerr-compatible API. */
+export type RequestRow = Row;
+export const requestRow = one;
+export const requestRows = select;
+export const seasonsOfRow = (r: Row) => seasonsOf(r);
+/** How an approved request's download is going (from the tracker). */
+export const requestProgress = (id: number) => progress.get(id);
 const seasonsOf = (r: Row) => JSON.parse(r.seasons) as number[];
 
 function update(id: number, patch: Partial<Row>) {
@@ -273,8 +284,8 @@ async function keywordsOf(type: RequestType, tmdbId: number): Promise<string[]> 
 }
 
 /** The first routing rule a title matches. */
-export async function matchRule(type: RequestType, tmdbId: number, meta: Lookup, is4k: boolean) {
-  const rules = requestSettings().rules.filter((r) => (r.type === 'any' || r.type === type) && (r.is4k === undefined || r.is4k === is4k));
+export async function matchRule(type: RequestType, tmdbId: number, meta: Lookup, is4k: boolean, userId?: string) {
+  const rules = requestSettings().rules.filter((r) => (r.type === 'any' || r.type === type) && (r.is4k === undefined || r.is4k === is4k) && (!r.users?.length || (!!userId && r.users.includes(userId))));
   if (!rules.length) return undefined;
   const genres = new Set((meta.genres ?? []).map((g) => g.toLowerCase()));
   const lang = meta.originalLanguage?.name?.toLowerCase();
@@ -283,7 +294,7 @@ export async function matchRule(type: RequestType, tmdbId: number, meta: Lookup,
     const g = !r.genres.length || r.genres.some((x) => genres.has(x.toLowerCase()));
     const l = !r.languages.length || (!!lang && r.languages.some((x) => x.toLowerCase() === lang));
     const k = !r.keywords.length || r.keywords.some((x) => kw.has(x.toLowerCase()));
-    return g && l && k && (r.genres.length || r.languages.length || r.keywords.length);
+    return g && l && k && (r.genres.length || r.languages.length || r.keywords.length || r.users?.length);
   });
 }
 
@@ -362,7 +373,7 @@ export async function createRequest(u: Requester, input: { type: RequestType; tm
   if (chosen && !canChoose(u)) throw new HttpError(403, 'You can’t choose the quality profile here.', 'forbidden');
   const meta = await lookup(input.type, input.tmdbId, input.tvdbId);
   // A routing rule applies when nothing was chosen by hand.
-  const rule = chosen ? undefined : await matchRule(input.type, input.tmdbId, meta, is4k);
+  const rule = chosen ? undefined : await matchRule(input.type, input.tmdbId, meta, is4k, u.id);
   const choice = chosen ? await resolveChoices(input.type, is4k, chosen) : rule ? await resolveChoices(input.type, is4k, rule.target).catch(() => undefined) : undefined;
   const inst = choice?.inst ?? instanceFor(kind, is4k);
   if (!inst) throw new HttpError(404, `${kind === 'radarr' ? 'Radarr' : 'Sonarr'} isn’t connected`, 'not_configured');
@@ -867,3 +878,37 @@ export async function importFromSeerr(actor: Parameters<typeof audit>[0]) {
 
 /** For tests and the demo: how many requests there are. */
 export const requestCount = () => (db.prepare('SELECT COUNT(*) AS n FROM requests').get() as { n: number }).n;
+
+/* ------------------------ for the Seerr-compatible API ------------------------ */
+
+/** Where requests of a kind go by default (normal or 4K). */
+export const routedInstance = (kind: ArrKind, is4k: boolean) => instanceFor(kind, is4k);
+
+/** An admin changing where a waiting (or failed) request goes and in what quality. */
+export async function changeRequestChoices(id: number, choices: Choices) {
+  const r = one(id);
+  if (!r) throw new HttpError(404, 'Request not found.', 'not_found');
+  if (r.status !== 'pending' && r.status !== 'failed') throw new HttpError(409, 'Only waiting requests can be changed.');
+  const c = await resolveChoices(r.type, !!r.is4k, { instance: choices.instance ?? r.instance ?? undefined, ...choices });
+  update(id, { instance: c.inst.id, profile_id: c.profileId ?? r.profile_id, profile_name: c.profileName ?? r.profile_name, root_folder: c.rootFolder ?? r.root_folder });
+  return one(id)!;
+}
+
+/** Admins removing a request entirely (it stays in Sonarr/Radarr if it was sent). */
+export function deleteRequest(id: number) {
+  if (!one(id)) throw new HttpError(404, 'Request not found.', 'not_found');
+  db.prepare('DELETE FROM requests WHERE id = ?').run(id);
+  cache.delete('requests:');
+}
+
+/** A title's own name and artwork without TMDB (Sonarr/Radarr lookup). */
+export async function lookupTitle(type: RequestType, tmdbId: number) {
+  const m = await lookup(type, tmdbId);
+  return { title: m.title, year: m.year, tvdbId: m.tvdbId, poster: m.images?.find((i) => i.coverType === 'poster')?.remoteUrl };
+}
+
+/** Which routing rule a request would follow, without making it. */
+export async function ruleFor(type: RequestType, tmdbId: number, is4k: boolean, userId?: string) {
+  const meta = await lookup(type, tmdbId);
+  return matchRule(type, tmdbId, meta, is4k, userId);
+}

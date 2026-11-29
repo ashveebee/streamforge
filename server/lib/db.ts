@@ -221,6 +221,39 @@ const migrations = [
      source    TEXT NOT NULL DEFAULT 'streamforge',
      PRIMARY KEY (user_id, type, tmdb_id)
    );`,
+  // The Seerr-compatible API (see server/seerr): Seerr's numeric ids for people and titles.
+  `CREATE TABLE seerr_users (
+     id            INTEGER PRIMARY KEY AUTOINCREMENT,
+     sf_id         TEXT NOT NULL UNIQUE,
+     user_type     INTEGER NOT NULL,
+     username      TEXT,
+     display_name  TEXT NOT NULL,
+     email         TEXT,
+     avatar        TEXT,
+     is_admin      INTEGER NOT NULL DEFAULT 0,
+     settings      TEXT,
+     created_at    INTEGER NOT NULL,
+     updated_at    INTEGER NOT NULL
+   );
+   CREATE TABLE seerr_media (
+     id              INTEGER PRIMARY KEY AUTOINCREMENT,
+     media_type      TEXT NOT NULL,
+     tmdb_id         INTEGER NOT NULL,
+     tvdb_id         INTEGER,
+     imdb_id         TEXT,
+     status          INTEGER,
+     status4k        INTEGER,
+     created_at      INTEGER NOT NULL,
+     updated_at      INTEGER NOT NULL,
+     media_added_at  INTEGER,
+     UNIQUE (media_type, tmdb_id)
+   );
+   CREATE TABLE seerr_ids (
+     kind  TEXT NOT NULL,
+     key   TEXT NOT NULL,
+     id    INTEGER NOT NULL,
+     PRIMARY KEY (kind, key)
+   );`,
 ];
 
 /** Reads a JSON preference, or `fallback` when missing or unreadable. */

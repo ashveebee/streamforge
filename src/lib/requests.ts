@@ -20,7 +20,7 @@ export interface RequestSettings {
   availableWhen: 'files' | 'library';
   rules: RouteRule[];
   people: Record<string, PersonOverrides>;
-  blocklist: { type: 'movie' | 'tv'; tmdbId: number; title: string }[];
+  blocklist: { type: 'movie' | 'tv'; tmdbId: number; title: string; at?: number; by?: string }[];
 }
 
 export interface RouteRule {
@@ -32,6 +32,8 @@ export interface RouteRule {
   languages: string[];
   is4k?: boolean;
   target: { instance?: string; profileId?: number; rootFolder?: string; tags?: string[] };
+  users?: string[];
+  seerr?: Record<string, unknown>;
 }
 
 export interface PersonOverrides {
