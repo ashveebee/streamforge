@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { Activity, BarChart3, Compass, History, Images, Inbox, Download, LayoutDashboard, Newspaper, Stethoscope, LogOut, PanelLeftClose, PanelLeftOpen, PlayCircle, ScrollText, Search, Settings, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Activity, BarChart3, Compass, History, Images, Inbox, Download, LayoutDashboard, Newspaper, Stethoscope, LogOut, PanelLeftClose, PanelLeftOpen, PlayCircle, ScrollText, Search, Settings, SlidersHorizontal, Sparkles, Flag } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUpdates } from '@/hooks/useUpdates';
 import { useCanSee, useHealth, useJellyfinServers, useMainServer, useNowPlaying, useSeerr, useServiceConfig } from '@/hooks/queries';
@@ -166,6 +166,7 @@ export function Sidebar({
           <>
             {config.data?.discover && <NavItem to="/discover" icon={Compass} label={t('req.discover.nav')} collapsed={collapsed} onNavigate={onNavigate} />}
             <NavItem to="/me" icon={Inbox} label={t('me.myRequests')} collapsed={collapsed} onNavigate={onNavigate} />
+            <NavItem to="/issues" icon={Flag} label={t('more.issues.nav')} collapsed={collapsed} onNavigate={onNavigate} />
           </>
         ) : (
           <>
@@ -203,6 +204,24 @@ export function Sidebar({
                   <span className="block size-2 rounded-full bg-warn" />
                 ) : (
                   <span className="rounded-full bg-warn/15 px-1.5 py-px text-[10px] font-semibold text-warn tabular" title={t('nav.waitingApproval', { count: waiting })}>{waiting}</span>
+                )
+              ) : undefined
+            }
+          />
+        )}
+        {(config.data?.discover || config.data?.requests) && (
+          <NavItem
+            to="/issues"
+            icon={Flag}
+            label={t('more.issues.nav')}
+            collapsed={collapsed}
+            onNavigate={onNavigate}
+            trailing={
+              config.data?.openIssues ? (
+                collapsed ? (
+                  <span className="block size-2 rounded-full bg-warn" />
+                ) : (
+                  <span className="rounded-full bg-warn/15 px-1.5 py-px text-[10px] font-semibold text-warn tabular">{config.data.openIssues}</span>
                 )
               ) : undefined
             }

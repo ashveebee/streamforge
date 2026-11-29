@@ -33,12 +33,19 @@ that one is saved.
 | **Import failed or gave up** | An import failed, or auto-import gave up |
 | **Stalled download removed** | Stalled download cleanup removed something |
 | **New request to approve** | Someone made a request in Seerr (or in Silo, when Silo's own requests are on) |
+| **Problem reported** | Someone reported a problem with a title, or replied to their report (see [reporting problems](requests.md#reporting-problems)) |
 | **Transcode and bandwidth alerts** | Too many transcodes, too much bandwidth, or a 4K file transcoding |
 | **Weekly digest** | Every week: what was added and what people watched |
 | **StreamForge update available** | A new release is out |
 | **Kometa errors** | A Kometa run hit an error (needs [Kometa webhooks](kometa.md#part-1-run-reports-webhooks)) |
 | **Kometa run finished** | A Kometa run ended, with what changed |
 | **Rule alerts** | A rule you made under **Rules** fired with a "notify" action |
+
+## People's own notifications
+
+These channels are for you, the admin. Everyone can also be told about their
+own requests and problem reports by email, ntfy, Pushover, Telegram or
+Discord: see [Beyond this browser](requests.md#beyond-this-browser).
 
 ## Push notifications on your phone
 

@@ -103,13 +103,50 @@ each person only hears about their own requests, including if one is
 declined. Notifications need HTTPS, and on iPhone
 StreamForge must be added to the Home Screen first.
 
-People can also **cancel** their own requests while they're still waiting.
+People can also **cancel** their own requests while they're still waiting,
+and **change** which seasons a waiting series request asks for.
+
+### Beyond this browser
+
+On their own page, under **Account → Notifications**, people can also be told
+by **email**, **ntfy**, **Pushover**, **Telegram** or a **Discord** webhook,
+and choose what they hear about: something they asked for is ready, a request
+was declined, or someone answered a problem they reported. **Send a test**
+checks it works.
+
+Admins provide what's shared in **Settings → Notifications → People's own
+notifications**: the mail server (SMTP), a Telegram bot token, a Pushover
+application token, and which ntfy server topics are on (ntfy.sh unless you
+run your own). People only enter their own address, chat id, user key or
+topic. ntfy and Discord work without any admin setup.
+
+### When "ready" means ready
+
+**A request is done when** decides when people are told: when **the media
+server has it** (the default: they can press play straight away), or as soon
+as **Sonarr/Radarr has the files**.
+
+### Declining with a reason
+
+**Decline** asks for an optional reason. The person who asked sees it on their
+page and in their notification.
 
 ## Quotas
 
 Under **Quotas**, set how many **movies** and how many **seasons of series**
 each person can request **every N days**. 0 means no limit. Declined and
 failed requests don't count. Admins and trusted people have no quota.
+
+### Per-person rules
+
+**Per-person rules** override everyone's settings for one person: what's
+**approved straight away** for them (movies, series, both or nothing),
+whether they can ask for **4K**, whether they **choose the quality** profile,
+**their own quota**, or **can't request** at all. Anything left on "as
+everyone" follows the main settings.
+
+Series can also have their own approval rule: **Approve series straight away
+for**, since a series usually takes much more space than a movie.
 
 ## 4K
 
@@ -124,6 +161,49 @@ for in both.
 
 **Where requests go** also chooses which instance normal requests use, if you
 have more than one.
+
+## Routing rules
+
+**Routing rules** send some requests somewhere other than the defaults. Each
+rule matches on any of some **genres** (as Sonarr/Radarr name them, e.g.
+Anime, Animation), **TMDB keywords** (needs a TMDB key) and **original
+languages** (e.g. Japanese), optionally only for 4K, and sets the
+**instance**, **quality profile**, **root folder** and **tags** to use.
+
+For example: series in the Anime genre or in Japanese → Sonarr's
+`/media/anime` folder with the `anime` tag. The first rule that matches wins.
+Choices someone makes in the request dialog (if they're allowed to choose)
+come before rules. The request list shows which rule was used.
+
+## Hiding titles
+
+On a title's page, admins can **Hide from requests**. Nobody can request it
+any more and it's left out of Discover and search suggestions. **Hidden
+titles** in the request settings lists them, with **Allow** to undo.
+
+## Watchlists
+
+Everyone has a **watchlist**: **Watchlist** on a title's page adds it, and
+**Watchlist** on their own page shows it. Two options there:
+
+- **Request what I add**: adding a title requests it too (StreamForge's own
+  requests only).
+- **Bring in my Plex watchlist** (people who sign in with Plex): every half
+  hour, new titles on their Plex watchlist are added (and requested, with the
+  option above on).
+
+## Reporting problems
+
+**Report a problem** on a title's page (once it's in the library) tells the
+admins what's wrong: picture, sound, subtitles, a missing or wrong episode,
+or something else, for the whole title or one season or episode. Admins get
+the **Problem reported** notification (pick it for a channel in Settings →
+Notifications), and the menu shows how many are open.
+
+The **Problems** page has a short conversation for each report. Admins reply
+and **mark it resolved**; the person who reported it hears about replies and
+when it's fixed, and can close their own report. People only see their own
+reports.
 
 ## Moving over from Seerr
 
@@ -217,6 +297,20 @@ The **Discover** page (in the main menu) is for finding something new:
 The **All / Movies / Series** switch at the top filters the whole page: every
 list, "because you asked for …", studios or networks, and genres.
 
+Also on Discover:
+
+- **Recently added**: what's arrived in Sonarr and Radarr lately.
+- **Your own rows** (TMDB): in **Settings → Services → Requests → Discover
+  rows**, add rows like "Christmas films" or "Anime" from a TMDB keyword,
+  genre, years and order.
+- **Browse and filter** (TMDB): movies or series by genre, years, original
+  language and rating, most popular, highest rated or newest first. Genres
+  open here too.
+- **Collections**: a movie that's part of a series (every Toy Story, say)
+  links to the whole collection, with **Request the missing films**.
+- **People**: cast on a title's page opens the person's page: who they are
+  and everything they're known for, each title marked and requestable.
+
 Every poster shows whether the title is **In library**, **Partly** there (some
 seasons), or **Requested**. Anything else has a **Request** button. A series
 requested from a poster gets every missing season; open its page to pick
@@ -242,5 +336,5 @@ the **Requests** page.
   Radarr's own lookup.
 - **Every approval, decline, cancellation, import and settings change** goes
   in the audit log.
-- **Not yet:** issue reports and Plex watchlist requests. Seerr still does
-  those.
+- **Backups** include reports, their conversations and watchlists, along
+  with requests.

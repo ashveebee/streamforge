@@ -14,6 +14,7 @@ import { seasonWatch, type Me } from './watchState.js';
 import { requestSource, siloRequests } from './requestSource.js';
 import * as own from './requests.js';
 import * as tmdb from './tmdb.js';
+import { inWatchlist } from './watchlist.js';
 import { tmdbReady } from './tmdb.js';
 
 /*
@@ -46,7 +47,8 @@ interface SeerrDetails {
   status?: string;
   networks?: { name: string }[];
   productionCompanies?: { name: string }[];
-  credits?: { cast?: { name: string; character?: string; profilePath?: string }[] };
+  credits?: { cast?: { id?: number; name: string; character?: string; profilePath?: string }[] };
+  collection?: { id: number; name: string };
   relatedVideos?: { site?: string; key?: string; type?: string; url?: string; name?: string }[];
   externalIds?: { tvdbId?: number; imdbId?: string };
   seasons?: { seasonNumber: number; episodeCount?: number; name?: string; airDate?: string }[];
@@ -345,7 +347,7 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
     backdrop: s?.backdropPath ? `${TMDB}/w1280${s.backdropPath}` : (remote(meta?.images, 'fanart') ?? (jfItem ? `/api/jellyfin/image/items/${jfItem.id}/Backdrop?w=1600` : srvMeta?.backdrop)),
     trailer: trailer ? `https://www.youtube.com/watch?v=${encodeURIComponent(trailer.key!)}` : meta?.youTubeTrailerId ? `https://www.youtube.com/watch?v=${encodeURIComponent(meta.youTubeTrailerId)}` : undefined,
     cast: s?.credits?.cast?.length
-      ? s.credits.cast.slice(0, 20).map((c) => ({ name: c.name, character: c.character, image: c.profilePath ? `${TMDB}/w185${c.profilePath}` : undefined }))
+      ? s.credits.cast.slice(0, 20).map((c) => ({ id: c.id, name: c.name, character: c.character, image: c.profilePath ? `${TMDB}/w185${c.profilePath}` : undefined }))
       : (library?.cast ?? srvMeta?.cast ?? []),
     seasons,
     availability,
@@ -373,7 +375,7 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
     })),
     requests,
     can: {
-      request: canRequestArea && !!source && (type === 'movie' ? availability === 'none' || availability === 'missing' : missingSeasons > 0 || availability === 'none'),
+      request: canRequestArea && !!source && !(source === 'streamforge' && own.isBlocked(type, tmdbId)) && (type === 'movie' ? availability === 'none' || availability === 'missing' : missingSeasons > 0 || availability === 'none'),
       add: opts.isAdmin && arr.length === 0 && arrInstances(type === 'movie' ? 'radarr' : 'sonarr').length > 0,
       search: opts.isAdmin && arr.length > 0,
       approve: opts.isAdmin && !!source,
@@ -383,6 +385,12 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
     tvdbId: s?.externalIds?.tvdbId ?? (meta as { tvdbId?: number } | undefined)?.tvdbId ?? (sonarr as { tvdbId?: number } | undefined)?.tvdbId,
     /** Which request system is in use, so the page can offer season and 4K choices with StreamForge's own. */
     requestSource: source,
+    /** The film series it's part of (TMDB), for "request the whole collection". */
+    collection: type === 'movie' && s?.collection ? { id: s.collection.id, name: s.collection.name } : undefined,
+    /** On the signed-in person's watchlist. */
+    onWatchlist: inWatchlist(ctx.userId, type, tmdbId),
+    /** Hidden from requests by an admin (StreamForge's own requests). */
+    blocked: source === 'streamforge' && own.isBlocked(type, tmdbId),
     /** More like this: TMDb recommendations from Silo or Seerr. */
     similar: source === 'silo' ? ((s as { similar?: unknown[] } | undefined)?.similar ?? []) : source === 'seerr' || tmdbReady() ? await seerrSimilar(type, tmdbId) : [],
   };

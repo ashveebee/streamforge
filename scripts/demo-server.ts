@@ -1063,6 +1063,7 @@ app.get('/api/config', json(() => ({
   // With Silo, requests go through Silo's own request system.
   requests: SILO ? 'silo' : OWN_REQUESTS ? 'streamforge' : 'seerr',
   discover: true,
+  openIssues: demoIssues.filter((i) => i.status === 'open').length,
   kometa: true,
   access: null,
   downloadClients: true,
@@ -1327,6 +1328,14 @@ const ownSettings = {
   quota: { movies: 5, seasons: 6, days: 7 },
   routing: { radarr4k: 'radarr-4k' } as Record<string, string | undefined>,
   chooseOptions: 'admins' as string,
+  autoApproveSeries: 'admins' as string | null,
+  availableWhen: 'library' as string,
+  rules: [
+    { id: 'r1', name: 'Anime', type: 'tv', genres: ['Animation'], keywords: ['anime'], languages: ['Japanese'], target: { instance: 'sonarr', rootFolder: '/media/anime', tags: ['anime'] } },
+    { id: 'r2', name: 'Kids films', type: 'movie', genres: ['Family'], keywords: [], languages: [], target: { instance: 'radarr', rootFolder: '/media/kids' } },
+  ] as unknown[],
+  people: { 'u-leo': { autoApprove: 'movies', quota: { movies: 10, seasons: 4 } }, 'u-sam': { blocked: true } } as Record<string, unknown>,
+  blocklist: [{ type: 'movie', tmdbId: 1003, title: 'Velvet Static' }] as { type: string; tmdbId: number; title: string }[],
 };
 app.get('/api/requests/options', (req, res) => {
   const tv = req.query.type === 'tv';
@@ -1411,6 +1420,8 @@ app.get('/api/discover', json(() => ({
   because: { title: 'Quiet Orbit', type: 'movie', tmdbId: tmdbOf('Quiet Orbit'), items: rotate(ALL, 7).slice(0, 10).map(demoItem) },
   genres: { movie: demoGenres('movie'), tv: demoGenres('series') },
   studios: DEMO_STUDIOS,
+  custom: demoRows.rows.map((c) => ({ ...c, items: rotate(MOVIES, 4).slice(0, 10).map(demoItem) })),
+  recent: rotate(ALL, 5).slice(0, 10).map((t, i) => ({ ...demoItem(t, i), status: 'available' })),
   canRequest: true,
 })));
 app.get('/api/discover/row/:id', (req, res) => {
@@ -1423,6 +1434,105 @@ app.get('/api/discover/genre/:type/:id', (req, res) => {
   const name = demoGenres(kind).find((g) => String(g.id) === req.params.id)?.name;
   res.json({ page: 1, totalPages: 1, items: ALL.filter((t) => t.kind === kind && (!name || t.genres.includes(name))).map(demoItem) });
 });
+/* Issue reports, watchlists, personal notifications, collections and people (demo). */
+type DemoIssue = { id: number; type: string; tmdbId: number; title: string; poster?: string; season?: number; episode?: number; kind: string; message: string; reportedBy: string; reportedById: string; status: string; createdAt: string; updatedAt: string; resolvedAt?: string; resolvedBy?: string; commentCount: number; comments: { id: number; by: string; byAdmin: boolean; message: string; at: string }[] };
+const demoIssues: DemoIssue[] = [
+  { id: 3, type: 'tv', tmdbId: tmdbOf(SERIES[1]!.title), title: SERIES[1]!.title, poster: poster(SERIES[1]!.title), season: 2, episode: 4, kind: 'audio', message: 'The sound drifts out of sync from about 20 minutes in.', reportedBy: 'Maya', reportedById: 'u-maya', status: 'open', createdAt: iso(5 * HOUR), updatedAt: iso(2 * HOUR), commentCount: 1, comments: [{ id: 1, by: 'Alex', byAdmin: true, message: 'Thanks, looking for a better copy now.', at: iso(2 * HOUR) }] },
+  { id: 2, type: 'movie', tmdbId: tmdbOf(MOVIES[2]!.title), title: MOVIES[2]!.title, poster: poster(MOVIES[2]!.title), kind: 'subtitles', message: 'English subtitles are missing.', reportedBy: 'Jordan', reportedById: 'u-jordan', status: 'open', createdAt: iso(DAY), updatedAt: iso(DAY), commentCount: 0, comments: [] },
+  { id: 1, type: 'movie', tmdbId: tmdbOf(MOVIES[4]!.title), title: MOVIES[4]!.title, poster: poster(MOVIES[4]!.title), kind: 'video', message: 'Blocky picture in the night scenes.', reportedBy: 'Leo', reportedById: 'u-leo', status: 'resolved', createdAt: iso(6 * DAY), updatedAt: iso(4 * DAY), resolvedAt: iso(4 * DAY), resolvedBy: 'Alex', commentCount: 1, comments: [{ id: 2, by: 'Alex', byAdmin: true, message: 'Swapped for the 4K remux.', at: iso(4 * DAY) }] },
+];
+const issueCounts = () => ({ open: demoIssues.filter((i) => i.status === 'open').length, resolved: demoIssues.filter((i) => i.status === 'resolved').length });
+app.get('/api/issues', (req, res) => res.json({ issues: demoIssues.filter((i) => !req.query.status || i.status === req.query.status).map(({ comments: _c, ...i }) => i), counts: issueCounts() }));
+app.get('/api/issues/:id', (req, res) => res.json(demoIssues.find((i) => i.id === Number(req.params.id))));
+app.post('/api/issues', (req, res) => {
+  const i: DemoIssue = { ...req.body, id: demoIssues.length + 1, reportedBy: 'Alex', reportedById: 'u-alex', status: 'open', createdAt: iso(0), updatedAt: iso(0), commentCount: 0, comments: [] };
+  demoIssues.unshift(i);
+  res.json(i);
+});
+app.post('/api/issues/:id/comments', (req, res) => {
+  const i = demoIssues.find((x) => x.id === Number(req.params.id))!;
+  i.comments.push({ id: Date.now(), by: 'Alex', byAdmin: true, message: req.body.message, at: iso(0) });
+  i.commentCount = i.comments.length;
+  res.json(i);
+});
+app.post('/api/issues/:id/status', (req, res) => {
+  const i = demoIssues.find((x) => x.id === Number(req.params.id))!;
+  Object.assign(i, { status: req.body.status, resolvedBy: req.body.status === 'resolved' ? 'Alex' : undefined, resolvedAt: req.body.status === 'resolved' ? iso(0) : undefined });
+  res.json(i);
+});
+const demoWatchlist = [MOVIES[5]!, SERIES[3]!, MOVIES[8]!, SERIES[0]!].map((t, i) => ({ type: t.kind === 'movie' ? 'movie' : 'tv', tmdbId: tmdbOf(t.title), title: t.title, year: t.year, poster: poster(t.title), addedAt: iso((i + 1) * DAY), source: i === 1 ? 'plex' : 'streamforge' }));
+const demoWatchSettings = { autoRequest: true, plex: { enabled: true, lastSync: iso(12 * 60_000) } };
+app.get('/api/watchlist', json(() => ({ items: demoWatchlist, settings: demoWatchSettings, plexAvailable: true })));
+app.post('/api/watchlist', (req, res) => {
+  demoWatchlist.unshift({ ...req.body, addedAt: iso(0), source: 'streamforge' });
+  res.json({ added: true, requested: demoWatchSettings.autoRequest ? { ok: true } : undefined });
+});
+app.delete('/api/watchlist/:type/:id', (req, res) => {
+  const n = demoWatchlist.findIndex((w) => w.tmdbId === Number(req.params.id));
+  if (n >= 0) demoWatchlist.splice(n, 1);
+  res.json({ ok: true });
+});
+app.put('/api/watchlist/settings', (req, res) => {
+  Object.assign(demoWatchSettings, req.body);
+  res.json(demoWatchSettings);
+});
+app.post('/api/watchlist/sync', json(() => ({ added: 1 })));
+const demoPersonal = { channels: { email: 'alex@example.com', ntfyTopic: 'alex-streamforge', events: { ready: true, declined: true, issues: true } }, available: { email: true, ntfy: true, pushover: true, telegram: false, discord: true } };
+app.get('/api/me/notify', json(() => demoPersonal));
+app.put('/api/me/notify', (req, res) => {
+  const { events, ...rest } = req.body ?? {};
+  Object.assign(demoPersonal.channels, rest, { events: { ...demoPersonal.channels.events, ...events } });
+  res.json(demoPersonal);
+});
+app.post('/api/me/notify/test', json(() => ({ sent: 3, failed: [] })));
+const demoShared = { smtp: { host: 'smtp.example.com', port: 587, secure: false, user: 'streamforge', from: 'StreamForge <streamforge@example.com>', passSet: true }, telegram: false, pushover: true, ntfyServer: 'https://ntfy.sh' };
+app.get('/api/notify/personal', json(() => demoShared));
+app.put('/api/notify/personal', json(() => demoShared));
+app.post('/api/requests/blocklist', (req, res) => {
+  const { blocked, ...item } = req.body;
+  ownSettings.blocklist = ownSettings.blocklist.filter((b) => b.tmdbId !== item.tmdbId);
+  if (blocked) ownSettings.blocklist.push(item);
+  res.json({ blocklist: ownSettings.blocklist });
+});
+app.post('/api/requests/bulk', (req, res) => res.json({ requested: req.body.items.length, results: req.body.items.map((i: { tmdbId: number; title?: string }) => ({ ...i, ok: true })) }));
+app.put(/^\/api\/requests\/\d+$/, json(() => ({ ok: true })));
+app.get('/api/discover/collection/:id', json(() => ({
+  id: 7001,
+  name: 'The Lighthouse Collection',
+  overview: 'Three films about the keepers of the last lighthouse on the edge of the map, and the ships that still find it.',
+  poster: poster(MOVIES[0]!.title),
+  backdrop: backdropUrl(MOVIES[0]!.title),
+  items: MOVIES.slice(0, 4).map((t, i) => ({ ...demoItem(t, i), status: (['available', 'available', 'none', 'none'] as const)[i] })),
+})));
+app.get('/api/discover/person/:id', (req, res) => {
+  const n = Math.max(0, Number(req.params.id) - 5000);
+  const name = CAST[n] ?? CAST[0]!;
+  res.json({
+    id: Number(req.params.id),
+    name,
+    department: 'Acting',
+    birthday: '1986-04-12',
+    placeOfBirth: 'Portsmouth, England',
+    biography: `${name} started out in theatre before a run of small film parts led to a breakout role as Captain Vale. Since then they have moved between quiet dramas and big science fiction, and lately behind the camera too.`,
+    credits: rotate(ALL, n + 2).slice(0, 14).map((t, i) => ({ ...demoItem(t, i), role: ['Captain Vale', 'Ada', 'The Keeper', 'Herself', 'Jonas', 'Mira', 'Director'][i % 7] })),
+  });
+});
+app.get('/api/discover/browse/:type', (req, res) => {
+  const kind = req.params.type === 'tv' ? 'series' : 'movie';
+  const g = demoGenres(kind).find((x) => String(x.id) === req.query.genre)?.name;
+  let list = ALL.filter((t) => t.kind === kind && (!g || t.genres.includes(g)) && (!req.query.yearFrom || t.year >= Number(req.query.yearFrom)) && (!req.query.yearTo || t.year <= Number(req.query.yearTo)) && (!req.query.minRating || t.rating >= Number(req.query.minRating)));
+  if (req.query.sort === 'rating') list = [...list].sort((a, b) => b.rating - a.rating);
+  if (req.query.sort === 'newest') list = [...list].sort((a, b) => b.year - a.year);
+  res.json({ page: 1, totalPages: 1, items: list.map(demoItem) });
+});
+const demoRows: { rows: { id: string; name: string; type: string; filters: Record<string, unknown>; keywordName?: string }[] } = { rows: [{ id: 'row1', name: 'Space adventures', type: 'movie', filters: { keyword: 9882, sort: 'popular' }, keywordName: 'space' }] };
+app.get('/api/discover/rows', json(() => demoRows));
+app.put('/api/discover/rows', (req, res) => {
+  demoRows.rows = req.body.rows;
+  res.json(demoRows);
+});
+app.get('/api/discover/keywords', (req, res) => res.json({ keywords: ['space', 'space station', 'spaceship'].filter((k) => k.includes(String(req.query.q ?? '').toLowerCase())).map((name, i) => ({ id: 9882 + i, name })) }));
+
 /* StreamForge accounts (demo). */
 const demoAccounts = {
   settings: { signIn: true },
@@ -1986,7 +2096,7 @@ app.get('/api/media/:type/:id', (req, res) => {
     poster: poster(t.title),
     backdrop: backdropUrl(t.title),
     trailer: 'https://www.youtube.com/watch?v=demo',
-    cast: CAST.slice(0, 8).map((name, i) => ({ name, character: ['Captain Vale', 'Ada', 'The Keeper', 'Jonas', 'Mira', 'Elias', 'Doctor Wren', 'Sol'][i] })),
+    cast: CAST.slice(0, 8).map((name, i) => ({ id: 5000 + i, name, character: ['Captain Vale', 'Ada', 'The Keeper', 'Jonas', 'Mira', 'Elias', 'Doctor Wren', 'Sol'][i] })),
     seasons,
     availability: !inLib ? (pending.length ? 'requested' : 'none') : tv && seasons!.some((x) => x.status !== 'available') ? 'partial' : 'available',
     jellyfin: inLib ? { itemId: slug(t.title), url: 'https://jellyfin.example.com/web/#/details?id=demo' } : undefined,
@@ -2081,6 +2191,9 @@ app.get('/api/media/:type/:id', (req, res) => {
     can: { request: !inLib || (tv && seasons!.some((x) => x.status !== 'available')), add: !inLib, search: inLib, approve: true },
     sources: { seerr: true, jellyfin: inLib },
     requestSource: OWN_REQUESTS ? 'streamforge' : 'seerr',
+    onWatchlist: demoWatchlist.some((w) => w.tmdbId === Number(req.params.id)),
+    blocked: ownSettings.blocklist.some((b) => b.tmdbId === Number(req.params.id)),
+    collection: !tv && t.title.length % 3 === 0 ? { id: 7001, name: 'The Lighthouse Collection' } : undefined,
     tvdbId: tv ? 70_000 + tmdbOf(t.title) : undefined,
     // More like this: other demo titles, some in the library and one requested.
     similar: OSCAR_TITLES.filter((x) => x !== t.title)

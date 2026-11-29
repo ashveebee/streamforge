@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, LoaderCircle, SlidersHorizontal } from 'lucide-react';
+import { Check, LoaderCircle, SlidersHorizontal, X } from 'lucide-react';
 import { useDecideRequest } from '@/hooks/queries';
 import { bytes } from '@/lib/format';
 import { useRequestChoices } from '@/lib/requests';
@@ -105,6 +105,57 @@ export function ApproveWithDialog({ r, onClose }: { r: SeerrRequest & { profileI
         <RequestChoiceFields type={r.type} is4k={r.is4k} value={choice} onChange={setChoice} initial={{ instance: r.instance, profileId: r.profileId }} />
         {decide.isError && <p className="text-xs text-bad">{(decide.error as Error).message}</p>}
       </div>
+    </Modal>
+  );
+}
+
+/** Declining a request, with an optional reason the requester is told. */
+export function DeclineDialog({ id, title, by, onClose, onDone }: { id: number | string; title: string; by?: string; onClose: () => void; onDone?: () => void }) {
+  const decide = useDecideRequest();
+  const [reason, setReason] = useState('');
+  return (
+    <Modal
+      title={t('more.decline.title', { title })}
+      subtitle={by ? t('more.decline.hint', { name: by }) : undefined}
+      busy={decide.isPending}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>{t('req.dialog.cancel')}</Button>
+          <Button
+            variant="primary"
+            disabled={decide.isPending}
+            onClick={() =>
+              decide.mutate(
+                { id, decision: 'decline', reason },
+                {
+                  onSuccess: () => {
+                    onDone?.();
+                    onClose();
+                  },
+                },
+              )
+            }
+          >
+            {decide.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <X className="size-4" />}
+            {t('widgets.requests.decline')}
+          </Button>
+        </>
+      }
+    >
+      <label className="block">
+        <span className="mb-1 block text-[11px] text-ink-3">{t('more.decline.reason')}</span>
+        <textarea
+          value={reason}
+          maxLength={300}
+          rows={3}
+          autoFocus
+          onChange={(e) => setReason(e.target.value)}
+          placeholder={t('more.decline.placeholder')}
+          className="w-full rounded-xl border border-line-strong bg-white/[0.03] px-3 py-2 text-sm outline-none placeholder:text-ink-4 focus:border-brand/60"
+        />
+      </label>
+      {decide.isError && <p className="mt-2 text-xs text-bad">{(decide.error as Error).message}</p>}
     </Modal>
   );
 }

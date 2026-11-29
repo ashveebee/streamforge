@@ -11,7 +11,7 @@ import * as plex from './plex.js';
 import * as silo from './silo.js';
 import { creatorName, musicLibrary } from './music.js';
 import { seerr, seerrUserFor } from './seerr.js';
-import { openRequestKeys } from './requests.js';
+import { blockedKeys, openRequestKeys } from './requests.js';
 import { requestSource } from './requestSource.js';
 
 /*
@@ -258,8 +258,9 @@ export async function search(ctx: JfCtx, q: string, can: (area: string) => boole
     // StreamForge's own requests: Sonarr/Radarr's lookup, marked with what's already requested.
     const inst = [arrInstance('radarr'), arrInstance('sonarr')].filter(Boolean) as ArrInstance[];
     const open = openRequestKeys();
+    const blocked = blockedKeys();
     jobs.discover = Promise.all(inst.map((i) => settle(`${i.name} lookup`)(lookupHits(i, q)))).then((l) =>
-      l.flat().map((h) => (h.status === 'none' && h.tmdbId && open.has(`${h.mediaType}:${h.tmdbId}`) ? { ...h, status: 'requested' } : h)),
+      l.flat().filter((h) => !(h.tmdbId && blocked.has(`${h.mediaType}:${h.tmdbId}`))).map((h) => (h.status === 'none' && h.tmdbId && open.has(`${h.mediaType}:${h.tmdbId}`) ? { ...h, status: 'requested' } : h)),
     );
   } else if (isAdmin) {
     const inst = [arrInstance('radarr'), arrInstance('sonarr')].filter(Boolean) as ArrInstance[];

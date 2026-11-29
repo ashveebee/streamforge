@@ -12,6 +12,7 @@ import { startAutoImport } from './services/autoImport.js';
 import { startCleanup } from './services/cleanup.js';
 import { startSeerrWatch } from './services/seerr.js';
 import { startRequestTracker } from './services/requests.js';
+import { startWatchlistSync } from './services/watchlist.js';
 import { startPlaybackRecorder } from './services/playStats.js';
 import { startStorageSampler } from './services/storage.js';
 import { startClientSampler } from './services/clients/index.js';
@@ -121,6 +122,7 @@ app.listen(config.port, config.host, () => {
   startCleanup();
   startSeerrWatch();
   startRequestTracker();
+  startWatchlistSync();
   startPlaybackRecorder();
   startStorageSampler();
   startClientSampler();
