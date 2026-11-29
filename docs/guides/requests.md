@@ -54,6 +54,22 @@ Notifications**.
 **Trusted people** is a list of everyone who has watched or requested
 something. Trusted people also skip quotas.
 
+### Choosing the quality profile
+
+Like Seerr, a request can say where it goes and in what quality:
+
+- **When requesting**, people allowed to choose see **Where it goes and in
+  what quality** in the request form: the Sonarr or Radarr **instance** (when
+  you have more than one), the **quality profile** (for example HD-1080p or
+  Ultra-HD) and the **root folder**, starting on that instance's defaults.
+  Who can choose is set under **Who can choose the quality profile**: admins
+  only (default), admins and trusted people, or everyone.
+- **When approving**, admins can click **Change** on a waiting request to pick
+  a different instance, profile or folder, then approve.
+
+The chosen profile is shown next to each request. Requests without a choice
+use the profile and root folder last used for that instance.
+
 ### What approving does
 
 StreamForge adds the title to Sonarr or Radarr with the quality profile and

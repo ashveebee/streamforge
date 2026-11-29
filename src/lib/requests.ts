@@ -13,6 +13,7 @@ export interface RequestSettings {
   trusted: string[];
   quota: { movies: number; seasons: number; days: number };
   routing: { radarr?: string; sonarr?: string; radarr4k?: string; sonarr4k?: string };
+  chooseOptions: Who;
 }
 
 export interface RequestSettingsView {
@@ -36,6 +37,8 @@ export interface MyRequestOptions {
   own: boolean;
   quota?: Quota;
   can4k?: { movie: boolean; tv: boolean };
+  /** May pick the instance, quality profile and root folder. */
+  canChoose?: boolean;
   pushDevices?: number;
 }
 
@@ -147,3 +150,20 @@ export function useSaveTmdb() {
     },
   });
 }
+/* --------------------- instance, quality profile, folder -------------------- */
+
+export interface RequestChoiceOptions {
+  instances: { id: string; name: string }[];
+  instance: string;
+  profiles: { id: number; name: string }[];
+  roots: { path: string; freeSpace?: number; accessible: boolean }[];
+  defaults: { profileId?: number; rootFolder?: string };
+}
+
+export const useRequestChoices = (type: 'movie' | 'tv', is4k: boolean, instance: string | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: ['requests', 'options', type, is4k, instance ?? 'default'],
+    queryFn: () => api<RequestChoiceOptions>(`/requests/options?type=${type}&is4k=${is4k}${instance ? `&instance=${encodeURIComponent(instance)}` : ''}`),
+    enabled,
+    staleTime: 60_000,
+  });
