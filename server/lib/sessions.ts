@@ -24,8 +24,8 @@ export interface Session {
   /** Last request seen, for the "signed-in devices" list. */
   lastSeenAt?: number;
   userAgent?: string;
-  /** Made through the Seerr-compatible API (for apps like Moonfin): only works there. */
-  client?: 'seerr';
+  /** Made through the requests API for apps (like Moonfin): only works there. */
+  client?: 'app';
 }
 
 export const SESSION_COOKIE = 'sf_session';

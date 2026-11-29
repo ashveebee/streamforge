@@ -113,8 +113,6 @@ export interface RouteRule {
   target: { instance?: string; profileId?: number; rootFolder?: string; tags?: string[] };
   /** Only for these people (StreamForge user ids); everyone when empty. */
   users?: string[];
-  /** The rule as an app using the Seerr API last saved it, so it reads back the same. */
-  seerr?: Record<string, unknown>;
 }
 
 export interface PersonOverrides {
@@ -242,7 +240,7 @@ export const can4k = (u: Requester, type: RequestType) => {
 
 const select = (where = '', ...args: (string | number)[]) => db.prepare(`SELECT * FROM requests ${where}`).all(...args) as unknown as Row[];
 const one = (id: number) => db.prepare('SELECT * FROM requests WHERE id = ?').get(id) as Row | undefined;
-/** Raw rows, for the Seerr-compatible API. */
+/** Raw rows, for the requests API for apps. */
 export type RequestRow = Row;
 export const requestRow = one;
 export const requestRows = select;
@@ -879,10 +877,7 @@ export async function importFromSeerr(actor: Parameters<typeof audit>[0]) {
 /** For tests and the demo: how many requests there are. */
 export const requestCount = () => (db.prepare('SELECT COUNT(*) AS n FROM requests').get() as { n: number }).n;
 
-/* ------------------------ for the Seerr-compatible API ------------------------ */
-
-/** Where requests of a kind go by default (normal or 4K). */
-export const routedInstance = (kind: ArrKind, is4k: boolean) => instanceFor(kind, is4k);
+/* ------------------------- for the requests API for apps ------------------------- */
 
 /** An admin changing where a waiting (or failed) request goes and in what quality. */
 export async function changeRequestChoices(id: number, choices: Choices) {
@@ -905,10 +900,4 @@ export function deleteRequest(id: number) {
 export async function lookupTitle(type: RequestType, tmdbId: number) {
   const m = await lookup(type, tmdbId);
   return { title: m.title, year: m.year, tvdbId: m.tvdbId, poster: m.images?.find((i) => i.coverType === 'poster')?.remoteUrl };
-}
-
-/** Which routing rule a request would follow, without making it. */
-export async function ruleFor(type: RequestType, tmdbId: number, is4k: boolean, userId?: string) {
-  const meta = await lookup(type, tmdbId);
-  return matchRule(type, tmdbId, meta, is4k, userId);
 }

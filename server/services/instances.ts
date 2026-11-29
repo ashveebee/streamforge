@@ -148,7 +148,7 @@ onSettingsChange((id) => {
   if (id === 'sonarr' || id === 'radarr') for (const fn of listeners) fn();
 });
 
-/** Where an instance is (address and key), for the Seerr-compatible API's settings. Never sent to non-admins. */
+/** Where an instance is (address and key), for admins' apps that read Sonarr/Radarr themselves. */
 export function instanceAddress(id: string): { url: string; apiKey: string; publicUrl?: string } | undefined {
   if (id === 'sonarr' || id === 'radarr') {
     const s = serviceSettings(id);

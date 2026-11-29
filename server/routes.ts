@@ -44,7 +44,7 @@ import { setAlertPercent, storageForecast } from './services/storage.js';
 import { prowlarrOverview } from './services/prowlarr.js';
 import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
-import { ensureSeerrOwner, newApiKey as newSeerrKey, seerrApiPeople, seerrApiSettings, updateSeerrApi } from './seerr/core.js';
+import { appApiSettings, claimOwner, newKey as newAppKey, peopleCount as appApiPeople, saveAppApi } from './appapi/base.js';
 import { browse, collection as discoverCollection, customRows, discoverHome, discoverySource, genrePage, person as discoverPerson, row as discoverRow, ROWS as DISCOVER_ROWS, saveCustomRows, searchKeywords, searchStudios, studioPage } from './services/discover.js';
 import { describeTmdb, testTmdbKey, tmdbReady, updateTmdb } from './services/tmdb.js';
 import { comment as issueComment, createIssue, getIssue, ISSUE_KINDS, listIssues, removeIssue, setStatus as setIssueStatus, openIssueCount } from './services/issues.js';
@@ -902,7 +902,6 @@ const requestSettingsBody = z
               .object({ instance: z.string().max(64).optional(), profileId: z.number().int().positive().optional(), rootFolder: z.string().max(500).optional(), tags: z.array(z.string().max(40)).max(10).optional() })
               .strict(),
             users: z.array(z.string().max(100)).max(100).optional(),
-            seerr: z.record(z.string(), z.unknown()).optional(),
           })
           .strict(),
       )
@@ -1103,35 +1102,35 @@ api.put(
   }),
 );
 
-/* ------------------------- Seerr-compatible API ------------------------- */
+/* -------------------------- requests API for apps -------------------------- */
 
-const seerrApiView = () => {
-  const s = seerrApiSettings();
-  return { enabled: s.enabled, apiKey: s.apiKey, people: seerrApiPeople(), tmdb: tmdbReady(), ownRequests: ownRequestsOn() };
+const appApiView = () => {
+  const s = appApiSettings();
+  return { enabled: s.enabled, key: s.key, people: appApiPeople(), tmdb: tmdbReady(), ownRequests: ownRequestsOn() };
 };
-api.get('/seerr-api', requireAdmin, (_req, res) => {
-  res.json(seerrApiView());
+api.get('/app-api', requireAdmin, (_req, res) => {
+  res.json(appApiView());
 });
 api.put(
-  '/seerr-api',
+  '/app-api',
   requireAdmin,
   handle(null, async (req) => {
     const b = z.object({ enabled: z.boolean() }).strict().safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, 'Invalid settings');
-    updateSeerrApi({ enabled: b.data.enabled });
-    // The admin who switches it on becomes Seerr's user 1 (the owner), as in Seerr.
-    if (b.data.enabled) ensureSeerrOwner(req.session!);
-    audit(req, `[settings] Seerr-compatible API switched ${b.data.enabled ? 'on' : 'off'}`);
-    return seerrApiView();
+    saveAppApi({ enabled: b.data.enabled });
+    // Whoever switches it on first is the owner (number 1) for apps.
+    if (b.data.enabled) claimOwner(req.session!);
+    audit(req, `[settings] requests API for apps switched ${b.data.enabled ? 'on' : 'off'}`);
+    return appApiView();
   }),
 );
 api.post(
-  '/seerr-api/regenerate',
+  '/app-api/new-key',
   requireAdmin,
   handle(null, async (req) => {
-    updateSeerrApi({ apiKey: newSeerrKey() });
-    audit(req, '[settings] Seerr-compatible API key regenerated');
-    return seerrApiView();
+    saveAppApi({ key: newAppKey() });
+    audit(req, '[settings] new key for the requests API for apps');
+    return appApiView();
   }),
 );
 

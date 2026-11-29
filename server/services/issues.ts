@@ -159,34 +159,9 @@ export function removeIssue(id: number) {
 
 export const openIssueCount = () => (db.prepare("SELECT COUNT(*) AS n FROM issues WHERE status = 'open'").get() as { n: number }).n;
 
-/* -------------------- comments, for the Seerr-compatible API -------------------- */
+/* ------------------------- for the requests API for apps ------------------------- */
 
-const oneComment = (id: number) => db.prepare('SELECT * FROM issue_comments WHERE id = ?').get(id) as CommentRow | undefined;
-
-export function getComment(id: number, u: Reporter) {
-  const c = oneComment(id);
-  const r = c && one(c.issue_id);
-  if (!c || !r || !mayView(r, u)) throw new HttpError(404, 'Issue comment not found.', 'not_found');
-  return { ...c, issue: r };
-}
-
-/** People edit their own comments; admins can edit any. */
-export function editComment(id: number, u: Reporter, message: string) {
-  const c = getComment(id, u);
-  if (c.user_id !== u.id && !u.isAdmin) throw new HttpError(403, 'You can only edit your own comments.', 'forbidden');
-  const text = message.trim();
-  if (!text) throw new HttpError(400, 'Write something first.');
-  db.prepare('UPDATE issue_comments SET message = ? WHERE id = ?').run(text.slice(0, 2000), id);
-  return getComment(id, u);
-}
-
-export function deleteComment(id: number, u: Reporter) {
-  const c = getComment(id, u);
-  if (c.user_id !== u.id && !u.isAdmin) throw new HttpError(403, 'You can only delete your own comments.', 'forbidden');
-  db.prepare('DELETE FROM issue_comments WHERE id = ?').run(id);
-}
-
-/** Raw rows, for the Seerr-compatible API. */
+/** Raw rows. */
 export type IssueRow = Row;
 export type IssueCommentRow = CommentRow;
 export const issueRow = one;

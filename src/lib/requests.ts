@@ -33,7 +33,6 @@ export interface RouteRule {
   is4k?: boolean;
   target: { instance?: string; profileId?: number; rootFolder?: string; tags?: string[] };
   users?: string[];
-  seerr?: Record<string, unknown>;
 }
 
 export interface PersonOverrides {

@@ -82,8 +82,8 @@ export const ctxOf = (s: Session): jellyfin.JfCtx => ({
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const session = sessions.get(readCookie(req, SESSION_COOKIE));
-  // Sessions made through the Seerr-compatible API only work there.
-  if (!session || session.client === 'seerr') {
+  // Sessions made through the requests API for apps only work there.
+  if (!session || session.client === 'app') {
     res.status(401).json({ error: 'unauthenticated', message: 'Please sign in' });
     return;
   }

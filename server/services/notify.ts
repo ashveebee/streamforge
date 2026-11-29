@@ -163,8 +163,6 @@ export function removeUserPushSubscription(endpoint: string, userId: string) {
 
 export const hasUserPushSubscription = (endpoint: string, userId: string) => userSubs.some((s) => s.endpoint === endpoint && s.userId === userId);
 export const userPushDevices = (userId: string) => userSubs.filter((s) => s.userId === userId).length;
-/** One person's push subscriptions (for the Seerr-compatible API). */
-export const userPushSubscriptions = (userId: string) => userSubs.filter((s) => s.userId === userId);
 
 /** Sends a push to one person's devices. Never throws; returns how many accepted it. */
 export async function pushToUser(userId: string, p: EventPayload) {
@@ -470,13 +468,3 @@ export async function testChannel(id: string) {
     throw err;
   }
 }
-
-/** Sends a test through settings that aren't saved yet (the Seerr-compatible API's "test" buttons). */
-export async function testConfig(type: ChannelType, config: ChannelConfig) {
-  for (const k of REQUIRED[type]) if (!config[k]) throw new ChannelError('This field is required', k);
-  validate(type, config);
-  await deliver({ id: 'test', type, name: 'test', enabled: true, events: [], config }, 'test', { title: 'StreamForge test notification', message: 'If you can read this, notifications are working.', url: '/settings/notifications' });
-}
-
-/** A saved channel by id, with its secrets (server-side only). */
-export const channelById = (id: string) => channels.find((c) => c.id === id);

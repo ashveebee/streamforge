@@ -15,7 +15,7 @@ import { t } from '@/i18n';
 
 const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
 
-function RuleDialog({ rule, onSave, onClose, busy }: { rule: RouteRule; onSave: (r: RouteRule) => void; onClose: () => void; busy: boolean }) {
+function RuleDialog({ rule, onSave, onClose, busy, people }: { rule: RouteRule; onSave: (r: RouteRule) => void; onClose: () => void; busy: boolean; people: { id: string; name: string }[] }) {
   const [r, setR] = useState(rule);
   const [genres, setGenres] = useState(rule.genres.join(', '));
   const [keywords, setKeywords] = useState(rule.keywords.join(', '));
@@ -30,7 +30,7 @@ function RuleDialog({ rule, onSave, onClose, busy }: { rule: RouteRule; onSave: 
     languages: list(languages),
     target: { ...r.target, tags: list(tags).length ? list(tags) : undefined },
   });
-  const valid = r.name.trim() && (list(genres).length || list(keywords).length || list(languages).length);
+  const valid = r.name.trim() && (list(genres).length || list(keywords).length || list(languages).length || r.users?.length);
   return (
     <Modal
       title={rule.name ? t('more.rules.edit', { name: rule.name }) : t('more.rules.new')}
@@ -78,6 +78,28 @@ function RuleDialog({ rule, onSave, onClose, busy }: { rule: RouteRule; onSave: 
             <Input value={languages} placeholder="Japanese, Korean" onChange={(e) => setLanguages(e.target.value)} />
           </label>
         </div>
+        {people.length > 0 && (
+          <div>
+            <span className="mb-1 block text-[11px] text-ink-3">{t('more.rules.people')}</span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('more.rules.people')}>
+              {people.map((p) => {
+                const on = !!r.users?.includes(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setR({ ...r, users: on ? r.users!.filter((x) => x !== p.id) : [...(r.users ?? []), p.id] })}
+                    className={cn('rounded-lg border px-2.5 py-1 text-xs transition', on ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-4 hover:text-ink-2')}
+                  >
+                    {p.name}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-[11px] text-ink-4">{t('more.rules.peopleHint')}</p>
+          </div>
+        )}
         <div className="flex items-center gap-3">
           <span className="flex-1 text-[13px]">{t('more.rules.only4k')}</span>
           <Switch checked={!!r.is4k} onChange={(v) => setR({ ...r, is4k: v || undefined })} label={t('more.rules.only4k')} />
@@ -126,7 +148,7 @@ export function RoutingRules({ d, set, busy }: { d: RequestSettingsView; set: (p
               <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setEditing(r)}>
                 <div className="truncate text-[13px] font-medium">{r.name}</div>
                 <div className="truncate text-[11px] text-ink-4">
-                  {[...r.genres, ...r.keywords.map((k) => `#${k}`), ...r.languages.map((l) => l.toUpperCase())].join(', ')}
+                  {[...r.genres, ...r.keywords.map((k) => `#${k}`), ...r.languages.map((l) => l.toUpperCase()), ...(r.users ?? []).map((u) => `@${d.people.find((p) => p.id === u)?.name ?? u}`)].join(', ')}
                   {' → '}
                   {[inst(r.target.instance), r.target.rootFolder, r.target.tags?.map((x) => `🏷 ${x}`).join(' ')].filter(Boolean).join(' · ') || t('more.rules.defaults')}
                 </div>
@@ -143,6 +165,7 @@ export function RoutingRules({ d, set, busy }: { d: RequestSettingsView; set: (p
       {editing && (
         <RuleDialog
           rule={editing}
+          people={d.people}
           busy={busy}
           onClose={() => setEditing(undefined)}
           onSave={(r) => {
