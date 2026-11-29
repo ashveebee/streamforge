@@ -4,7 +4,7 @@ import { Check, Copy, Eye, EyeOff, LoaderCircle, Plug, RefreshCw } from 'lucide-
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { Part } from './Part';
 import { Switch } from '@/components/ui/Switch';
 import { t } from '@/i18n';
 
@@ -48,7 +48,7 @@ function CopyField({ label, value, secret }: { label: string; value: string; sec
 }
 
 /** Request apps such as Moonfin can use StreamForge's own requests. */
-export function AppApiSection() {
+export function AppApiSection({ bare }: { bare?: boolean } = {}) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['app-api'], queryFn: () => api<View>('/app-api') });
   const save = useMutation({ mutationFn: (enabled: boolean) => api<View>('/app-api', { method: 'PUT', body: { enabled } }), onSuccess: (d) => qc.setQueryData(['app-api'], d) });
@@ -57,8 +57,7 @@ export function AppApiSection() {
   if (!d) return null;
   const base = window.location.origin;
   return (
-    <li>
-      <Card>
+    <Part bare={bare}>
         <div className="flex items-start gap-3 border-b border-line px-5 py-4">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-white/[0.04]">
             <Plug className="size-4 text-brand" />
@@ -98,7 +97,6 @@ export function AppApiSection() {
             {(save.isError || regen.isError) && <span className="text-xs text-bad">{((save.error ?? regen.error) as Error).message}</span>}
           </div>
         </div>
-      </Card>
-    </li>
+    </Part>
   );
 }

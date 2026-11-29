@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { Compass, LoaderCircle } from 'lucide-react';
 import { useSaveTmdb, useTmdbSettings } from '@/lib/requests';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { Part } from './Part';
 import { Input } from '@/components/ui/Input';
 import { t } from '@/i18n';
 
 /** A TMDB key for the Discover page and richer title pages without Seerr. */
-export function TmdbSection() {
+export function TmdbSection({ bare }: { bare?: boolean } = {}) {
   const q = useTmdbSettings();
   const save = useSaveTmdb();
   const [key, setKey] = useState('');
@@ -23,8 +23,7 @@ export function TmdbSection() {
   if (!d) return null;
   const dirty = !!key.trim() || language !== d.language || region !== (d.region ?? '');
   return (
-    <li>
-      <Card>
+    <Part bare={bare}>
         <div className="flex items-start gap-3 border-b border-line px-5 py-4">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-white/[0.04]">
             <Compass className="size-4 text-brand" />
@@ -71,7 +70,6 @@ export function TmdbSection() {
             {save.isError && <span className="text-[11px] text-bad">{(save.error as Error).message}</span>}
           </div>
         </form>
-      </Card>
-    </li>
+    </Part>
   );
 }

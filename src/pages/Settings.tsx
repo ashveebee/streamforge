@@ -50,9 +50,6 @@ import { MoonfinSection } from '@/components/settings/MoonfinSection';
 import { KometaSection } from '@/components/settings/KometaSection';
 import { UpdatesSection } from '@/components/settings/UpdatesSection';
 import { RequestsSection } from '@/components/settings/RequestsSection';
-import { TmdbSection } from '@/components/settings/TmdbSection';
-import { DiscoverRowsSection } from '@/components/settings/DiscoverRowsSection';
-import { AppApiSection } from '@/components/settings/AppApiSection';
 import { PersonalChannelsSection } from '@/components/settings/PersonalChannelsSection';
 import { AccountsSection } from '@/components/settings/AccountsSection';
 import { EmptyState, ErrorState } from '@/components/ui/States';
@@ -557,6 +554,8 @@ function ServicesTab({ groups }: { groups: readonly GroupId[] }) {
         // A page with one group already says what it is in its header.
         <Group key={g.id} id={g.id} title={shown.length > 1 ? t(`settings.groups.${g.id}.title`) : ''} description={shown.length > 1 ? t(`settings.groups.${g.id}.description`) : ''}>
           <ul className="space-y-4">
+            {/* StreamForge's own requests come first, before Seerr. */}
+            {g.id === 'requests' && <RequestsSection />}
             {g.services.map((id) => {
               const s = byId.get(id);
               if (!s) return null;
@@ -580,10 +579,6 @@ function ServicesTab({ groups }: { groups: readonly GroupId[] }) {
                 </Fragment>
               );
             })}
-            {g.id === 'requests' && <RequestsSection />}
-            {g.id === 'requests' && <TmdbSection />}
-            {g.id === 'requests' && <DiscoverRowsSection />}
-            {g.id === 'requests' && <AppApiSection />}
             {g.id === 'requests' && config.data?.requests === 'silo' && (
               <li className="px-1 text-[11px] leading-relaxed text-ink-4">
                 {t('settings.siloRequests')}

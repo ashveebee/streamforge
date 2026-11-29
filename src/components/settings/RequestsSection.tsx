@@ -6,6 +6,9 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input, Select } from '@/components/ui/Input';
 import { Blocklist, PeopleOverrides, RoutingRules } from './RequestPolicy';
+import { TmdbSection } from './TmdbSection';
+import { DiscoverRowsSection } from './DiscoverRowsSection';
+import { AppApiSection } from './AppApiSection';
 import { t } from '@/i18n';
 
 const WHO: Who[] = ['admins', 'trusted', 'everyone'];
@@ -22,7 +25,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
-/** StreamForge's own requests: on or off, approvals, quotas, routing, and importing from Seerr. */
+/** StreamForge's own requests in one card: on or off, approvals, quotas, routing, the TMDB key and Discover rows, the requests API for apps, and importing from Seerr. */
 export function RequestsSection() {
   const q = useRequestSettings();
   const save = useSaveRequestSettings();
@@ -169,6 +172,9 @@ export function RequestsSection() {
             <PeopleOverrides d={d} set={set} busy={save.isPending} />
             <Blocklist d={d} />
           </div>
+          <TmdbSection bare />
+          <DiscoverRowsSection bare />
+          <AppApiSection bare />
           {d.seerr && (
             <Row label={t('req.settings.import')} hint={t('req.settings.importHint')}>
               <div className="flex flex-col items-start gap-1 sm:items-end">
