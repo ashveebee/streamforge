@@ -130,6 +130,17 @@ export default {
     lastMinutes: 'Last {n} min',
     download: 'Download',
     upload: 'Upload',
+    gpu: 'GPU',
+    vram: 'VRAM',
+    encode: 'Encode {n}',
+    decode: 'Decode {n}',
+    video: 'Video {n}',
+    gpuHint: {
+      nvidiaSmi: 'Can’t run nvidia-smi. In Docker, give the container the GPU through the NVIDIA Container Toolkit.',
+      intelGpuTop: 'intel_gpu_top isn’t installed (Debian and Ubuntu: intel-gpu-tools).',
+      intelPerf: 'intel_gpu_top isn’t allowed to read the GPU’s counters. In Docker, add cap_add: PERFMON.',
+      unreadable: 'The driver doesn’t report this GPU’s load.',
+    },
   },
   upcoming: {
     airs: 'Airs',

@@ -23,6 +23,22 @@ services:
     # your network (Settings → Jellyfin → Find on network), use host networking
     # instead of ports:
     # network_mode: host
+    #
+    # Optional: GPU load and VRAM in System resources, for hardware transcoding.
+    # NVIDIA (needs the NVIDIA Container Toolkit on the host):
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+    # Intel Quick Sync: intel_gpu_top reads the GPU's perf counters.
+    # cap_add:
+    #   - PERFMON
+    # devices:
+    #   - /dev/dri:/dev/dri
+    # AMD needs nothing extra.
     restart: unless-stopped
 
 volumes:

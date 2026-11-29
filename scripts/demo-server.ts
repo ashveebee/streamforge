@@ -546,6 +546,7 @@ function host(): HostSnapshot {
     mem: 0.58 + 0.03 * wave(i, 90),
     rx: 9_000_000 + 6_000_000 * (wave(i, 25) + 1),
     tx: 3_000_000 + 2_500_000 * (wave(i, 33) + 1),
+    gpu: 100 * Math.max(0.04, 0.31 + 0.16 * wave(i, 30) + 0.06 * Math.sin(i * 1.3)),
   }));
   const cur = history.at(-1)!;
   return {
@@ -563,6 +564,19 @@ function host(): HostSnapshot {
       load: [2.41, 2.18, 1.97],
       uptime: 23 * DAY + 4 * HOUR,
       temperature: 54,
+      gpus: [
+        {
+          id: '01:00.0',
+          vendor: 'nvidia',
+          name: 'NVIDIA GeForce RTX 3060',
+          load: cur.gpu,
+          memUsed: (2.1 + 0.4 * wave(59, 60)) * GB,
+          memTotal: 12 * GB,
+          temperature: 58,
+          encoder: Math.max(0, cur.gpu! * 0.8 + (r() - 0.5) * 6),
+          decoder: Math.max(0, cur.gpu! * 0.55 + (r() - 0.5) * 6),
+        },
+      ],
     },
     history,
     filesystems: [
