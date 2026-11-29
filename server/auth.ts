@@ -557,7 +557,8 @@ authRouter.post('/silo/setup', setupLimiter, async (req, res) => {
     res.json({ user: publicUser(session) });
   } catch (err) {
     const e = err as UpstreamError;
-    if (e.status === 401) res.status(401).json({ error: 'invalid_credentials', message: 'Invalid username or password' });
+    if (err instanceof silo.SiloSetupError) res.status(400).json({ error: err.code, message: err.message });
+    else if (e.status === 401) res.status(401).json({ error: 'invalid_credentials', message: 'Invalid username or password' });
     else res.status(502).json({ error: 'upstream', message: `Could not finish setting up Silo: ${e.message}` });
   }
 });

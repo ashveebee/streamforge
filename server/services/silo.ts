@@ -251,18 +251,45 @@ export async function login(url: string, username: string, password: string): Pr
   return { accessToken: r.access_token, refreshToken: r.refresh_token, user: r.user };
 }
 
+/** A setup problem the admin has to fix in Silo; setup reports it as-is. */
+export class SiloSetupError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'SiloSetupError';
+  }
+}
+
+const PIN_LOCKED = 'Your Silo primary profile has a PIN. Remove it for setup, then try again.';
+
 /**
- * The id of the account's primary profile. Silo makes admin calls as that
- * profile, and setup can't supply a PIN token, so a PIN-locked one is refused.
+ * The id of the account's primary profile (or its first, as elsewhere here).
+ * Silo makes admin calls as that profile, and setup can't supply a PIN token,
+ * so a PIN-locked one is refused.
  */
 async function primaryProfile(url: string, accessToken: string) {
-  const r = await requestJson<{ items?: { id: string; is_primary?: boolean; has_pin?: boolean }[] }>(buildUrl(base(url), '/api/v2/profiles'), {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    service: 'jellyfin',
-  });
-  const profile = r?.items?.find((p) => p.is_primary);
-  if (!profile) throw new UpstreamError('Your Silo account has no primary profile', undefined, 'jellyfin');
-  if (profile.has_pin) throw new UpstreamError('Your Silo primary profile has a PIN. Remove it for setup, then try again.', 400, 'jellyfin');
+  type Profile = { id: string; is_primary?: boolean; has_pin?: boolean };
+  const profiles: Profile[] = [];
+  let cursor: string | undefined;
+  try {
+    do {
+      const r = await requestJson<Page<Profile>>(buildUrl(base(url), '/api/v2/profiles', { limit: 200, cursor }), {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        service: 'jellyfin',
+      });
+      profiles.push(...(r?.items ?? []));
+      cursor = r?.page?.has_more ? r.page.next_cursor : undefined;
+    } while (cursor && profiles.length < 5000);
+  } catch (err) {
+    // The sign-in just worked, so a 401 here isn't a bad password: drop the
+    // status so setup doesn't report it as one.
+    throw new UpstreamError(`Could not read your Silo profiles: ${(err as Error).message}`, undefined, 'jellyfin');
+  }
+  const profile = profiles.find((p) => p.is_primary) ?? profiles[0];
+  if (!profile) throw new SiloSetupError('no_profile', 'Your Silo account has no profiles. Create one in Silo, then try again.');
+  if (profile.has_pin) throw new SiloSetupError('profile_pin', PIN_LOCKED);
   return profile.id;
 }
 
@@ -275,6 +302,11 @@ export async function createApiKey(url: string, accessToken: string) {
     // No scopes: an admin key, needed for sessions, history, scans and the catalog.
     body: { label: 'StreamForge', scopes: [] },
     service: 'jellyfin',
+  }).catch((err: unknown) => {
+    // In case the profile list doesn't flag the PIN, catch Silo refusing for one.
+    const e = err as UpstreamError;
+    if ((e.status === 401 || e.status === 403) && /\bpin\b|profile[ _-]?token/i.test(e.message)) throw new SiloSetupError('profile_pin', PIN_LOCKED);
+    throw err;
   });
   if (!r?.key?.startsWith('sa_')) throw new UpstreamError('Silo didn’t return an API key', undefined, 'jellyfin');
   return r.key;
