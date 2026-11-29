@@ -52,7 +52,7 @@ const LOCAL_ALLOWED = [
   /^\/config$/,
   /^\/me\/(overview|requests)$/,
   /^\/requests\/(me|push-key|push\/(subscribe|unsubscribe|status)|\d{1,10}\/cancel)$/,
-  /^\/discover(\/row\/[a-z-]{1,30}|\/genre\/(movie|tv)\/\d{1,10})?$/,
+  /^\/discover(\/row\/[a-z-]{1,30}|\/genre\/(movie|tv)\/\d{1,10}|\/studio\/(company|network)\/\d{1,10}|\/studios\/search)?$/,
   /^\/search(\/request)?$/,
   /^\/media\/(movie|tv)\/\d{1,10}(\/seasons\/\d{1,4})?$/,
 ];
