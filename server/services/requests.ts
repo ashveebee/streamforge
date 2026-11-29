@@ -134,7 +134,7 @@ const DEFAULTS: RequestSettings = {
   trusted: [],
   quota: { movies: 0, seasons: 0, days: 7 },
   routing: {},
-  chooseOptions: 'admins',
+  chooseOptions: 'everyone',
   rules: [],
   people: {},
   blocklist: [],
@@ -772,6 +772,9 @@ export async function titleRequests(type: RequestType, tmdbId: number) {
 export function recentRequestsOf(userId: string, take = 5) {
   return select('WHERE user_id = ? ORDER BY id DESC LIMIT ?', userId, take).map((r) => ({ type: r.type, tmdbId: r.tmdb_id, title: r.title, status: r.status }));
 }
+
+/** Whether a title has an open (pending or approved) request. */
+export const hasOpenRequest = (type: RequestType, tmdbId: number, is4k = false) => openFor(type, tmdbId, is4k).length > 0;
 
 /** Seasons with an open request, for a series page. */
 export function requestedSeasons(tmdbId: number) {

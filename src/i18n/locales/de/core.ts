@@ -277,6 +277,10 @@ const de: Core = {
     siloRequests:
       'Silos eigene Anfragen sind aktiv, daher nutzt StreamForge sie statt Seerr für die Anfragen-Seite, die Anfragen-Schaltflächen und Freigaben. Anfragen werden im Namen der jeweiligen Person gestellt. Silo leitet freigegebene Anfragen an die in Silo eingerichteten Anfrage-Server weiter (Admin → Requests → Settings → Servers), etwa die Community-Plugins für Sonarr & Radarr oder Seerr.',
     downloadClientsHint: 'qBittorrent, Transmission, SABnzbd und NZBGet haben einen eigenen Tab.',
+    configure: 'Konfigurieren',
+    configureApp: '{name} konfigurieren',
+    back: 'Zurück',
+    appHistoryHint: 'Jede Änderung an den Einstellungen deiner Apps aus StreamForge, mit Rückgängig.',
     keysNote: 'API-Schlüssel werden auf dem StreamForge-Server gespeichert und nie an deinen Browser gesendet.',
     findApps: 'Apps in deinem Netzwerk finden',
     keyHelp: {

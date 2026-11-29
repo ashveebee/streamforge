@@ -58,7 +58,7 @@ to connect. See the [install guide](install.md#step-2-set-up-your-apps).
 
 ## Changing the address or key
 
-**Settings → Services** shows your media server first. You can change its
+**Settings → Media server** shows your media server. You can change its
 address, key (or Plex token) and public address. A saved key is never sent to
 a new address, so paste the key again when the address changes.
 
@@ -124,7 +124,7 @@ Emby: **Identify**; Plex: **Fix Match**).
 
 - **Silo says the key was refused:** StreamForge needs an admin API key.
   Setup creates one; if it was deleted in Silo, create one under Settings →
-  API Keys (no scopes) and paste it in Settings → Services.
+  API Keys (no scopes) and paste it in Settings → Media server.
 - **Find on network doesn't find your server:** in Plex, turn on **Enable
   local network discovery (GDM)** (Settings → Network); in Jellyfin, **Enable
   auto discovery** (Dashboard → Networking). In Docker, discovery needs

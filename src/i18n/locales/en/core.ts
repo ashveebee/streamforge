@@ -271,6 +271,10 @@ const en = {
     siloRequests:
       'Silo’s own requests are on, so StreamForge uses them for the Requests page, Request buttons and approvals instead of Seerr. Requests are made in each person’s own name. Silo sends approved ones to the request servers set up in Silo (Admin → Requests → Settings → Servers), such as the community Sonarr & Radarr or Seerr plugins.',
     downloadClientsHint: 'qBittorrent, Transmission, SABnzbd and NZBGet have their own tab.',
+    configure: 'Configure',
+    configureApp: 'Configure {name}',
+    back: 'Back',
+    appHistoryHint: 'Every change made to your apps’ settings from StreamForge, with undo.',
     keysNote: 'API keys are stored on the StreamForge server and never sent to your browser.',
     findApps: 'Find apps on your network',
     keyHelp: {

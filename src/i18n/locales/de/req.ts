@@ -50,6 +50,7 @@ const req: Messages['req'] = {
     profile: 'Qualitätsprofil',
     default: 'Standard',
     rootFolder: 'Stammordner',
+    chosenForYou: 'Das hat dein Admin festgelegt; beim Freigeben kann es noch geändert werden.',
     title: '{title} anfragen',
     seasons: 'Staffeln',
     allMissing: 'Alle fehlenden Staffeln',

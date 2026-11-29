@@ -180,6 +180,8 @@ export function useSaveTmdb() {
 /* --------------------- instance, quality profile, folder -------------------- */
 
 export interface RequestChoiceOptions {
+  /** Not the person's to choose: what the request will use. */
+  readOnly?: boolean;
   instances: { id: string; name: string }[];
   instance: string;
   profiles: { id: number; name: string }[];

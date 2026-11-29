@@ -7,6 +7,7 @@ import type { ArrInstanceView, ArrKind } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Switch } from '@/components/ui/Switch';
+import { ConfigureLink } from './ConfigureLink';
 import { t } from '@/i18n';
 
 const inputCls =
@@ -93,6 +94,7 @@ function InstanceRow({ kind, inst, onDone }: { kind: ArrKind; inst?: ArrInstance
         </div>
         {inst && (
           <>
+            {inst.enabled && <ConfigureLink id={inst.id} name={inst.name} />}
             <Switch
               checked={inst.enabled}
               disabled={busy}

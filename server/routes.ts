@@ -793,13 +793,24 @@ api.get(
   }),
 );
 
-/** The instances, quality profiles and root folders someone allowed to choose can pick from. */
+/** The instances, quality profiles and root folders someone allowed to choose can pick from; for everyone else, what their request will use. */
 api.get(
   '/requests/options',
   handle(null, async (req) => {
     if ((await requestSource()) !== 'streamforge') throw new HttpError(404, 'StreamForge’s own requests aren’t in use', 'not_configured');
-    if (!canChoose(who(req))) throw new HttpError(403, 'You can’t choose the quality profile here.', 'forbidden');
     const type = req.query.type === 'tv' ? 'tv' : 'movie';
+    if (!canChoose(who(req))) {
+      // Not theirs to choose: show what the request will use, read-only.
+      const o = await requestOptions(type, req.query.is4k === 'true');
+      return {
+        readOnly: true,
+        instance: o.instance,
+        instances: o.instances.filter((i) => i.id === o.instance),
+        profiles: o.profiles.filter((p) => p.id === o.defaults.profileId),
+        roots: o.roots.filter((r) => r.path === o.defaults.rootFolder).map(({ path }) => ({ path, accessible: true })),
+        defaults: o.defaults,
+      };
+    }
     const instance = typeof req.query.instance === 'string' && req.query.instance.length <= 64 ? req.query.instance : undefined;
     return requestOptions(type, req.query.is4k === 'true', instance);
   }),

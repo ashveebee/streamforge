@@ -298,6 +298,8 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
   if ((jfItem || availableOn.length) && availability === 'none') availability = 'available';
   if (type === 'movie' && arr.some((a) => a.movie?.hasFile)) availability = 'available';
   if (type === 'movie' && availability === 'none' && arr.some((a) => a.movie?.monitored && !a.movie.hasFile)) availability = 'missing';
+  // StreamForge's own requests: a movie someone already asked for is requested, not requestable again.
+  if (source === 'streamforge' && type === 'movie' && (availability === 'none' || availability === 'missing') && own.hasOpenRequest('movie', tmdbId)) availability = 'requested';
   if (type === 'tv' && seasons?.length) {
     const have = seasons.filter((x) => x.status === 'available').length;
     if (have === seasons.length) availability = 'available';
@@ -375,7 +377,7 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
     })),
     requests,
     can: {
-      request: canRequestArea && !!source && !(source === 'streamforge' && own.isBlocked(type, tmdbId)) && (type === 'movie' ? availability === 'none' || availability === 'missing' : missingSeasons > 0 || availability === 'none'),
+      request: canRequestArea && !!source && !(source === 'streamforge' && own.isBlocked(type, tmdbId)) && (type === 'movie' ? availability === 'none' || (availability === 'missing' && source !== 'streamforge') : missingSeasons > 0 || availability === 'none'),
       add: opts.isAdmin && arr.length === 0 && arrInstances(type === 'movie' ? 'radarr' : 'sonarr').length > 0,
       search: opts.isAdmin && arr.length > 0,
       approve: opts.isAdmin && !!source,

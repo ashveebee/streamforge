@@ -50,6 +50,7 @@ const req: Messages['req'] = {
     profile: 'Profil de qualité',
     default: 'par défaut',
     rootFolder: 'Dossier racine',
+    chosenForYou: 'Choisi par votre administrateur ; il peut le changer en l’approuvant.',
     title: 'Demander {title}',
     seasons: 'Saisons',
     allMissing: 'Toutes les saisons manquantes',

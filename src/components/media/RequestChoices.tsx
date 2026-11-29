@@ -35,6 +35,39 @@ export function RequestChoiceFields({ type, is4k, value, onChange, initial }: { 
   }, [d]);
   if (q.isError) return <p className="text-xs text-bad">{(q.error as Error).message}</p>;
   if (!d) return <div className="grid h-16 place-items-center"><LoaderCircle className="size-4 animate-spin text-ink-4" /></div>;
+  if (d.readOnly) {
+    const profile = d.profiles[0]?.name;
+    const root = d.roots[0]?.path;
+    return (
+      <div className="space-y-2 rounded-xl border border-line p-3">
+        <div className="flex items-center gap-2 text-xs font-medium text-ink-3">
+          <SlidersHorizontal className="size-3.5" />
+          {t('req.dialog.quality')}
+        </div>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+          {d.instances[0] && (
+            <>
+              <dt className="text-ink-3">{t('req.dialog.instance')}</dt>
+              <dd className="truncate">{d.instances[0].name}</dd>
+            </>
+          )}
+          {profile && (
+            <>
+              <dt className="text-ink-3">{t('req.dialog.profile')}</dt>
+              <dd className="truncate">{profile}</dd>
+            </>
+          )}
+          {root && (
+            <>
+              <dt className="text-ink-3">{t('req.dialog.rootFolder')}</dt>
+              <dd className="truncate font-mono text-xs leading-5">{root}</dd>
+            </>
+          )}
+        </dl>
+        <p className="text-[11px] text-ink-4">{t('req.dialog.chosenForYou')}</p>
+      </div>
+    );
+  }
   return (
     <div className="space-y-3 rounded-xl border border-line p-3">
       <div className="flex items-center gap-2 text-xs font-medium text-ink-3">

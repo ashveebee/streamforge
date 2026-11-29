@@ -13,7 +13,7 @@ recently added. Anything else answers "not found".
 
 ## Turn it on
 
-1. Go to **Settings → Services → Requests** and turn on **Requests API for
+1. Go to **Settings → Requests** and turn on **Requests API for
    apps**.
 2. Make sure StreamForge's own requests are on (the **StreamForge
    requests** card) and a **TMDB key** is added (the **Discovery** card).

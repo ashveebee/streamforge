@@ -48,6 +48,7 @@ export default {
     profile: 'Quality profile',
     default: 'default',
     rootFolder: 'Root folder',
+    chosenForYou: 'Your admin chose these; they can change them when approving.',
     title: 'Request {title}',
     seasons: 'Seasons',
     allMissing: 'Every missing season',

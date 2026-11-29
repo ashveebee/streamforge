@@ -277,6 +277,10 @@ const es: Core = {
     siloRequests:
       'Las solicitudes propias de Silo están activadas, así que StreamForge las usa para la página de Solicitudes, los botones Solicitar y las aprobaciones en lugar de Seerr. Cada solicitud se hace en nombre de cada persona. Silo envía las aprobadas a los servidores de solicitudes configurados en Silo (Admin → Requests → Settings → Servers), como los complementos comunitarios de Sonarr y Radarr o de Seerr.',
     downloadClientsHint: 'qBittorrent, Transmission, SABnzbd y NZBGet tienen su propia pestaña.',
+    configure: 'Configurar',
+    configureApp: 'Configurar {name}',
+    back: 'Volver',
+    appHistoryHint: 'Cada cambio hecho a los ajustes de tus apps desde StreamForge, con deshacer.',
     keysNote: 'Las claves API se guardan en el servidor de StreamForge y nunca se envían a tu navegador.',
     findApps: 'Buscar apps en tu red',
     keyHelp: {

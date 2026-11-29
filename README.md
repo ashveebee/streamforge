@@ -76,7 +76,7 @@ server.
   </tr>
   <tr>
     <td><a href="docs/screenshots/buffering.jpg"><img src="docs/screenshots/buffering.jpg" alt="Buffering diagnosis: a stream that stalled, the likely cause with evidence, and what to try"></a><br><b>Why did it buffer?</b> Spots streams that stalled and explains the likely cause, from the transcoder to your upload.</td>
-    <td><a href="docs/screenshots/configure.jpg"><img src="docs/screenshots/configure.jpg" alt="Configure apps: Sonarr quality profiles, with every connected app listed on the left"></a><br><b>Configure apps.</b> Change your apps’ settings, preview every change, and undo it later.</td>
+    <td><a href="docs/screenshots/configure.jpg"><img src="docs/screenshots/configure.jpg" alt="Configure apps: Sonarr quality profiles, with every connected app listed on the left"></a><br><b>Configure apps.</b> Change your apps’ settings from their page in Settings, preview every change, and undo it later.</td>
   </tr>
 </table>
 
@@ -116,9 +116,9 @@ server.
     (`sonarr.example.com`). Found apps have their address filled in; paste the
     API key to connect. Once Seerr or Prowlarr is connected, StreamForge
     offers to connect the Sonarr and Radarr they already know, keys copied on
-    the server. It's at `/setup`, linked from Settings → Services.
+    the server. It's at `/setup`, linked from Settings → Media server.
   - *One media server per install:* the server chosen on first run stays.
-    Settings → Services lets you change its address and key, not swap it.
+    Settings → Media server lets you change its address and key, not swap it.
     Jellyfin and Emby streams can be paused, messaged and stopped. Plex
     streams can only be stopped, with a reason the viewer sees (stopping
     needs Plex Pass). Plex has no activity log, so its page shows recent
@@ -213,7 +213,7 @@ server.
   requests, report problems with a title and talk them through with admins,
   and be told by email, ntfy, Pushover, Telegram or Discord as well as push.
   Seerr's requests can be imported in one click. It's on by default only when Seerr isn't connected,
-  and you choose in Settings → Services → Requests. See the
+  and you choose in Settings → Requests. See the
   [requests guide](docs/guides/requests.md).
 - **Accounts for people without a media server account.** Invite a friend
   with a link (it works once and expires) and they create a StreamForge
@@ -313,7 +313,8 @@ server.
 - **Rules.** Simple automations: if a disk is nearly full, pause the download
   clients; if downloads stall, run the cleanup; if a service stays down,
   notify; and more. Rules never delete anything.
-- **Configure apps.** Change your apps’ settings without leaving StreamForge,
+- **Configure apps.** Each app in Settings has a **Configure** button: change
+  its settings without leaving StreamForge,
   and undo any change later. Every change is previewed first as a list of
   exactly which fields will change. If the app was changed by someone else in
   the meantime, the change is refused rather than overwriting theirs. Each
@@ -584,7 +585,7 @@ Jellyfin** and **Open in Sonarr** then use it.
 overlays and playlists on a schedule. It has no API, but it can send webhooks,
 and StreamForge can receive them:
 
-1. In StreamForge, go to **Settings → Services → Kometa** and switch on
+1. In StreamForge, go to **Settings → Metadata → Kometa** and switch on
    **Receive Kometa webhooks**.
 2. Copy the `webhooks:` block it shows into Kometa's `config.yml`. If you
    already have a `webhooks:` section (for Discord or Notifiarr, say), turn
@@ -635,7 +636,7 @@ Kometa builds them on its next run:
      - /opt/kometa/config:/kometa
    ```
 
-2. Under **Settings → Services → Kometa → Collections from StreamForge**, enter
+2. Under **Settings → Metadata → Kometa → Collections from StreamForge**, enter
    the folder (`/kometa`) and the times Kometa runs, so StreamForge can say
    when a change will show up. The TMDb key is read from Kometa's
    `config.yml`; enter one only if it isn't there.

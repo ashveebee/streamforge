@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { Activity, BarChart3, Compass, History, Images, Inbox, Download, LayoutDashboard, Newspaper, Stethoscope, LogOut, PanelLeftClose, PanelLeftOpen, PlayCircle, ScrollText, Search, Settings, SlidersHorizontal, Sparkles, Flag } from 'lucide-react';
+import { Activity, BarChart3, Compass, History, Images, Inbox, Download, LayoutDashboard, Newspaper, Stethoscope, LogOut, PanelLeftClose, PanelLeftOpen, PlayCircle, ScrollText, Search, Settings, Sparkles, Flag } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUpdates } from '@/hooks/useUpdates';
 import { useCanSee, useHealth, useJellyfinServers, useMainServer, useNowPlaying, useSeerr, useServiceConfig } from '@/hooks/queries';
@@ -231,7 +231,6 @@ export function Sidebar({
         {canSee('downloads') && config.data?.downloadClients && <NavItem to="/downloads" icon={Download} label={t('nav.downloads')} collapsed={collapsed} onNavigate={onNavigate} />}
         {canSee('system') && <NavItem to="/system" icon={Activity} label={t('nav.systemStatus')} collapsed={collapsed} onNavigate={onNavigate} />}
         {user?.isAdmin && <NavItem to="/settings" icon={Settings} label={t('nav.settings')} collapsed={collapsed} onNavigate={onNavigate} />}
-        {user?.isAdmin && <NavItem to="/configure" icon={SlidersHorizontal} label={t('nav.configure')} collapsed={collapsed} onNavigate={onNavigate} />}
         {user?.isAdmin && <NavItem to="/rules" icon={Sparkles} label={t('nav.rules')} collapsed={collapsed} onNavigate={onNavigate} />}
         {user?.isAdmin && <NavItem to="/audit" icon={ScrollText} label={t('nav.auditLog')} collapsed={collapsed} onNavigate={onNavigate} />}
 

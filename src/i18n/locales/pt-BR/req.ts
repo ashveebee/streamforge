@@ -50,6 +50,7 @@ const req: Messages['req'] = {
     profile: 'Perfil de qualidade',
     default: 'padrão',
     rootFolder: 'Pasta raiz',
+    chosenForYou: 'Escolhido pela administração; pode ser alterado na aprovação.',
     title: 'Pedir {title}',
     seasons: 'Temporadas',
     allMissing: 'Todas as temporadas que faltam',

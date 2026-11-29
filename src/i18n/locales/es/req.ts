@@ -50,6 +50,7 @@ const req: Messages['req'] = {
     profile: 'Perfil de calidad',
     default: 'predeterminado',
     rootFolder: 'Carpeta raíz',
+    chosenForYou: 'Lo eligió tu administrador; puede cambiarlo al aprobarla.',
     title: 'Pedir {title}',
     seasons: 'Temporadas',
     allMissing: 'Todas las que faltan',

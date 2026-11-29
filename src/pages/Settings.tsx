@@ -52,6 +52,9 @@ import { UpdatesSection } from '@/components/settings/UpdatesSection';
 import { RequestsSection } from '@/components/settings/RequestsSection';
 import { PersonalChannelsSection } from '@/components/settings/PersonalChannelsSection';
 import { AccountsSection } from '@/components/settings/AccountsSection';
+import { ConfigureLink } from '@/components/settings/ConfigureLink';
+import { AppConfig, GROUP_TAB } from '@/pages/Configure';
+import { useConfigTargets } from '@/lib/configure';
 import { EmptyState, ErrorState } from '@/components/ui/States';
 import { PageLoader } from '@/components/ui/Loader';
 import { useT, type MessageKey } from '@/i18n';
@@ -253,6 +256,7 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
               <SourceBadge s={s} />
               {!s.enabled ? <Pill>{t('settings.service.disabled')}</Pill> : status && <StatusBadge status={status} />}
             </div>
+            {s.enabled && <ConfigureLink id={s.id === 'jellyfin' ? 'media' : s.id} name={meta.name} />}
             {s.canDisable && (
               <Switch
                 checked={s.enabled}
@@ -494,7 +498,7 @@ const TABS = [
 /** Old addresses of the single Services page, from links and bookmarks. */
 const MOVED: Record<string, string> = { services: '' };
 
-function SettingsTabs({ update }: { update?: string }) {
+function SettingsTabs({ update, active }: { update?: string; active?: string }) {
   const t = useT();
   return (
     <nav aria-label={t('settings.sections')} className="no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:sticky lg:top-6 lg:overflow-visible">
@@ -507,7 +511,7 @@ function SettingsTabs({ update }: { update?: string }) {
               className={({ isActive }) =>
                 cn(
                   'relative flex h-9 items-center gap-2 rounded-xl px-3 text-[13px] font-medium whitespace-nowrap transition-colors lg:h-10',
-                  isActive ? 'bg-white/[0.08] text-ink' : 'text-ink-3 hover:bg-white/[0.04] hover:text-ink-2',
+                  (active === undefined ? isActive : active === tab.path) ? 'bg-white/[0.08] text-ink' : 'text-ink-3 hover:bg-white/[0.04] hover:text-ink-2',
                 )
               }
             >
@@ -611,11 +615,31 @@ function ServicesTab({ groups }: { groups: readonly GroupId[] }) {
   );
 }
 
+/** Every change made to an app's settings from StreamForge, with undo. */
+function AppHistoryLink() {
+  const t = useT();
+  return (
+    <section className="mt-9">
+      <Card className="transition hover:bg-white/[0.02]">
+        <Link to="/settings/app/history" className="flex items-center gap-3 px-5 py-4 text-left">
+          <RotateCcw className="size-5 shrink-0 text-ink-3" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-medium">{t('cfg.history.title')}</span>
+            <span className="block text-[11px] text-ink-4">{t('settings.appHistoryHint')}</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-ink-4" />
+        </Link>
+      </Card>
+    </section>
+  );
+}
+
 export default function SettingsPage() {
   const { user } = useAuth();
   const t = useT();
   const main = useMainServer();
-  const { section = '' } = useParams();
+  const { section = '', item } = useParams();
+  const targets = useConfigTargets();
   const updates = useUpdates(!!user?.isAdmin);
 
   if (!user?.isAdmin) {
@@ -625,6 +649,23 @@ export default function SettingsPage() {
       </Card>
     );
   }
+  // An app's own settings: /settings/app/<id>, shown under the page that app belongs to.
+  if (section === 'app' && item) {
+    const target = targets.data?.find((x) => x.id === item);
+    const active = target ? GROUP_TAB[target.group] : item === 'history' ? 'system' : undefined;
+    return (
+      <>
+        <PageHeader eyebrow={t('settings.eyebrow')} title={t('settings.title')} />
+        <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+          <SettingsTabs update={updates.data?.available} active={active} />
+          <div className="min-w-0">
+            <AppConfig id={item} />
+          </div>
+        </div>
+      </>
+    );
+  }
+  if (item) return <Navigate to={section ? `/settings/${section}` : '/settings'} replace />;
   if (section in MOVED) return <Navigate to={MOVED[section] ? `/settings/${MOVED[section]}` : '/settings'} replace />;
   const tab = TABS.find((t) => t.path === section);
   if (!tab) return <Navigate to="/settings" replace />;
@@ -651,6 +692,7 @@ export default function SettingsPage() {
           <>
             <UpdatesSection />
             <BackupSection />
+            <AppHistoryLink />
           </>
         )}
       </div>

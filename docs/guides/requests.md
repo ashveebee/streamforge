@@ -8,7 +8,7 @@ with Silo's own requests, if you prefer those.
 
 ## Turn it on
 
-Go to **Settings → Services → Requests → StreamForge requests**. **Use
+Go to **Settings → Requests → StreamForge requests**. **Use
 StreamForge's own requests** has three choices:
 
 | Choice | What happens |
@@ -63,7 +63,9 @@ Like Seerr, a request can say where it goes and in what quality:
   you have more than one), the **quality profile** (for example HD-1080p or
   Ultra-HD) and the **root folder**, starting on that instance's defaults.
   Who can choose is set under **Who can choose the quality profile**: admins
-  only (default), admins and trusted people, or everyone.
+  only, admins and trusted people, or everyone (the default on new installs).
+  People who can't choose still see the instance, profile and folder their
+  request will use.
 - **When approving**, admins can click **Change** on a waiting request to pick
   a different instance, profile or folder, then approve.
 
@@ -151,7 +153,7 @@ for**, since a series usually takes much more space than a movie.
 ## 4K
 
 To take 4K requests, add your 4K Radarr or Sonarr as an extra instance
-(**Settings → Services**, under Radarr or Sonarr), then:
+(**Settings → Library apps**, under Radarr or Sonarr), then:
 
 1. Under **Where requests go**, pick it for **4K movies** or **4K series**.
 2. Under **Who can ask for 4K**, choose who gets the **Request in 4K** switch.
@@ -302,7 +304,7 @@ list, "because you asked for …", studios or networks, and genres.
 Also on Discover:
 
 - **Recently added**: what's arrived in Sonarr and Radarr lately.
-- **Your own rows** (TMDB): in **Settings → Services → Requests → Discover
+- **Your own rows** (TMDB): in **Settings → Requests → Discover
   rows**, add rows like "Christmas films" or "Anime" from a TMDB keyword,
   genre, years and order.
 - **Browse and filter** (TMDB): movies or series by genre, years, original
@@ -320,7 +322,7 @@ seasons or ask for 4K.
 
 Discover needs one of these:
 
-- **A TMDB API key** (free): **Settings → Services → Requests → Discovery**.
+- **A TMDB API key** (free): **Settings → Requests → Discovery**.
   Create one at themoviedb.org under Settings → API; either the API key or the
   read access token works. StreamForge checks it before saving. Choose a
   **language** for titles and overviews, and a **country** for release dates

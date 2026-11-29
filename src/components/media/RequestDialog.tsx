@@ -135,7 +135,8 @@ export function RequestDialog({ d, onClose, onDone }: { d: MediaDetails; onClose
               />
             </div>
           )}
-          {canChoose && <RequestChoiceFields key={String(is4k)} type={d.type} is4k={is4k} value={choice} onChange={setChoice} />}
+          {/* Everyone sees where it goes and in what quality; only some may change it. */}
+          {opts.data && <RequestChoiceFields key={String(is4k)} type={d.type} is4k={is4k} value={choice} onChange={setChoice} />}
           <QuotaLine q={opts.data?.quota} type={d.type} />
           {user?.isAdmin && <p className="text-xs text-ink-4">{t('req.dialog.approvedNote')}</p>}
           {err && <p role="alert" className="text-xs text-bad">{err.message}</p>}

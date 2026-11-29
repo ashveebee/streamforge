@@ -1,10 +1,9 @@
 import { useEffect, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { Download, History, LoaderCircle, SlidersHorizontal, Undo2 } from 'lucide-react';
+import { Link, Navigate, useSearchParams } from 'react-router';
+import { ChevronLeft, Download, History, LoaderCircle, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { relative } from '@/lib/format';
 import { useConfigHistory, useConfigTargets, useUndoPlan, type ConfigSnapshot, type ConfigTarget } from '@/lib/configure';
-import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { PageLoader } from '@/components/ui/Loader';
@@ -29,7 +28,6 @@ import {
 } from '@/components/configure/OtherEditors';
 import { useT } from '@/i18n';
 
-const GROUP_ORDER: ConfigTarget['group'][] = ['arr', 'indexers', 'subtitles', 'downloads', 'media'];
 const CLIENT_NAMES: Record<string, string> = { qbittorrent: 'qBittorrent', transmission: 'Transmission', sabnzbd: 'SABnzbd', nzbget: 'NZBGet' };
 
 function TargetIcon({ target, size = 28 }: { target: ConfigTarget; size?: number }) {
@@ -128,12 +126,21 @@ function HistoryCard({ target }: { target?: ConfigTarget }) {
   );
 }
 
-export default function ConfigurePage() {
+/** Where an app's settings sit in Settings, by its group. */
+export const GROUP_TAB: Record<ConfigTarget['group'], string> = { arr: 'library', indexers: 'library', subtitles: 'metadata', downloads: 'downloads', media: '' };
+
+/**
+ * One app's own settings (quality profiles, naming, indexers, libraries, …),
+ * a sub-page of Settings: /settings/app/<id>, or /settings/app/history for
+ * every change made to any app.
+ */
+export function AppConfig({ id }: { id: string }) {
   const t = useT();
   const q = useConfigTargets();
   const [params, setParams] = useSearchParams();
   const targets = q.data ?? [];
-  const current = targets.find((x) => x.id === params.get('app')) ?? targets[0];
+  const all = id === 'history';
+  const current = all ? undefined : targets.find((x) => x.id === id);
   const tabs = current
     ? [
         ...current.sections.map((s) => ({ id: s.id, label: sectionLabel(s.id, s.label) })),
@@ -142,127 +149,75 @@ export default function ConfigurePage() {
       ]
     : [];
   const section = tabs.find((x) => x.id === params.get('section'))?.id ?? tabs[0]?.id;
-
-  const go = (app: string, sec?: string) => {
+  const go = (sec: string) => {
     const next = new URLSearchParams(params);
-    next.set('app', app);
-    if (sec) next.set('section', sec);
-    else next.delete('section');
+    next.set('section', sec);
     setParams(next, { replace: true });
   };
   useEffect(() => {
     window.scrollTo({ top: 0 });
-  }, [current?.id]);
+  }, [id]);
+  const back = current ? `/settings${GROUP_TAB[current.group] ? `/${GROUP_TAB[current.group]}` : ''}` : '/settings/system';
 
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isPending) return <PageLoader label={t('cfg.loading')} />;
+  if (!all && !current)
+    return (
+      <Card>
+        <EmptyState
+          icon={SlidersHorizontal}
+          title={t('cfg.none')}
+          description={t('cfg.noneHint')}
+          action={<Link to="/settings" className="text-sm text-brand hover:underline">{t('cfg.openSettings')}</Link>}
+        />
+      </Card>
+    );
   return (
-    <>
-      <PageHeader
-        icon={
-          <span className="grid size-[52px] shrink-0 place-items-center rounded-2xl border border-line bg-white/[0.04]">
-            <SlidersHorizontal className="size-6 text-brand" />
-          </span>
-        }
-        eyebrow={t('cfg.eyebrow')}
-        title={t('cfg.title')}
-        description={t('cfg.description')}
-      />
-      {q.isError ? (
-        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-      ) : q.isPending ? (
-        <PageLoader label={t('cfg.loading')} />
-      ) : !targets.length ? (
-        <Card>
-          <EmptyState
-            icon={SlidersHorizontal}
-            title={t('cfg.none')}
-            description={t('cfg.noneHint')}
-            action={
-              <Link to="/settings" className="text-sm text-brand hover:underline">
-                {t('cfg.openSettings')}
-              </Link>
-            }
-          />
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[232px_minmax(0,1fr)]">
-          <nav aria-label={t('cfg.title')} className="space-y-4">
-            {/* Phones: a compact picker. */}
-            <select
-              aria-label={t('cfg.title')}
-              className="h-10 w-full rounded-xl border border-line-strong bg-white/[0.03] px-3 text-sm lg:hidden [&>option]:bg-surface-2"
-              value={current?.id}
-              onChange={(e) => go(e.target.value)}
-            >
-              {targets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            </select>
-            <div className="hidden space-y-4 lg:block">
-              {GROUP_ORDER.filter((g) => targets.some((x) => x.group === g)).map((g) => (
-                <div key={g}>
-                  <div className="mb-1.5 px-2 text-[10.5px] font-semibold tracking-[0.08em] text-ink-4 uppercase">{t(`cfg.groups.${g}`)}</div>
-                  <ul className="space-y-0.5">
-                    {targets
-                      .filter((x) => x.group === g)
-                      .map((x) => (
-                        <li key={x.id}>
-                          <button
-                            onClick={() => go(x.id)}
-                            aria-current={x.id === current?.id ? 'page' : undefined}
-                            className={cn(
-                              'flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[13.5px] font-medium transition',
-                              x.id === current?.id ? 'bg-white/[0.07] text-ink' : 'text-ink-3 hover:bg-white/[0.04] hover:text-ink-2',
-                            )}
-                          >
-                            <TargetIcon target={x} size={24} />
-                            <span className="min-w-0 flex-1 truncate">{x.name}</span>
-                            {g === 'downloads' && <span className="text-[10px] text-ink-4">{CLIENT_NAMES[x.app] ?? x.app}</span>}
-                          </button>
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              ))}
-              <div className="border-t border-line pt-3">
-                <button
-                  onClick={() => {
-                    const next = new URLSearchParams(params);
-                    next.set('app', 'all');
-                    next.delete('section');
-                    setParams(next, { replace: true });
-                  }}
-                  className={cn('flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[13.5px] font-medium transition', params.get('app') === 'all' ? 'bg-white/[0.07] text-ink' : 'text-ink-3 hover:bg-white/[0.04] hover:text-ink-2')}
-                >
-                  <History className="size-4" />
-                  {t('cfg.history.all')}
-                </button>
-              </div>
-            </div>
-          </nav>
-          <div className="min-w-0 space-y-4">
-            {params.get('app') === 'all' ? (
-              <HistoryCard />
-            ) : (
-              current && (
-                <>
-                  <div role="tablist" aria-label={current.name} className="flex flex-wrap gap-1.5">
-                    {tabs.map((tab) => (
-                      <button
-                        key={tab.id}
-                        role="tab"
-                        aria-selected={tab.id === section}
-                        onClick={() => go(current.id, tab.id)}
-                        className={cn('h-8 rounded-xl border px-3 text-xs font-medium transition', tab.id === section ? 'border-white/15 bg-white/[0.08] text-ink' : 'border-line text-ink-3 hover:bg-white/[0.04] hover:text-ink-2')}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-                  {section && <SectionView key={`${current.id}:${section}`} target={current} section={section} />}
-                </>
-              )
-            )}
-          </div>
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <Link to={back} aria-label={t('settings.back')} className="grid size-8 shrink-0 place-items-center rounded-lg border border-line text-ink-3 transition hover:bg-white/[0.06] hover:text-ink">
+          <ChevronLeft className="size-4" />
+        </Link>
+        {current ? <TargetIcon target={current} size={32} /> : <History className="size-5 text-ink-3" />}
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-lg font-semibold tracking-tight">
+            {current ? current.name : t('cfg.history.title')}
+            {current?.group === 'downloads' && <span className="ml-2 text-xs font-normal text-ink-4">{CLIENT_NAMES[current.app] ?? current.app}</span>}
+          </h2>
+          <p className="text-xs text-ink-4">{current ? t('cfg.description') : t('cfg.history.subtitle')}</p>
         </div>
+      </div>
+      {all ? (
+        <HistoryCard />
+      ) : (
+        current && (
+          <>
+            <div role="tablist" aria-label={current.name} className="flex flex-wrap gap-1.5">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  aria-selected={tab.id === section}
+                  onClick={() => go(tab.id)}
+                  className={cn('h-8 rounded-xl border px-3 text-xs font-medium transition', tab.id === section ? 'border-white/15 bg-white/[0.08] text-ink' : 'border-line text-ink-3 hover:bg-white/[0.04] hover:text-ink-2')}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            {section && <SectionView key={`${current.id}:${section}`} target={current} section={section} />}
+          </>
+        )
       )}
-    </>
+    </div>
   );
+}
+
+/** The old Configure apps page: its links and bookmarks open the app's page in Settings. */
+export default function ConfigurePage() {
+  const [params] = useSearchParams();
+  const app = params.get('app');
+  const section = params.get('section');
+  const to = !app ? '/settings/library' : `/settings/app/${encodeURIComponent(app === 'all' ? 'history' : app)}${section ? `?section=${encodeURIComponent(section)}` : ''}`;
+  return <Navigate to={to} replace />;
 }

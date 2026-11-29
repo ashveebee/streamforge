@@ -20,7 +20,7 @@ as someone browsing and left out.
 
 To record in the background, StreamForge needs:
 
-- **Jellyfin:** a Jellyfin API key under **Settings → Services → Jellyfin**
+- **Jellyfin:** a Jellyfin API key under **Settings → Media server**
   (Dashboard → API Keys in Jellyfin).
 - **Plex or Emby:** nothing extra; the key from setup is used.
 

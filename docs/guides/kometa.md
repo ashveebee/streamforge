@@ -29,7 +29,7 @@ StreamForge never runs Kometa or changes your own Kometa files.
 
 Kometa has no API, but it can send webhooks. StreamForge receives them.
 
-1. In StreamForge, go to **Settings → Services → Kometa** and switch on
+1. In StreamForge, go to **Settings → Metadata → Kometa** and switch on
    **Receive Kometa webhooks**.
 2. Click **Copy config**. You get a block like this:
 
@@ -121,7 +121,7 @@ Then run `docker compose up -d`.
 
 ### Step 2: Point StreamForge at the folder
 
-Go to **Settings → Services → Kometa → Collections from StreamForge**:
+Go to **Settings → Metadata → Kometa → Collections from StreamForge**:
 
 - **Kometa config folder:** `/kometa` (the path inside the StreamForge
   container). The status line should say **Folder found, with Kometa's
@@ -251,7 +251,7 @@ Jellyfin or Emby:
 - StreamForge marks Jellyfin and Emby libraries with **needs Kometa develop
   build** in the New collection form.
 - To make collections on your **main Jellyfin server**, add a Jellyfin API key
-  under **Settings → Services → Jellyfin**. Extra Jellyfin and Emby servers
+  under **Settings → Media server**. Extra Jellyfin and Emby servers
   already have one.
 
 ## What StreamForge writes
