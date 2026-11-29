@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { Bell, Clock, History, Inbox, KeyRound, LaptopMinimal, ListVideo, LoaderCircle, LogOut, PlayCircle, Repeat, SkipForward } from 'lucide-react';
 import { useMainServer, useServiceConfig } from '@/hooks/queries';
@@ -176,15 +177,44 @@ export default function MePage() {
   const main = useMainServer();
   const q = useMe();
   const reqs = useMyRequests(!!q.data?.requestsAvailable);
+  // Activity (what you watch and ask for) and Account (password, devices, two-factor) are separate tabs.
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'account' ? 'account' : 'activity';
+  const tabs = [
+    { id: 'activity', label: user?.local ? t('me.myRequests') : t('me.tabs.activity') },
+    { id: 'account', label: t('me.tabs.account') },
+  ] as const;
   return (
     <>
       <PageHeader
         icon={user ? <Avatar src={user.local ? undefined : jfUserImage(user.id, user.imageTag, 160)} name={user.name} size={52} /> : undefined}
         eyebrow={t('me.eyebrow')}
         title={user?.name ?? t('me.title')}
-        description={t('me.description')}
+        description={user?.local ? t('me.descriptionLocal') : t('me.description')}
         actions={<LanguagePicker compact />}
       />
+      <div role="tablist" aria-label={t('me.eyebrow')} className="mb-5 flex gap-1.5">
+        {tabs.map((x) => (
+          <button
+            key={x.id}
+            role="tab"
+            aria-selected={tab === x.id}
+            onClick={() => setParams(x.id === 'activity' ? {} : { tab: x.id }, { replace: true })}
+            className={cn('h-9 rounded-xl border px-3.5 text-sm font-medium transition', tab === x.id ? 'border-white/15 bg-white/[0.08] text-ink' : 'border-line text-ink-3 hover:bg-white/[0.04] hover:text-ink-2')}
+          >
+            {x.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'account' ? (
+        <div className="grid items-start gap-5 xl:grid-cols-2">
+          {user?.local && <PasswordCard />}
+          <SecuritySection />
+          <div className={cn(user?.local && 'xl:col-span-2')}>
+            <Devices />
+          </div>
+        </div>
+      ) : (
       <QueryState query={q} skeleton={<PageLoader label={t('me.loading')} hint={t('me.loadingHint')} />}>
         {(d) => (
           <div className="space-y-5">
@@ -204,7 +234,7 @@ export default function MePage() {
               <CardBody><Shelf items={d.nextUp} empty={t('me.caughtUp')} /></CardBody>
             </Card>
             </>}
-            <div className="grid items-start gap-5 xl:grid-cols-2">
+            <div className={cn('grid items-start gap-5', !user?.local && 'xl:grid-cols-2')}>
               {d.requestsAvailable && (
                 <Card>
                   <CardHeader icon={Inbox} accent="var(--color-seerr)" title={t('me.myRequests')} subtitle={t('me.requestsTip')} />
@@ -236,7 +266,7 @@ export default function MePage() {
                   </CardBody>
                 </Card>
               )}
-              {user?.local ? <PasswordCard /> : <Card>
+              {user?.local ? null : <Card>
                 <CardHeader icon={History} accent="var(--color-brand)" title={t('me.history')} subtitle={t('me.historySubtitle')} />
                 <CardBody>
                   {!d.history.length ? (
@@ -260,10 +290,7 @@ export default function MePage() {
           </div>
         )}
       </QueryState>
-      <div className="mt-5 grid items-start gap-5 xl:grid-cols-2">
-        <Devices />
-        <SecuritySection />
-      </div>
+      )}
     </>
   );
 }

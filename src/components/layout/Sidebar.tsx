@@ -274,7 +274,7 @@ export function Sidebar({
               {!collapsed && (
                 <div className="min-w-0 flex-1 leading-tight">
                   <div className="truncate text-[13px] font-medium">{user.name}</div>
-                  <div className="text-[11px] text-ink-4">{user.isAdmin ? t('nav.administrator') : t('nav.member')}</div>
+                  <div className="text-[11px] text-ink-4">{user.isAdmin ? t('nav.administrator') : user.local ? t('nav.streamforgeAccount') : t('nav.member')}</div>
                 </div>
               )}
             </NavLink>
