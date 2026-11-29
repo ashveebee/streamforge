@@ -15,6 +15,7 @@ import type {
   PlaybackStats,
   LibraryHealth,
   StorageForecast,
+  StorageVolumes,
   NotificationsStatus,
   AutoImportEntry,
   CleanupEntry,
@@ -482,6 +483,8 @@ export const usePlaybackStats = (days: number, server = '') =>
 
 /* ---------------------------- storage forecast ---------------------------- */
 
+export const useStorageVolumes = (enabled = true) =>
+  useQuery(poll<StorageVolumes>(['storage', 'volumes'], '/storage/volumes', 60 * SECOND, enabled));
 export const useStorageForecast = () => useQuery(poll<StorageForecast>(['storage', 'forecast'], '/storage/forecast', 10 * 60 * SECOND));
 
 export function useSetDiskAlert() {

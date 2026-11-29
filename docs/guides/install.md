@@ -34,7 +34,8 @@ services:
       # Optional: Kometa's config folder, read-write, to make collections
       # from StreamForge. See docs/guides/kometa.md.
       # - /opt/kometa/config:/kometa
-      # Optional: storage to measure (Infinidisk → Advanced → Local mount paths).
+      # Optional: media folders for the Storage card, read-only, at the path
+      # your media server uses for them. Add a line per drive.
       # - /mnt/media:/mnt/media:ro
     environment:
       # Set this when StreamForge is behind a reverse proxy (step 5).

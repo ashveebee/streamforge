@@ -13,8 +13,9 @@ services:
     volumes:
       # Settings saved from the UI (SQLite). Keep this so they survive upgrades.
       - streamforge-data:/data
-      # Optional: mount storage read-only to measure it under Settings →
-      # Infinidisk → Advanced → Local mount paths.
+      # Optional: your media folders, read-only, so the Storage card can
+      # measure their disks. Mount each one at the path your media server
+      # (Plex, Jellyfin, Emby) uses for it; add a line per drive.
       # - /mnt/media:/mnt/media:ro
       # Optional: Kometa's config folder, read-write, to make collections from
       # the Kometa page (Settings → Kometa → Collections from StreamForge).

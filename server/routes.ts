@@ -40,6 +40,7 @@ import { checkNow, updateStatus } from './services/updates.js';
 import { deviceReport, PlayabilityError, playabilityStatus, titlePlayability } from './services/playability/index.js';
 import { DiagnosisError, diagnosisStatus, explain, updateDiagnosisPrefs } from './services/diagnosis/index.js';
 import { setAlertPercent, storageForecast } from './services/storage.js';
+import { storageVolumes } from './services/storageVolumes.js';
 import { prowlarrOverview } from './services/prowlarr.js';
 import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
@@ -144,6 +145,7 @@ api.post(
     return { ok: true };
   }),
 );
+api.get('/storage/volumes', handle(null, () => storageVolumes()));
 api.get('/storage/forecast', (_req, res) => res.set('Cache-Control', 'no-store').json(storageForecast()));
 api.put(
   '/storage/alert',
