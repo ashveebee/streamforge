@@ -44,7 +44,7 @@ import { setAlertPercent, storageForecast } from './services/storage.js';
 import { prowlarrOverview } from './services/prowlarr.js';
 import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
-import { discoverHome, discoverySource, genrePage, row as discoverRow, ROWS as DISCOVER_ROWS } from './services/discover.js';
+import { discoverHome, discoverySource, genrePage, row as discoverRow, ROWS as DISCOVER_ROWS, searchStudios, studioPage } from './services/discover.js';
 import { describeTmdb, testTmdbKey, updateTmdb } from './services/tmdb.js';
 import { account as localAccountOf, accountSettings, createInvite, listAccounts, listInvites, removeAccount, rename as renameAccount, revokeInvite, setDisabled as setAccountDisabled, updateAccountSettings } from './services/accounts.js';
 import { can4k, cancel, createRequest, importFromSeerr, knownPeople, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
@@ -953,7 +953,8 @@ api.get(
   '/discover',
   handle(null, async (req) => {
     if (!canDiscover(req)) throw new HttpError(403, 'Discovery isn’t available to your account.', 'forbidden');
-    return { ...(await discoverHome(ctxOf(req.session!))), canRequest: !!(await requestSource()) };
+    const type = req.query.type === 'movie' || req.query.type === 'tv' ? req.query.type : undefined;
+    return { ...(await discoverHome(ctxOf(req.session!), type)), canRequest: !!(await requestSource()) };
   }),
 );
 api.get(
@@ -962,7 +963,25 @@ api.get(
     if (!canDiscover(req)) throw new HttpError(403, 'Discovery isn’t available to your account.', 'forbidden');
     const id = String(req.params.id);
     if (!ROW_IDS.has(id)) throw new HttpError(404, 'Unknown list', 'not_found');
-    return discoverRow(ctxOf(req.session!), id as (typeof DISCOVER_ROWS)[number], pageOf(req));
+    const type = req.query.type === 'movie' || req.query.type === 'tv' ? req.query.type : undefined;
+    return discoverRow(ctxOf(req.session!), id as (typeof DISCOVER_ROWS)[number], pageOf(req), type);
+  }),
+);
+api.get(
+  '/discover/studio/:kind/:id',
+  handle(null, async (req) => {
+    if (!canDiscover(req)) throw new HttpError(403, 'Discovery isn’t available to your account.', 'forbidden');
+    const kind = String(req.params.kind);
+    const id = Number(req.params.id);
+    if ((kind !== 'company' && kind !== 'network') || !Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid studio');
+    return studioPage(ctxOf(req.session!), kind, id, pageOf(req));
+  }),
+);
+api.get(
+  '/discover/studios/search',
+  handle(null, async (req) => {
+    if (!canDiscover(req)) throw new HttpError(403, 'Discovery isn’t available to your account.', 'forbidden');
+    return { studios: await searchStudios(typeof req.query.q === 'string' ? req.query.q : '') };
   }),
 );
 api.get(
