@@ -275,7 +275,7 @@ async function primaryProfile(url: string, accessToken: string) {
   let cursor: string | undefined;
   try {
     do {
-      const r = await requestJson<Page<Profile>>(buildUrl(base(url), '/api/v2/profiles', { limit: 200, cursor }), {
+      const r = await requestJson<Page<Profile>>(buildUrl(base(url), '/api/v2/profiles', { cursor }), {
         headers: { Authorization: `Bearer ${accessToken}` },
         service: 'jellyfin',
       });
