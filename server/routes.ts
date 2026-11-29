@@ -808,6 +808,8 @@ api.get(
 const editBody = z.object({ seasons: z.array(z.number().int().min(1).max(500)).min(1).max(100) }).strict();
 api.put(
   '/requests/:id',
+  // Only numeric ids: /requests/settings and /requests/tmdb are their own routes, registered later.
+  (req, _res, next) => (/^\d{1,12}$/.test(String(req.params.id)) ? next() : next('route')),
   handle(null, async (req) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid request');

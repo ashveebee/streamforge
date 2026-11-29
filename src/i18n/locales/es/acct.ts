@@ -35,7 +35,7 @@ const acct: Messages['acct'] = {
   admin: {
     title: 'Cuentas de StreamForge',
     intro: 'Invita a personas que no tienen cuenta en tu servidor multimedia para que puedan pedir películas y series. Entran con un usuario y una contraseña que tú nunca ves, pueden activar la verificación en dos pasos y solo pueden usar Descubrir, las fichas de títulos, las solicitudes y su propia página.',
-    needsOwn: 'Las cuentas de StreamForge solo pueden hacer solicitudes mientras se usen las solicitudes propias de StreamForge (Ajustes → Servicios → Solicitudes).',
+    needsOwn: 'Las cuentas de StreamForge solo pueden hacer solicitudes mientras se usen las solicitudes propias de StreamForge (Ajustes → Solicitudes).',
     signIn: 'Las cuentas de StreamForge pueden iniciar sesión',
     signInHint: 'Si lo desactivas, se cierra la sesión de todas las cuentas de StreamForge.',
     invite: 'Invitar a alguien',

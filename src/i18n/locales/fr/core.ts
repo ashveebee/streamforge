@@ -253,10 +253,11 @@ const fr: Core = {
     adminsOnlyDescription: 'Demandez à un administrateur de modifier les paramètres de StreamForge.',
     loading: 'Chargement des paramètres',
     tabs: {
-      services: {
-        label: 'Services',
-        description: 'Connectez vos services ou désactivez ceux que vous n’utilisez pas. Les modifications s’appliquent immédiatement, sans redémarrage.',
-      },
+      media: { label: 'Serveur multimédia', description: 'Le serveur que cette installation surveille et avec lequel chacun se connecte.' },
+      library: { label: 'Apps de bibliothèque', description: 'Sonarr, Radarr, Lidarr, Readarr et Prowlarr : trouver, télécharger et organiser votre bibliothèque.' },
+      requests: { label: 'Demandes', description: 'Comment demander de nouveaux films et séries : les demandes de StreamForge, Seerr, Découvrir et l’API de demandes pour les apps.' },
+      metadata: { label: 'Métadonnées', description: 'Les sous-titres de Bazarr, et les collections, overlays et playlists de Kometa.' },
+      storage: { label: 'Stockage', description: 'Santé et capacité des disques.' },
       downloads: {
         label: 'Clients de téléchargement',
         description: 'qBittorrent, Transmission, SABnzbd et NZBGet, pour les vitesses réelles et la page Téléchargements.',

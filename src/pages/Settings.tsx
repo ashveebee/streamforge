@@ -12,6 +12,10 @@ import {
   Database,
   Eye,
   EyeOff,
+  HardDrive,
+  Inbox,
+  Library,
+  Captions,
   KeyRound,
   LoaderCircle,
   PlugZap,
@@ -465,19 +469,39 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
 /* --------------------------------- page --------------------------------- */
 
 /** Settings is split into pages; each has its own address so links land on it. */
+/** Services, grouped by what each app does. */
+const GROUPS = [
+  { id: 'media', services: ['jellyfin'] },
+  { id: 'library', services: ['sonarr', 'radarr', 'lidarr', 'readarr'] },
+  { id: 'indexers', services: ['prowlarr'] },
+  { id: 'requests', services: ['seerr'] },
+  { id: 'metadata', services: ['bazarr'] },
+  { id: 'storage', services: ['infinidisk'] },
+] as const satisfies readonly { id: string; services: readonly ServiceId[] }[];
+
+type GroupId = (typeof GROUPS)[number]['id'];
+
+/** Settings is split into pages; the first six hold services, grouped by what each does. */
 const TABS = [
-  { path: '', key: 'services', icon: Server },
+  { path: '', key: 'media', icon: Server, groups: ['media'] },
+  { path: 'library', key: 'library', icon: Library, groups: ['library', 'indexers'] },
   { path: 'downloads', key: 'downloads', icon: Download },
+  { path: 'requests', key: 'requests', icon: Inbox, groups: ['requests'] },
+  { path: 'metadata', key: 'metadata', icon: Captions, groups: ['metadata'] },
+  { path: 'storage', key: 'storage', icon: HardDrive, groups: ['storage'] },
   { path: 'notifications', key: 'notifications', icon: Bell },
   { path: 'access', key: 'access', icon: Users },
   { path: 'system', key: 'system', icon: ArchiveRestore },
-] as const;
+] as const satisfies readonly { path: string; key: string; icon: unknown; groups?: readonly GroupId[] }[];
+
+/** Old addresses of the single Services page, from links and bookmarks. */
+const MOVED: Record<string, string> = { services: '' };
 
 function SettingsTabs({ update }: { update?: string }) {
   const t = useT();
   return (
-    <nav aria-label={t('settings.sections')} className="no-scrollbar -mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-      <ul className="flex w-max gap-1 rounded-2xl border border-line bg-white/[0.02] p-1">
+    <nav aria-label={t('settings.sections')} className="no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:sticky lg:top-6 lg:overflow-visible">
+      <ul className="flex w-max gap-1 rounded-2xl border border-line bg-white/[0.02] p-1 lg:w-full lg:flex-col">
         {TABS.map((tab) => (
           <li key={tab.path}>
             <NavLink
@@ -485,7 +509,7 @@ function SettingsTabs({ update }: { update?: string }) {
               end
               className={({ isActive }) =>
                 cn(
-                  'relative flex h-9 items-center gap-2 rounded-xl px-3 text-[13px] font-medium whitespace-nowrap transition-colors',
+                  'relative flex h-9 items-center gap-2 rounded-xl px-3 text-[13px] font-medium whitespace-nowrap transition-colors lg:h-10',
                   isActive ? 'bg-white/[0.08] text-ink' : 'text-ink-3 hover:bg-white/[0.04] hover:text-ink-2',
                 )
               }
@@ -501,31 +525,23 @@ function SettingsTabs({ update }: { update?: string }) {
   );
 }
 
-/** The Services tab, grouped by what each app does. */
-const GROUPS = [
-  { id: 'media', services: ['jellyfin'] },
-  { id: 'library', services: ['sonarr', 'radarr', 'lidarr', 'readarr'] },
-  { id: 'indexers', services: ['prowlarr'] },
-  { id: 'requests', services: ['seerr'] },
-  { id: 'metadata', services: ['bazarr'] },
-  { id: 'storage', services: ['infinidisk'] },
-] as const satisfies readonly { id: string; services: readonly ServiceId[] }[];
+
 
 function Group({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={`group-${id}`} className="space-y-3">
-      <div className="px-1">
+    <section aria-labelledby={title ? `group-${id}` : undefined} className="space-y-3">
+      {title && <div className="px-1">
         <h2 id={`group-${id}`} className="text-[11px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
           {title}
         </h2>
         <p className="mt-0.5 text-xs text-ink-4">{description}</p>
-      </div>
+      </div>}
       {children}
     </section>
   );
 }
 
-function ServicesTab() {
+function ServicesTab({ groups }: { groups: readonly GroupId[] }) {
   const q = useServiceSettings();
   const main = useMainServer();
   const config = useServiceConfig();
@@ -534,10 +550,12 @@ function ServicesTab() {
   if (q.isError) return <Card><ErrorState error={q.error} onRetry={() => void q.refetch()} /></Card>;
   if (!q.data) return <PageLoader label={t('settings.loading')} />;
   let n = 0;
+  const shown = GROUPS.filter((g) => groups.includes(g.id));
   return (
     <div className="space-y-9">
-      {GROUPS.map((g) => (
-        <Group key={g.id} id={g.id} title={t(`settings.groups.${g.id}.title`)} description={t(`settings.groups.${g.id}.description`)}>
+      {shown.map((g) => (
+        // A page with one group already says what it is in its header.
+        <Group key={g.id} id={g.id} title={shown.length > 1 ? t(`settings.groups.${g.id}.title`) : ''} description={shown.length > 1 ? t(`settings.groups.${g.id}.description`) : ''}>
           <ul className="space-y-4">
             {g.services.map((id) => {
               const s = byId.get(id);
@@ -612,16 +630,18 @@ export default function SettingsPage() {
       </Card>
     );
   }
+  if (section in MOVED) return <Navigate to={MOVED[section] ? `/settings/${MOVED[section]}` : '/settings'} replace />;
   const tab = TABS.find((t) => t.path === section);
   if (!tab) return <Navigate to="/settings" replace />;
 
   return (
     <>
       <PageHeader eyebrow={t('settings.eyebrow')} title={t('settings.title')} description={t(`settings.tabs.${tab.key}.description`)} />
+      <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-8">
       <SettingsTabs update={updates.data?.available} />
       {/* Each section brings its own heading; the first needs no gap above it. */}
-      <div className="[&>section:first-child]:mt-0">
-        {tab.path === '' && <ServicesTab />}
+      <div className="min-w-0 [&>section:first-child]:mt-0">
+        {'groups' in tab && <ServicesTab groups={tab.groups} />}
         {tab.path === 'downloads' && <ClientsSection />}
         {tab.path === 'notifications' && <NotificationsSection />}
         {tab.path === 'notifications' && <PersonalChannelsSection />}
@@ -638,6 +658,7 @@ export default function SettingsPage() {
             <BackupSection />
           </>
         )}
+      </div>
       </div>
     </>
   );

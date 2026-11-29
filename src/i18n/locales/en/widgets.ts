@@ -270,7 +270,7 @@ export default {
     running: 'Running',
     errors: { one: '{count} error', other: '{count} errors' },
     nothing:
-      'Nothing from Kometa yet. Add StreamForge’s address to the webhooks section of Kometa’s config (Settings → Services → Kometa), then wait for its next run.',
+      'Nothing from Kometa yet. Add StreamForge’s address to the webhooks section of Kometa’s config (Settings → Metadata → Kometa), then wait for its next run.',
     created: 'Created',
     updated: 'Updated',
     removed: 'Removed',

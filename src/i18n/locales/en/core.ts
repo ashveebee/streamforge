@@ -250,7 +250,11 @@ const en = {
     adminsOnlyDescription: 'Ask an administrator to change StreamForge’s settings.',
     loading: 'Loading settings',
     tabs: {
-      services: { label: 'Services', description: 'Connect your services, or switch off the ones you don’t use. Changes apply immediately — no restart needed.' },
+      media: { label: 'Media server', description: 'The server this install watches and people sign in with.' },
+      library: { label: 'Library apps', description: 'Sonarr, Radarr, Lidarr, Readarr and Prowlarr: finding, downloading and organising your library.' },
+      requests: { label: 'Requests', description: 'How people ask for new movies and shows: StreamForge’s own requests, Seerr, Discover and the requests API for apps.' },
+      metadata: { label: 'Metadata', description: 'Subtitles from Bazarr, and Kometa’s collections, overlays and playlists.' },
+      storage: { label: 'Storage', description: 'Drive health and capacity.' },
       downloads: { label: 'Download clients', description: 'qBittorrent, Transmission, SABnzbd and NZBGet, for real speeds and the Downloads page.' },
       notifications: { label: 'Notifications', description: 'Where alerts go, and which events each channel hears about.' },
       access: { label: 'Access', description: 'Who can sign in, what members see, and single sign-on.' },

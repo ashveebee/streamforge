@@ -81,7 +81,7 @@ export default {
     description: 'What’s trending, popular and coming soon, marked with what you already have.',
     loading: 'Finding things to watch',
     off: 'Discovery isn’t set up',
-    offHint: 'An admin can add a free TMDB API key in Settings → Services → Requests, or connect Seerr.',
+    offHint: 'An admin can add a free TMDB API key in Settings → Requests, or connect Seerr.',
     rows: {
       trending: 'Trending this week',
       'popular-movies': 'Popular movies',

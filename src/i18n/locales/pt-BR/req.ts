@@ -83,7 +83,7 @@ const req: Messages['req'] = {
     description: 'O que está em alta, popular e chegando, marcado com o que você já tem.',
     loading: 'Procurando o que assistir',
     off: 'Descobrir não está configurado',
-    offHint: 'Um administrador pode adicionar uma chave gratuita da API do TMDB em Configurações → Serviços → Pedidos, ou conectar o Seerr.',
+    offHint: 'Um administrador pode adicionar uma chave gratuita da API do TMDB em Configurações → Pedidos, ou conectar o Seerr.',
     rows: {
       trending: 'Em alta nesta semana',
       'popular-movies': 'Filmes populares',

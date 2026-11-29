@@ -11,7 +11,7 @@ import { signinRoutes } from './signin.js';
 
 /*
  * The requests API for apps, at /api/v1. Off until an admin switches it on
- * (Settings → Services → Requests). It has only what request apps such as
+ * (Settings → Requests). It has only what request apps such as
  * Moonfin call: signing in, browsing, title pages, requests, problem
  * reports, the watchlist and recently added.
  */

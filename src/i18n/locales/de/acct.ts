@@ -35,7 +35,7 @@ const acct: Messages['acct'] = {
   admin: {
     title: 'StreamForge-Konten',
     intro: 'Lade Leute ohne Konto auf deinem Medienserver ein, damit sie Filme und Serien anfragen können. Sie melden sich mit Benutzername und Passwort an, die du nie siehst, können die Zwei-Faktor-Anmeldung einschalten und nur Entdecken, Titelseiten, Anfragen und ihre eigene Seite nutzen.',
-    needsOwn: 'StreamForge-Konten können nur anfragen, solange StreamForges eigene Anfragen genutzt werden (Einstellungen → Dienste → Anfragen).',
+    needsOwn: 'StreamForge-Konten können nur anfragen, solange StreamForges eigene Anfragen genutzt werden (Einstellungen → Anfragen).',
     signIn: 'StreamForge-Konten können sich anmelden',
     signInHint: 'Ausschalten meldet alle StreamForge-Konten ab.',
     invite: 'Jemanden einladen',

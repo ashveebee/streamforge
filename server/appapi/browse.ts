@@ -28,7 +28,7 @@ export function camel(v: unknown): any { // eslint-disable-line @typescript-esli
 }
 
 async function fromTmdb<T = Obj>(path: string, q: Q = {}, ttl = 30 * 60_000): Promise<T> {
-  if (!tmdbReady()) throw new HttpError(503, 'Add a TMDB key in StreamForge (Settings → Services → Requests → Discovery).');
+  if (!tmdbReady()) throw new HttpError(503, 'Add a TMDB key in StreamForge (Settings → Requests → Discovery).');
   const clean = Object.fromEntries(Object.entries(q).filter(([, v]) => v !== undefined && v !== '')) as Q;
   return cache.get(`appapi:tmdb:${path}:${JSON.stringify(clean)}`, ttl, () => tmdb<T>(path, clean));
 }

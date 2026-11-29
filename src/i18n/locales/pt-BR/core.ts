@@ -253,10 +253,11 @@ const ptBR: Core = {
     adminsOnlyDescription: 'Peça a um administrador para alterar as configurações do StreamForge.',
     loading: 'Carregando configurações',
     tabs: {
-      services: {
-        label: 'Serviços',
-        description: 'Conecte seus serviços ou desative os que você não usa. As alterações valem na hora, sem reiniciar.',
-      },
+      media: { label: 'Servidor de mídia', description: 'O servidor que esta instalação acompanha e com o qual todos entram.' },
+      library: { label: 'Apps da biblioteca', description: 'Sonarr, Radarr, Lidarr, Readarr e Prowlarr: encontrar, baixar e organizar sua biblioteca.' },
+      requests: { label: 'Pedidos', description: 'Como as pessoas pedem filmes e séries novos: os pedidos do próprio StreamForge, Seerr, Descobrir e a API de pedidos para apps.' },
+      metadata: { label: 'Metadados', description: 'Legendas do Bazarr e as coleções, sobreposições e playlists do Kometa.' },
+      storage: { label: 'Armazenamento', description: 'Saúde e capacidade dos discos.' },
       downloads: {
         label: 'Clientes de download',
         description: 'qBittorrent, Transmission, SABnzbd e NZBGet, para velocidades reais e a página de Downloads.',

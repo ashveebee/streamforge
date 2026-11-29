@@ -83,7 +83,7 @@ const req: Messages['req'] = {
     description: 'Was angesagt, beliebt und bald zu sehen ist, mit Markierung, was du schon hast.',
     loading: 'Suche nach Sehenswertem',
     off: 'Entdecken ist nicht eingerichtet',
-    offHint: 'Ein Admin kann in Einstellungen → Dienste → Anfragen einen kostenlosen TMDB-API-Schlüssel hinterlegen oder Seerr verbinden.',
+    offHint: 'Ein Admin kann in Einstellungen → Anfragen einen kostenlosen TMDB-API-Schlüssel hinterlegen oder Seerr verbinden.',
     rows: {
       trending: 'Diese Woche angesagt',
       'popular-movies': 'Beliebte Filme',
