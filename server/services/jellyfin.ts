@@ -731,7 +731,7 @@ export async function libraryItems(ctx: JfCtx) {
       '/Items',
       ctx.token,
       ctx.deviceId,
-      { IncludeItemTypes: 'Series,Movie', Recursive: true, Fields: 'ProviderIds', UserId: ctx.userId, EnableImages: false },
+      { IncludeItemTypes: 'Series,Movie', Recursive: true, Fields: 'ProviderIds', UserId: ctx.userId || undefined, EnableImages: false },
     );
     return res.Items.map((i) => ({
       id: i.Id,

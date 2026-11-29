@@ -5,6 +5,8 @@ export type MediaType = 'movie' | 'tv';
 export type Availability = 'available' | 'partial' | 'processing' | 'requested' | 'missing' | 'none';
 
 export interface CastMember {
+  /** TMDB person id, for their page. */
+  id?: number;
   name: string;
   character?: string;
   image?: string;
@@ -171,6 +173,12 @@ export interface MediaDetails {
   requestSource?: 'seerr' | 'silo' | 'streamforge';
   /** More like this: TMDb recommendations from Silo or Seerr. */
   similar?: SimilarTitle[];
+  /** On the signed-in person's watchlist. */
+  onWatchlist?: boolean;
+  /** An admin has stopped it being requested. */
+  blocked?: boolean;
+  /** The film series it belongs to. */
+  collection?: { id: number; name: string };
 }
 
 export interface SimilarTitle {

@@ -5,6 +5,7 @@ import { useImportSeerr, useRequestSettings, useSaveRequestSettings, type Reques
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input, Select } from '@/components/ui/Input';
+import { Blocklist, PeopleOverrides, RoutingRules } from './RequestPolicy';
 import { t } from '@/i18n';
 
 const WHO: Who[] = ['admins', 'trusted', 'everyone'];
@@ -82,6 +83,18 @@ export function RequestsSection() {
                 {WHO.map((w) => <option key={w} value={w}>{t(`req.settings.who.${w}`)}</option>)}
               </Select>
             </Row>
+            <Row label={t('more.policy.seriesApprove')} hint={t('more.policy.seriesApproveHint')}>
+              <Select value={s.autoApproveSeries ?? ''} disabled={save.isPending} onChange={(e) => set({ autoApproveSeries: (e.target.value || null) as Who | null })}>
+                <option value="">{t('more.policy.sameAsMovies')}</option>
+                {WHO.map((w) => <option key={w} value={w}>{t(`req.settings.who.${w}`)}</option>)}
+              </Select>
+            </Row>
+            <Row label={t('more.policy.availableWhen')} hint={t('more.policy.availableWhenHint')}>
+              <Select value={s.availableWhen ?? 'library'} disabled={save.isPending} onChange={(e) => set({ availableWhen: e.target.value as RequestSettings['availableWhen'] })}>
+                <option value="library">{t('more.policy.whenLibrary')}</option>
+                <option value="files">{t('more.policy.whenFiles')}</option>
+              </Select>
+            </Row>
             <Row label={t('req.settings.chooseOptions')} hint={t('req.settings.chooseOptionsHint')}>
               <Select value={s.chooseOptions} disabled={save.isPending} onChange={(e) => set({ chooseOptions: e.target.value as Who })}>
                 {WHO.map((w) => <option key={w} value={w}>{t(`req.settings.who.${w}`)}</option>)}
@@ -152,6 +165,9 @@ export function RequestsSection() {
                 )}
               </div>
             </div>
+            <RoutingRules d={d} set={set} busy={save.isPending} />
+            <PeopleOverrides d={d} set={set} busy={save.isPending} />
+            <Blocklist d={d} />
           </div>
           {d.seerr && (
             <Row label={t('req.settings.import')} hint={t('req.settings.importHint')}>

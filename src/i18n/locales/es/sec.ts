@@ -183,6 +183,7 @@ const sec: Messages['sec'] = {
       download_removed: 'Descarga atascada quitada',
       request_pending: 'Nueva solicitud por aprobar',
       request_available: 'Una solicitud está lista para ver',
+      issue_reported: 'Problema reportado',
       playback_alert: 'Avisos de transcodificación y ancho de banda',
       weekly_digest: 'Resumen semanal',
       update_available: 'Actualización de StreamForge disponible',

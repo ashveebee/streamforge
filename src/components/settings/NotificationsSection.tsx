@@ -15,7 +15,7 @@ import { t } from '@/i18n';
 const inputCls =
   'h-9 w-full rounded-xl border border-line-strong bg-white/[0.03] px-3 text-sm text-ink placeholder:text-ink-4 transition outline-none focus:border-brand/60 focus:bg-white/[0.05] focus:ring-4 focus:ring-brand/10 aria-[invalid=true]:border-bad/60';
 
-const EVENTS = ['service_down', 'service_up', 'disk_low', 'import_done', 'import_failed', 'download_removed', 'request_pending', 'request_available', 'playback_alert', 'weekly_digest', 'update_available', 'kometa_error', 'kometa_run', 'rule'] as const;
+const EVENTS = ['service_down', 'service_up', 'disk_low', 'import_done', 'import_failed', 'download_removed', 'request_pending', 'request_available', 'issue_reported', 'playback_alert', 'weekly_digest', 'update_available', 'kometa_error', 'kometa_run', 'rule'] as const;
 export const eventLabel = (e: NotifyEvent) => ((EVENTS as readonly string[]).includes(e) ? t(`sec.notify.event.${e as (typeof EVENTS)[number]}`) : e);
 
 interface FieldDef {

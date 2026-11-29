@@ -73,6 +73,7 @@ export const useServiceConfig = () =>
         requests?: 'seerr' | 'silo' | 'streamforge';
         /** The Discover page has a source (TMDB key or Seerr) and this person can request. */
         discover?: boolean;
+        openIssues?: number;
       }>('/config'),
     staleTime: Infinity,
   });
@@ -459,8 +460,8 @@ export function useSearch(kind: ArrKind | 'lidarr' | 'readarr') {
 export function useDecideRequest() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, decision, choices }: { id: number | string; decision: 'approve' | 'decline'; choices?: { instance?: string; profileId?: number; rootFolder?: string } }) =>
-      api<{ ok: true }>(`/seerr/requests/${id}/${decision}`, { method: 'POST', body: choices ?? {} }),
+    mutationFn: ({ id, decision, choices, reason }: { id: number | string; decision: 'approve' | 'decline'; choices?: { instance?: string; profileId?: number; rootFolder?: string }; reason?: string }) =>
+      api<{ ok: true }>(`/seerr/requests/${id}/${decision}`, { method: 'POST', body: { ...choices, ...(reason?.trim() ? { reason: reason.trim() } : {}) } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['seerr'] }),
   });
 }

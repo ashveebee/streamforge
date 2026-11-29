@@ -25,6 +25,7 @@ import { SecuritySection } from '@/components/settings/SecuritySection';
 import { TitleLink } from '@/components/ui/TitleLink';
 import { ScrollRow } from '@/components/ui/ScrollRow';
 import { LanguagePicker } from '@/components/ui/LanguagePicker';
+import { EditSeasons, NotificationsCard, WatchlistTab } from '@/components/me/MeExtras';
 import { t as translate, useT } from '@/i18n';
 
 function Shelf({ items, empty }: { items: MeCard[]; empty: string }) {
@@ -179,9 +180,10 @@ export default function MePage() {
   const reqs = useMyRequests(!!q.data?.requestsAvailable);
   // Activity (what you watch and ask for) and Account (password, devices, two-factor) are separate tabs.
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'account' ? 'account' : 'activity';
+  const tab = params.get('tab') === 'account' ? 'account' : params.get('tab') === 'watchlist' ? 'watchlist' : 'activity';
   const tabs = [
     { id: 'activity', label: user?.local ? t('me.myRequests') : t('me.tabs.activity') },
+    { id: 'watchlist', label: t('more.watchlist.tab') },
     { id: 'account', label: t('me.tabs.account') },
   ] as const;
   return (
@@ -206,13 +208,16 @@ export default function MePage() {
           </button>
         ))}
       </div>
-      {tab === 'account' ? (
+      {tab === 'watchlist' ? (
+        <WatchlistTab />
+      ) : tab === 'account' ? (
         <div className="grid items-start gap-5 xl:grid-cols-2">
-          {user?.local && <PasswordCard />}
-          <SecuritySection />
-          <div className={cn(user?.local && 'xl:col-span-2')}>
+          <div className="min-w-0 space-y-5">
+            {user?.local && <PasswordCard />}
+            <SecuritySection />
             <Devices />
           </div>
+          <NotificationsCard />
         </div>
       ) : (
       <QueryState query={q} skeleton={<PageLoader label={t('me.loading')} hint={t('me.loadingHint')} />}>
@@ -253,8 +258,9 @@ export default function MePage() {
                             <FadeImage src={r.poster} alt="" className="h-12 w-8 shrink-0 rounded-md ring-1 ring-white/10" />
                             <div className="min-w-0 flex-1">
                               <TitleLink to={r.tmdbId ? `/media/${r.type}/${r.tmdbId}` : undefined} className="block truncate text-[13px] font-medium">{r.title} {r.year ? <span className="font-normal text-ink-4">({r.year})</span> : null}</TitleLink>
-                              <div className="text-[11px] text-ink-4">{r.type === 'tv' ? t('me.series') : t('me.movie')} · {t('me.requestedWhen', { when: relative(r.createdAt) })}</div>
+                              <div className="text-[11px] text-ink-4">{r.type === 'tv' ? t('me.series') : t('me.movie')}{r.type === 'tv' && r.seasons.length ? ` · S${r.seasons.join(', S')}` : ''} · {t('me.requestedWhen', { when: relative(r.createdAt) })}</div>
                             </div>
+                            {r.tmdbId !== undefined && <EditSeasons r={r} />}
                             <CancelRequest r={r} />
                             <span className={cn('shrink-0 rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold capitalize', REQUEST_TONE[r.status])} title={r.reason ? t('req.me.reason', { reason: r.reason }) : undefined}>
                               {requestStatusLabel(r.status === 'approved' && r.mediaStatus === 'available' ? 'available' : r.status === 'approved' ? r.mediaStatus : r.status)}
