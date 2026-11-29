@@ -210,7 +210,8 @@ server.
   and you choose in Settings → Services → Requests. See the
   [requests guide](docs/guides/requests.md).
 - **Discover.** Browse what's trending, popular, coming soon and top rated,
-  by genre, plus "because you asked for …". Every title is marked as already
+  by studio, TV network or genre, plus "because you asked for …", for
+  everything or just movies or series. Every title is marked as already
   in the library, partly there, or requested, and anything else can be
   requested straight from its poster. Titles come from TMDB with a free API
   key, or from Seerr when it's connected. With a TMDB key, title pages also get

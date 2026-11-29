@@ -177,20 +177,23 @@ async function need() {
   return source;
 }
 
-/** One page of one row. */
-export async function row(ctx: JfCtx, id: RowId, page = 1) {
+/** One page of one row; `type` keeps only movies or only series. */
+export async function row(ctx: JfCtx, id: RowId, page = 1, type?: MediaType) {
   const source = await need();
+  if (type && TMDB_ROWS[id].type && TMDB_ROWS[id].type !== type) return { id, page, totalPages: 0, items: [] as DiscoverItem[] };
   if (source === 'tmdb') {
-    const def = TMDB_ROWS[id];
+    // Trending can be asked for one kind directly.
+    const def = id === 'trending' && type ? { path: `/trending/${type}/week`, type, region: false } : TMDB_ROWS[id];
     const region = def.region ? tmdbSettings().region : undefined;
-    const res = await cached(`row:${id}:${page}:${region ?? ''}`, 30 * 60_000, () => tmdb<TmdbPage>(def.path, { page, region }));
+    const res = await cached(`row:${def.path}:${page}:${region ?? ''}`, 30 * 60_000, () => tmdb<TmdbPage>(def.path, { page, region }));
     const items = res.results.map((r) => fromTmdb(r, def.type)).filter((x): x is DiscoverItem => !!x);
     return { id, page: res.page, totalPages: Math.min(res.total_pages, 500), items: await annotate(ctx, items) };
   }
   const def = SEERR_ROWS[id];
   if (!def) return { id, page, totalPages: 0, items: [] };
   const res = await seerrPage(def.path, page, def.type);
-  return { id, ...res, items: await annotate(ctx, res.items) };
+  const items = type ? res.items.filter((i) => i.type === type) : res.items;
+  return { id, ...res, items: await annotate(ctx, items) };
 }
 
 /** Titles of a genre, most popular first. */
@@ -215,11 +218,11 @@ export async function genreList() {
 }
 
 /** The discovery page: the first page of every row, "because you asked for …", and the genres. */
-export async function discoverHome(ctx: JfCtx) {
+export async function discoverHome(ctx: JfCtx, type?: MediaType) {
   const source = await need();
   const rows = await Promise.all(
     ROWS.map((id) =>
-      row(ctx, id, 1).catch((err: Error) => {
+      row(ctx, id, 1, type).catch((err: Error) => {
         console.warn(`[discover] ${id}: ${err.message}`);
         return { id, page: 1, totalPages: 0, items: [] as DiscoverItem[] };
       }),
@@ -228,12 +231,112 @@ export async function discoverHome(ctx: JfCtx) {
   // Recommendations from the last thing this person asked for (TMDB only).
   let because: { title: string; type: MediaType; tmdbId: number; items: DiscoverItem[] } | undefined;
   if (source === 'tmdb') {
-    const last = recentRequestsOf(ctx.userId).find((r) => r.status !== 'declined');
+    const last = recentRequestsOf(ctx.userId).find((r) => r.status !== 'declined' && (!type || r.type === type));
     if (last) {
       const d = await titleDetails(last.type, last.tmdbId).catch(() => undefined);
       const items = (d?.recommendations ?? []).map((r) => fromTmdb(r, last.type)).filter((x): x is DiscoverItem => !!x);
       if (items.length) because = { title: last.title, type: last.type, tmdbId: last.tmdbId, items: await annotate(ctx, items.slice(0, 20)) };
     }
   }
-  return { source, rows: rows.filter((r) => r.items.length), because, genres: await genreList() };
+  return { source, rows: rows.filter((r) => r.items.length), because, genres: await genreList(), studios: await studioList() };
+}
+
+/* --------------------------- studios and networks -------------------------- */
+
+/*
+ * Well-known movie studios (TMDB companies) and TV networks/streamers (TMDB
+ * networks). Names and logos are fetched from TMDB (or Seerr) so they're
+ * always the real ones; the names here are only a fallback.
+ */
+const STUDIOS: [number, string][] = [
+  [420, 'Marvel Studios'],
+  [2, 'Walt Disney Pictures'],
+  [3, 'Pixar'],
+  [1, 'Lucasfilm'],
+  [174, 'Warner Bros. Pictures'],
+  [33, 'Universal Pictures'],
+  [4, 'Paramount'],
+  [5, 'Columbia Pictures'],
+  [25, '20th Century Fox'],
+  [1632, 'Lionsgate'],
+  [41077, 'A24'],
+  [521, 'DreamWorks Animation'],
+  [10342, 'Studio Ghibli'],
+  [923, 'Legendary Pictures'],
+  [3172, 'Blumhouse Productions'],
+  [12, 'New Line Cinema'],
+];
+const NETWORKS: [number, string][] = [
+  [213, 'Netflix'],
+  [49, 'HBO'],
+  [2739, 'Disney+'],
+  [2552, 'Apple TV+'],
+  [1024, 'Prime Video'],
+  [453, 'Hulu'],
+  [4330, 'Paramount+'],
+  [3353, 'Peacock'],
+  [4, 'BBC One'],
+  [174, 'AMC'],
+  [88, 'FX'],
+  [67, 'Showtime'],
+  [318, 'Starz'],
+  [6, 'NBC'],
+  [16, 'CBS'],
+  [2, 'ABC'],
+];
+
+export type StudioKind = 'company' | 'network';
+export interface Studio {
+  kind: StudioKind;
+  id: number;
+  name: string;
+  logo?: string;
+}
+
+async function describeStudio(kind: StudioKind, id: number, fallback: string): Promise<Studio> {
+  const source = await discoverySource();
+  try {
+    if (source === 'tmdb') {
+      const d = await cached(`${kind}:${id}`, 7 * 86_400_000, () => tmdb<{ name: string; logo_path?: string | null }>(`/${kind}/${id}`));
+      return { kind, id, name: d.name || fallback, logo: img(d.logo_path, 'w185') };
+    }
+    if (source === 'seerr') {
+      const d = await cache.get(`discover:seerr:${kind}:${id}`, 7 * 86_400_000, () => seerr()!.get<{ name: string; logoPath?: string }>(`/api/v1/${kind === 'company' ? 'studio' : 'network'}/${id}`));
+      return { kind, id, name: d.name || fallback, logo: img(d.logoPath, 'w185') };
+    }
+  } catch {
+    /* fall back to the name we know */
+  }
+  return { kind, id, name: fallback };
+}
+
+export async function studioList() {
+  if (!(await discoverySource())) return { movie: [] as Studio[], tv: [] as Studio[] };
+  const [movie, tv] = await Promise.all([
+    Promise.all(STUDIOS.map(([id, name]) => describeStudio('company', id, name))),
+    Promise.all(NETWORKS.map(([id, name]) => describeStudio('network', id, name))),
+  ]);
+  return { movie, tv };
+}
+
+/** A studio's movies or a network's series, most popular first. */
+export async function studioPage(ctx: JfCtx, kind: StudioKind, id: number, page = 1) {
+  const source = await need();
+  const type: MediaType = kind === 'company' ? 'movie' : 'tv';
+  if (source === 'tmdb') {
+    const query = kind === 'company' ? { with_companies: id } : { with_networks: id };
+    const res = await cached(`studio:${kind}:${id}:${page}`, 30 * 60_000, () => tmdb<TmdbPage>(`/discover/${type}`, { ...query, sort_by: 'popularity.desc', page }));
+    return { page: res.page, totalPages: Math.min(res.total_pages, 500), items: await annotate(ctx, res.results.map((r) => fromTmdb(r, type)).filter((x): x is DiscoverItem => !!x)) };
+  }
+  const res = await seerrPage(kind === 'company' ? `/api/v1/discover/movies/studio/${id}` : `/api/v1/discover/tv/network/${id}`, page, type);
+  return { ...res, items: await annotate(ctx, res.items) };
+}
+
+/** Finds any movie studio by name (TMDB only; TMDB can't search networks). */
+export async function searchStudios(q: string): Promise<Studio[]> {
+  if ((await discoverySource()) !== 'tmdb') return [];
+  const query = q.trim().slice(0, 80);
+  if (query.length < 2) return [];
+  const res = await cached(`studios:search:${query.toLowerCase()}`, 24 * 3600_000, () => tmdb<{ results: { id: number; name: string; logo_path?: string | null }[] }>('/search/company', { query }));
+  return res.results.slice(0, 12).map((c) => ({ kind: 'company' as const, id: c.id, name: c.name, logo: img(c.logo_path, 'w185') }));
 }

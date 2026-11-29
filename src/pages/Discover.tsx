@@ -39,7 +39,14 @@ interface Home {
   rows: Row[];
   because?: { title: string; type: MediaType; tmdbId: number; items: Item[] };
   genres: { movie: { id: number; name: string }[]; tv: { id: number; name: string }[] };
+  studios: { movie: Studio[]; tv: Studio[] };
   canRequest: boolean;
+}
+interface Studio {
+  kind: 'company' | 'network';
+  id: number;
+  name: string;
+  logo?: string;
 }
 
 const ROW_KEYS = ['trending', 'popular-movies', 'popular-tv', 'upcoming-movies', 'airing-tv', 'top-movies', 'top-tv'] as const;
@@ -192,7 +199,7 @@ function Grid({ path, title, canRequest, onBack }: { path: string; title: string
   const t = useT();
   const q = useInfiniteQuery({
     queryKey: ['discover', path],
-    queryFn: ({ pageParam }) => api<{ page: number; totalPages: number; items: Item[] }>(`${path}?page=${pageParam}`),
+    queryFn: ({ pageParam }) => api<{ page: number; totalPages: number; items: Item[] }>(`${path}${path.includes('?') ? '&' : '?'}page=${pageParam}`),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
   });
@@ -229,9 +236,92 @@ function Grid({ path, title, canRequest, onBack }: { path: string; title: string
   );
 }
 
-function Genres({ genres, onPick }: { genres: Home['genres']; onPick: (type: MediaType, id: number, name: string) => void }) {
+function StudioChip({ s, onPick }: { s: Studio; onPick: (s: Studio) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(s)}
+      title={s.name}
+      className="group flex h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-line bg-white/[0.02] px-3 transition hover:border-brand/40 hover:bg-brand/[0.06]"
+    >
+      {s.logo ? (
+        // Studio logos are mostly dark on transparent: a light plate keeps them readable.
+        <span className="grid h-10 w-full place-items-center rounded-lg bg-white/90 px-2">
+          <img src={s.logo} alt="" loading="lazy" className="max-h-7 max-w-full object-contain" />
+        </span>
+      ) : (
+        <span className="grid h-10 w-full place-items-center text-sm font-semibold text-ink-2">{s.name}</span>
+      )}
+      {s.logo && <span className="w-full truncate text-center text-[11px] text-ink-3 group-hover:text-ink-2">{s.name}</span>}
+    </button>
+  );
+}
+
+/** Movie studios and TV networks; with TMDB, any studio can be searched for. */
+function Studios({ studios, onPick, only, searchable }: { studios: Home['studios']; onPick: (s: Studio) => void; only?: MediaType; searchable: boolean }) {
   const t = useT();
-  const [type, setType] = useState<MediaType>('movie');
+  const [picked, setType] = useState<MediaType>('movie');
+  const type = only ?? picked;
+  const [q, setQ] = useState('');
+  const found = useQuery({
+    queryKey: ['discover', 'studios', q.trim().toLowerCase()],
+    queryFn: () => api<{ studios: Studio[] }>(`/discover/studios/search?q=${encodeURIComponent(q.trim())}`).then((r) => r.studios),
+    enabled: searchable && type === 'movie' && q.trim().length >= 2,
+    staleTime: 60 * 60_000,
+  });
+  if (!studios.movie.length && !studios.tv.length) return null;
+  const list = type === 'movie' && q.trim().length >= 2 ? (found.data ?? []) : studios[type];
+  return (
+    <Card>
+      <CardHeader
+        title={type === 'movie' ? t('req.discover.studios') : t('req.discover.networks')}
+        action={
+          !only && (
+            <div role="tablist" className="flex gap-1">
+              {(['movie', 'tv'] as const).map((k) => (
+                <button
+                  key={k}
+                  role="tab"
+                  aria-selected={type === k}
+                  onClick={() => setType(k)}
+                  className={cn('h-7 rounded-lg border px-2.5 text-xs transition', type === k ? 'border-white/15 bg-white/[0.08] text-ink' : 'border-line text-ink-3 hover:bg-white/[0.04]')}
+                >
+                  {k === 'movie' ? t('req.discover.studios') : t('req.discover.networks')}
+                </button>
+              ))}
+            </div>
+          )
+        }
+      />
+      <CardBody className="space-y-3">
+        {searchable && type === 'movie' && (
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t('req.discover.studioSearch')}
+            aria-label={t('req.discover.studioSearch')}
+            className="h-9 w-full rounded-xl border border-line-strong bg-white/[0.03] px-3 text-sm outline-none placeholder:text-ink-4 focus:border-brand/60"
+          />
+        )}
+        {found.isFetching && type === 'movie' && q.trim().length >= 2 ? (
+          <div className="grid h-20 place-items-center"><LoaderCircle className="size-4 animate-spin text-ink-4" /></div>
+        ) : list.length ? (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+            {list.map((s) => <StudioChip key={`${s.kind}-${s.id}`} s={s} onPick={onPick} />)}
+          </div>
+        ) : (
+          <p className="text-xs text-ink-4">{t('req.discover.noStudios')}</p>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+function Genres({ genres, onPick, only }: { genres: Home['genres']; onPick: (type: MediaType, id: number, name: string) => void; only?: MediaType }) {
+  const t = useT();
+  const [picked, setType] = useState<MediaType>('movie');
+  const type = only ?? picked;
   const list = genres[type];
   if (!genres.movie.length && !genres.tv.length) return null;
   return (
@@ -239,7 +329,7 @@ function Genres({ genres, onPick }: { genres: Home['genres']; onPick: (type: Med
       <CardHeader
         title={t('req.discover.genres')}
         action={
-          <div role="tablist" className="flex gap-1">
+          !only && <div role="tablist" className="flex gap-1">
             {(['movie', 'tv'] as const).map((k) => (
               <button
                 key={k}
@@ -270,14 +360,33 @@ function Genres({ genres, onPick }: { genres: Home['genres']; onPick: (type: Med
 export default function DiscoverPage() {
   const t = useT();
   const enabled = useServiceConfig().data?.discover !== false;
-  const q = useQuery({ queryKey: ['discover', 'home'], queryFn: () => api<Home>('/discover'), staleTime: 5 * 60_000, enabled });
   const [params, setParams] = useSearchParams();
+  // All, movies only or series only: filters every list on the page.
+  const kind = params.get('type') === 'movie' || params.get('type') === 'tv' ? (params.get('type') as MediaType) : undefined;
+  const q = useQuery({ queryKey: ['discover', 'home', kind ?? 'all'], queryFn: () => api<Home>(`/discover${kind ? `?type=${kind}` : ''}`), staleTime: 5 * 60_000, enabled, placeholderData: (prev) => prev });
   const list = params.get('list');
   const genre = params.get('genre');
+  const studio = params.get('studio');
   const go = (p: Record<string, string>) => {
-    setParams(p);
+    setParams(kind ? { ...p, type: kind } : p);
     window.scrollTo({ top: 0 });
   };
+  const typeTabs = (
+    <div role="tablist" aria-label={t('req.discover.title')} className="mb-5 flex gap-1.5">
+      {([undefined, 'movie', 'tv'] as const).map((k) => (
+        <button
+          key={k ?? 'all'}
+          role="tab"
+          aria-selected={kind === k}
+          onClick={() => setParams(k ? { type: k } : {}, { replace: true })}
+          className={cn('inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 text-sm font-medium transition', kind === k ? 'border-white/15 bg-white/[0.08] text-ink' : 'border-line text-ink-3 hover:bg-white/[0.04] hover:text-ink-2')}
+        >
+          {k === 'movie' ? <Film className="size-4" /> : k === 'tv' ? <Tv className="size-4" /> : <Compass className="size-4" />}
+          {k === 'movie' ? t('req.discover.movies') : k === 'tv' ? t('req.discover.series') : t('req.discover.all')}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <>
@@ -298,8 +407,13 @@ export default function DiscoverPage() {
       ) : (
         <QueryState query={q} skeleton={<PageLoader label={t('req.discover.loading')} />}>
           {(d) => {
+            if (studio) {
+              const [k, id, ...name] = studio.split(':');
+              if ((k === 'company' || k === 'network') && /^\d+$/.test(id ?? ''))
+                return <Grid path={`/discover/studio/${k}/${id}`} title={name.join(':') || (k === 'company' ? t('req.discover.studios') : t('req.discover.networks'))} canRequest={d.canRequest} onBack={() => go({})} />;
+            }
             if (list && (ROW_KEYS as readonly string[]).includes(list))
-              return <Grid path={`/discover/row/${list}`} title={t(`req.discover.rows.${list as (typeof ROW_KEYS)[number]}`)} canRequest={d.canRequest} onBack={() => go({})} />;
+              return <Grid path={`/discover/row/${list}${kind ? `?type=${kind}` : ''}`} title={t(`req.discover.rows.${list as (typeof ROW_KEYS)[number]}`)} canRequest={d.canRequest} onBack={() => go({})} />;
             if (genre) {
               const [type, id, ...name] = genre.split(':');
               if ((type === 'movie' || type === 'tv') && /^\d+$/.test(id ?? ''))
@@ -308,12 +422,14 @@ export default function DiscoverPage() {
             const hero = d.rows.find((r) => r.id === 'trending')?.items.find((i) => i.backdrop && i.status === 'none') ?? d.rows[0]?.items.find((i) => i.backdrop);
             return (
               <div className="space-y-5">
+                {typeTabs}
                 {hero && <Hero i={hero} canRequest={d.canRequest} />}
                 {d.because && <RowCard title={t('req.discover.because', { title: d.because.title })} items={d.because.items} canRequest={d.canRequest} />}
                 {d.rows.map((r) => (
                   <RowCard key={r.id} title={t(`req.discover.rows.${r.id as (typeof ROW_KEYS)[number]}`)} items={r.items} canRequest={d.canRequest} more={r.totalPages > 1 ? () => go({ list: r.id }) : undefined} />
                 ))}
-                <Genres genres={d.genres} onPick={(type, id, name) => go({ genre: `${type}:${id}:${name}` })} />
+                <Studios studios={d.studios} only={kind} searchable={d.source === 'tmdb'} onPick={(s) => go({ studio: `${s.kind}:${s.id}:${s.name}` })} />
+                <Genres genres={d.genres} only={kind} onPick={(type, id, name) => go({ genre: `${type}:${id}:${name}` })} />
                 <p className="text-center text-[11px] text-ink-4">
                   {d.source === 'tmdb' ? t('req.discover.tmdbNote') : t('req.discover.from', { source: 'Seerr' })}
                 </p>

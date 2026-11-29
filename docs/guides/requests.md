@@ -134,7 +134,13 @@ The **Discover** page (in the main menu) is for finding something new:
 - **Trending**, **Popular movies** and **Popular series**, **Coming soon to
   cinemas**, **Series on the air**, and the **top rated** of each, with
   **See all** for the full list, and
+- **Studios** (Marvel Studios, Pixar, A24, Studio Ghibli, …) for movies and
+  **Networks** (Netflix, HBO, Disney+, Apple TV+, …) for series, with their
+  logos. With a TMDB key, **Find a studio** searches every studio on TMDB.
 - **Genres**, for movies or series.
+
+The **All / Movies / Series** switch at the top filters the whole page: every
+list, "because you asked for …", studios or networks, and genres.
 
 Every poster shows whether the title is **In library**, **Partly** there (some
 seasons), or **Requested**. Anything else has a **Request** button. A series
