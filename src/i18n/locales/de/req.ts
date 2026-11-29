@@ -119,6 +119,7 @@ const req: Messages['req'] = {
     title: 'Entdecken',
     intro: 'Ein kostenloser TMDB-API-Schlüssel schaltet die Seite Entdecken frei (angesagt, beliebt, demnächst, Genres) und liefert Titelseiten vollständige Details, Besetzung und Trailer ohne Seerr.',
     how: 'Erhältlich auf themoviedb.org → Einstellungen → API. Der API-Schlüssel oder das Lese-Zugriffstoken funktionieren.',
+    builtIn: 'Der eingebaute Schlüssel von StreamForge wird genutzt. Trag deinen eigenen ein, um dein eigenes TMDB-Kontingent zu nutzen.',
     key: 'TMDB-API-Schlüssel oder Lese-Zugriffstoken',
     keySaved: 'Gespeichert ({hint}). Füge einen neuen ein, um ihn zu ersetzen.',
     language: 'Sprache',

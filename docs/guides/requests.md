@@ -322,9 +322,13 @@ seasons or ask for 4K.
 
 Discover needs one of these:
 
-- **A TMDB API key** (free): **Settings → Requests → Discovery**.
-  Create one at themoviedb.org under Settings → API; either the API key or the
-  read access token works. StreamForge checks it before saving. Choose a
+- **A TMDB API key.** Release images have one built in, like Seerr, so
+  Discover works straight away; **Settings → Requests → Discovery** says
+  "Using StreamForge's built-in key". To use your own (free) key instead,
+  create one at themoviedb.org under Settings → API and paste it there;
+  either the API key or the read access token works. StreamForge checks it
+  before saving. Building the image yourself? Set `TMDB_API_KEY`, or pass
+  `--secret id=tmdb_key,src=<file>` to `docker build`. Choose a
   **language** for titles and overviews, and a **country** for release dates
   and what's coming soon. With a key, title pages also get full details, cast,
   trailers and **More like this** without Seerr.

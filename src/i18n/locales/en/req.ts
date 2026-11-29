@@ -117,6 +117,7 @@ export default {
     title: 'Discovery',
     intro: 'A free TMDB API key turns on the Discover page (trending, popular, coming soon, genres) and gives title pages full details, cast and trailers without Seerr.',
     how: 'Get one at themoviedb.org → Settings → API. Either the API key or the read access token works.',
+    builtIn: 'Using StreamForge’s built-in key. Add your own to use your own TMDB quota.',
     key: 'TMDB API key or read access token',
     keySaved: 'Saved ({hint}). Paste a new one to replace it.',
     language: 'Language',

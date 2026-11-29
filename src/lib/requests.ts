@@ -158,6 +158,8 @@ export function usePersonalPush() {
 
 export interface TmdbView {
   keySet: boolean;
+  /** No key of their own: StreamForge's built-in one is in use. */
+  builtIn?: boolean;
   keyHint?: string;
   language: string;
   region?: string;

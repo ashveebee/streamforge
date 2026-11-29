@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { readPref, writePref } from '../lib/db.js';
 import { cache } from '../lib/cache.js';
 import { requestJson, buildUrl } from '../lib/http.js';
@@ -5,8 +7,10 @@ import { keyHint } from '../settings.js';
 
 /*
  * The Movie Database (TMDB), for discovery pages and richer title pages
- * when there's no Seerr. Needs a free TMDB API key (v3 key or v4 read access
- * token), set in Settings → Requests → Discovery. Results are cached.
+ * when there's no Seerr. Uses the admin's own TMDB API key (v3 key or v4 read
+ * access token) from Settings → Requests → Discovery; until there is one, the
+ * key built into release images (like Seerr's), or TMDB_API_KEY. Results are
+ * cached.
  */
 
 const API = 'https://api.themoviedb.org/3';
@@ -22,11 +26,27 @@ export interface TmdbSettings {
 
 const PREF = 'tmdb';
 export const tmdbSettings = (): TmdbSettings => ({ language: 'en-US', ...readPref<Partial<TmdbSettings>>(PREF, {}) });
-export const tmdbReady = () => !!tmdbSettings().key;
+/**
+ * The built-in key: TMDB_API_KEY, or the one release builds bake into
+ * dist-server/tmdb.key from a build secret (never in the source).
+ */
+const builtInKey: string | undefined = (() => {
+  const env = process.env.TMDB_API_KEY?.trim();
+  if (env) return env;
+  try {
+    return readFileSync(fileURLToPath(new URL('../tmdb.key', import.meta.url)), 'utf8').trim() || undefined;
+  } catch {
+    return undefined;
+  }
+})();
+
+/** The admin's own key, or the built-in one. */
+const activeKey = () => tmdbSettings().key ?? builtInKey;
+export const tmdbReady = () => !!activeKey();
 
 export function describeTmdb() {
   const s = tmdbSettings();
-  return { keySet: !!s.key, keyHint: s.key ? keyHint(s.key) : undefined, language: s.language, region: s.region };
+  return { keySet: !!s.key, keyHint: s.key ? keyHint(s.key) : undefined, builtIn: !s.key && !!builtInKey, language: s.language, region: s.region };
 }
 
 export function updateTmdb(patch: { key?: string | null; language?: string; region?: string | null }) {
@@ -47,7 +67,7 @@ function auth(key: string): { headers: Record<string, string>; query: Record<str
   return key.startsWith('eyJ') ? { headers: { Authorization: `Bearer ${key}` }, query: {} } : { headers: {}, query: { api_key: key } };
 }
 
-export function tmdb<T>(path: string, query: Record<string, string | number | undefined> = {}, key = tmdbSettings().key) {
+export function tmdb<T>(path: string, query: Record<string, string | number | undefined> = {}, key = activeKey()) {
   if (!key) throw new Error('No TMDB API key');
   const s = tmdbSettings();
   const a = auth(key);

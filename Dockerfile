@@ -10,6 +10,15 @@ COPY . .
 ARG VERSION=""
 RUN STREAMFORGE_VERSION="${VERSION}" npm run build
 
+# ---- tmdbkey: the built-in TMDB key, from a build secret ----
+# Release builds pass it as a secret (never a build arg, so it isn't recorded in
+# the image's build history). Secrets don't change Docker's cache key, so builds
+# skip the cache for this stage (--no-cache-filter tmdbkey). No secret: no key,
+# and admins add their own in Settings.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS tmdbkey
+RUN --mount=type=secret,id=tmdb_key,required=false \
+    mkdir -p /out && if [ -s /run/secrets/tmdb_key ]; then install -m 0444 /run/secrets/tmdb_key /out/tmdb.key; fi
+
 # ---- deps: production dependencies for the target platform ----
 FROM node:26-alpine AS deps
 WORKDIR /app
@@ -29,6 +38,7 @@ RUN mkdir -p /data && chown node:node /data && chmod 700 /data
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-server ./dist-server
+COPY --from=tmdbkey /out/ ./dist-server/
 COPY package.json LICENSE ./
 LABEL org.opencontainers.image.title="StreamForge" \
       org.opencontainers.image.description="A unified control centre for your Jellyfin media server ecosystem" \

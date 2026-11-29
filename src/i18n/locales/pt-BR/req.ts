@@ -119,6 +119,7 @@ const req: Messages['req'] = {
     title: 'Descobrir',
     intro: 'Uma chave gratuita da API do TMDB ativa a página Descobrir (em alta, populares, em breve, gêneros) e dá às páginas de títulos detalhes completos, elenco e trailers sem o Seerr.',
     how: 'Consiga uma em themoviedb.org → Configurações → API. Serve a chave de API ou o token de acesso de leitura.',
+    builtIn: 'Usando a chave integrada do StreamForge. Adicione a sua para usar sua própria cota do TMDB.',
     key: 'Chave de API ou token de acesso de leitura do TMDB',
     keySaved: 'Salva ({hint}). Cole uma nova para substituir.',
     language: 'Idioma',

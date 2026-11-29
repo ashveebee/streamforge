@@ -230,9 +230,10 @@ server.
   requested whole, and cast link to each person's films and series. Every
   title is marked as already
   in the library, partly there, or requested, and anything else can be
-  requested straight from its poster. Titles come from TMDB with a free API
-  key, or from Seerr when it's connected. With a TMDB key, title pages also get
-  full details, cast, trailers and "more like this" without Seerr.
+  requested straight from its poster. Titles come from TMDB (release images
+  have a TMDB key built in, like Seerr; you can add your own), or from Seerr
+  when it's connected. With TMDB, title pages also get full details, cast,
+  trailers and "more like this" without Seerr.
 - **Request apps.** Request apps such as Moonfin can use StreamForge's own
   requests through a small, compatible API, with people signing in with
   their own accounts. See the [requests API for apps](docs/guides/app-api.md).

@@ -31,7 +31,7 @@ export function TmdbSection({ bare }: { bare?: boolean } = {}) {
           <div className="min-w-0 flex-1">
             <h3 className="text-[15px] font-semibold">{t('req.tmdb.title')}</h3>
             <p className="mt-0.5 text-xs text-ink-3">{t('req.tmdb.intro')}</p>
-            <p className="mt-1 text-[11px] text-ink-4">{t('req.tmdb.how')}</p>
+            {d.builtIn ? <p className="mt-1.5 text-xs text-ok">{t('req.tmdb.builtIn')}</p> : <p className="mt-1 text-[11px] text-ink-4">{t('req.tmdb.how')}</p>}
           </div>
         </div>
         <form
