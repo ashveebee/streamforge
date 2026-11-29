@@ -146,7 +146,10 @@ const migrations = [
      arr_id         INTEGER,
      error          TEXT,
      available_at   INTEGER,
-     imported_from  TEXT
+     imported_from  TEXT,
+     profile_id     INTEGER,
+     profile_name   TEXT,
+     root_folder    TEXT
    );
    CREATE INDEX requests_status ON requests(status);
    CREATE INDEX requests_user ON requests(user_id, created_at);

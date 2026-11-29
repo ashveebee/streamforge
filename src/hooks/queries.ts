@@ -457,8 +457,8 @@ export function useSearch(kind: ArrKind | 'lidarr' | 'readarr') {
 export function useDecideRequest() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, decision }: { id: number | string; decision: 'approve' | 'decline' }) =>
-      api<{ ok: true }>(`/seerr/requests/${id}/${decision}`, { method: 'POST' }),
+    mutationFn: ({ id, decision, choices }: { id: number | string; decision: 'approve' | 'decline'; choices?: { instance?: string; profileId?: number; rootFolder?: string } }) =>
+      api<{ ok: true }>(`/seerr/requests/${id}/${decision}`, { method: 'POST', body: choices ?? {} }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['seerr'] }),
   });
 }

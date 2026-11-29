@@ -44,7 +44,7 @@ import { setAlertPercent, storageForecast } from './services/storage.js';
 import { prowlarrOverview } from './services/prowlarr.js';
 import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
-import { can4k, cancel, createRequest, importFromSeerr, knownPeople, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
+import { canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
 import { addUserPushSubscription, hasUserPushSubscription, pushPublicKey, removeUserPushSubscription, userPushDevices } from './services/notify.js';
 import { infinidiskOverview } from './services/infinidisk.js';
 import { bazarrOverview, bazarrSearch } from './services/bazarr.js';
@@ -548,8 +548,15 @@ api.post(
     const id = String(req.params.id);
     const decision = String(req.params.decision);
     if (!/^[0-9]{1,30}$/.test(id) || (decision !== 'approve' && decision !== 'decline')) throw new HttpError(400, 'Invalid request');
-    const reason = typeof (req.body as { reason?: unknown } | undefined)?.reason === 'string' ? String((req.body as { reason: string }).reason).slice(0, 300) : undefined;
-    await decideRequest(id, decision, req.session!.userName, reason);
+    const body = (req.body ?? {}) as { reason?: unknown; instance?: unknown; profileId?: unknown; rootFolder?: unknown };
+    const reason = typeof body.reason === 'string' ? body.reason.slice(0, 300) : undefined;
+    // StreamForge's own requests: an admin can change the instance, quality profile and root folder when approving.
+    const choices = {
+      instance: typeof body.instance === 'string' && body.instance.length <= 64 ? body.instance : undefined,
+      profileId: Number.isInteger(body.profileId) && (body.profileId as number) > 0 ? (body.profileId as number) : undefined,
+      rootFolder: typeof body.rootFolder === 'string' && body.rootFolder.length <= 500 ? body.rootFolder : undefined,
+    };
+    await decideRequest(id, decision, req.session!.userName, reason, choices);
     audit(req, `[${source}] request #${id} ${decision}d`);
     return { ok: true };
   }),
@@ -725,6 +732,10 @@ const requestBody = z
     /** StreamForge's own requests: which seasons (all missing ones when left out) and 4K. */
     seasons: z.array(z.number().int().min(0).max(500)).max(100).optional(),
     is4k: z.boolean().optional(),
+    /** StreamForge's own requests, for people allowed to choose: instance, quality profile and root folder. */
+    instance: z.string().max(64).optional(),
+    profileId: z.number().int().positive().optional(),
+    rootFolder: z.string().max(500).optional(),
   })
   .strict();
 api.post(
@@ -737,7 +748,7 @@ api.post(
     const s = req.session!;
     const r =
       source === 'streamforge'
-        ? await createRequest({ id: s.userId, name: s.userName, isAdmin: !!s.isAdmin }, { type: b.data.mediaType, tmdbId: b.data.tmdbId, tvdbId: b.data.tvdbId, seasons: b.data.seasons, is4k: b.data.is4k })
+        ? await createRequest({ id: s.userId, name: s.userName, isAdmin: !!s.isAdmin }, { type: b.data.mediaType, tmdbId: b.data.tmdbId, tvdbId: b.data.tvdbId, seasons: b.data.seasons, is4k: b.data.is4k, choices: { instance: b.data.instance, profileId: b.data.profileId, rootFolder: b.data.rootFolder } })
         : source === 'silo'
           ? await requestWithSilo(s, b.data.mediaType, b.data.tmdbId)
           : await requestMedia(s.userId, !!s.isAdmin, b.data.mediaType, b.data.tmdbId);
@@ -757,7 +768,19 @@ api.get(
     const source = await requestSource();
     if (source !== 'streamforge') return { source, own: false };
     const u = who(req);
-    return { source, own: true, quota: quotaFor(u), can4k: { movie: can4k(u, 'movie'), tv: can4k(u, 'tv') }, pushDevices: userPushDevices(u.id) };
+    return { source, own: true, quota: quotaFor(u), can4k: { movie: can4k(u, 'movie'), tv: can4k(u, 'tv') }, canChoose: canChoose(u), pushDevices: userPushDevices(u.id) };
+  }),
+);
+
+/** The instances, quality profiles and root folders someone allowed to choose can pick from. */
+api.get(
+  '/requests/options',
+  handle(null, async (req) => {
+    if ((await requestSource()) !== 'streamforge') throw new HttpError(404, 'StreamForge’s own requests aren’t in use', 'not_configured');
+    if (!canChoose(who(req))) throw new HttpError(403, 'You can’t choose the quality profile here.', 'forbidden');
+    const type = req.query.type === 'tv' ? 'tv' : 'movie';
+    const instance = typeof req.query.instance === 'string' && req.query.instance.length <= 64 ? req.query.instance : undefined;
+    return requestOptions(type, req.query.is4k === 'true', instance);
   }),
 );
 
@@ -799,6 +822,7 @@ const requestSettingsBody = z
     mode: z.enum(['auto', 'on', 'off']).optional(),
     autoApprove: whoSchema.optional(),
     allow4k: z.union([whoSchema, z.literal('none')]).optional(),
+    chooseOptions: whoSchema.optional(),
     trusted: z.array(z.string().min(1).max(100)).max(500).optional(),
     quota: z.object({ movies: z.number().int().min(0).max(1000), seasons: z.number().int().min(0).max(1000), days: z.number().int().min(1).max(365) }).strict().optional(),
     routing: z

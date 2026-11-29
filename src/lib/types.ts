@@ -365,6 +365,10 @@ export interface SeerrRequest {
   tmdbId?: number;
   /** StreamForge's own requests: why it was declined. */
   reason?: string;
+  /** StreamForge's own requests: the quality profile chosen for it, and where it goes. */
+  profile?: string;
+  profileId?: number;
+  instance?: string;
 }
 
 export interface SeerrOverview {

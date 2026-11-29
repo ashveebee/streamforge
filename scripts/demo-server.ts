@@ -1300,6 +1300,7 @@ app.get('/api/seerr/overview', json(() => (OWN_REQUESTS ? ownOverview() : seerr(
 
 /* StreamForge's own requests (DEMO_REQUESTS=own): the same requests, followed through Sonarr/Radarr. */
 function withDelivery<T extends { status: string; type: string; mediaStatus: string }>(r: T, i: number) {
+  if (i % 3 === 0) Object.assign(r, { profile: r.type === 'tv' ? 'HD-1080p' : i % 2 ? 'Ultra-HD' : 'HD-1080p' });
   if (r.status !== 'approved' || r.mediaStatus === 'available') return r;
   const phases = [
     { phase: 'downloading', percent: 64, eta: ahead(38 * MIN) },
@@ -1320,7 +1321,19 @@ const ownSettings = {
   trusted: ['u-maya'] as string[],
   quota: { movies: 5, seasons: 6, days: 7 },
   routing: { radarr4k: 'radarr-4k' } as Record<string, string | undefined>,
+  chooseOptions: 'admins' as string,
 };
+app.get('/api/requests/options', (req, res) => {
+  const tv = req.query.type === 'tv';
+  const four = req.query.is4k === 'true' || req.query.instance === 'radarr-4k';
+  res.json({
+    instances: tv ? [{ id: 'sonarr', name: 'Sonarr' }] : [{ id: 'radarr', name: 'Radarr' }, { id: 'radarr-4k', name: '4K' }],
+    instance: tv ? 'sonarr' : four ? 'radarr-4k' : 'radarr',
+    profiles: four ? [{ id: 2, name: 'Ultra-HD' }] : [{ id: 1, name: 'HD-1080p' }, { id: 2, name: 'Ultra-HD' }, { id: 3, name: 'Any' }, { id: 4, name: 'HD-720p' }],
+    roots: tv ? [{ path: '/data/media/tv', freeSpace: 3.1 * TB, accessible: true }, { path: '/data/media/anime', freeSpace: 3.1 * TB, accessible: true }] : four ? [{ path: '/data/media/movies-4k', freeSpace: 1.2 * TB, accessible: true }] : [{ path: '/data/media/movies', freeSpace: 3.1 * TB, accessible: true }, { path: '/data/media/kids', freeSpace: 3.1 * TB, accessible: true }],
+    defaults: { profileId: four ? 2 : 1, rootFolder: tv ? '/data/media/tv' : four ? '/data/media/movies-4k' : '/data/media/movies' },
+  });
+});
 const ownView = () => ({
   settings: ownSettings,
   source: OWN_REQUESTS ? 'streamforge' : 'seerr',
@@ -1346,7 +1359,7 @@ app.put('/api/requests/settings', (req, res) => {
   res.json(ownView());
 });
 app.post('/api/requests/import-seerr', json(() => ({ added: 41, skipped: 0, total: 41 })));
-app.get('/api/requests/me', json(() => (OWN_REQUESTS ? { source: 'streamforge', own: true, quota: { exempt: true, days: 7, movies: { used: 1, limit: 0 }, seasons: { used: 2, limit: 0 } }, can4k: { movie: true, tv: false }, pushDevices: 1 } : { source: 'seerr', own: false })));
+app.get('/api/requests/me', json(() => (OWN_REQUESTS ? { source: 'streamforge', own: true, quota: { exempt: true, days: 7, movies: { used: 1, limit: 0 }, seasons: { used: 2, limit: 0 } }, can4k: { movie: true, tv: false }, canChoose: true, pushDevices: 1 } : { source: 'seerr', own: false })));
 app.get('/api/requests/push-key', json(() => ({ publicKey: 'BDemoDemoDemo' })));
 app.post('/api/requests/push/:action', json(() => ({ subscribed: true, devices: 1 })));
 app.post('/api/requests/:id/cancel', json(() => ({ ok: true })));

@@ -82,6 +82,11 @@ export function RequestsSection() {
                 {WHO.map((w) => <option key={w} value={w}>{t(`req.settings.who.${w}`)}</option>)}
               </Select>
             </Row>
+            <Row label={t('req.settings.chooseOptions')} hint={t('req.settings.chooseOptionsHint')}>
+              <Select value={s.chooseOptions} disabled={save.isPending} onChange={(e) => set({ chooseOptions: e.target.value as Who })}>
+                {WHO.map((w) => <option key={w} value={w}>{t(`req.settings.who.${w}`)}</option>)}
+              </Select>
+            </Row>
             <Row label={t('req.settings.allow4k')}>
               <Select value={s.allow4k} disabled={save.isPending} onChange={(e) => set({ allow4k: e.target.value as Who | 'none' })}>
                 {(['none', ...WHO] as const).map((w) => <option key={w} value={w}>{t(`req.settings.who.${w}`)}</option>)}

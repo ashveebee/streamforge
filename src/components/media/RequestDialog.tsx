@@ -8,6 +8,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Switch';
 import { Modal } from '@/components/configure/common';
+import { RequestChoiceFields, type Choice } from './RequestChoices';
 import { t } from '@/i18n';
 
 function QuotaLine({ q, type }: { q?: Quota; type: 'movie' | 'tv' }) {
@@ -30,6 +31,8 @@ export function RequestDialog({ d, onClose, onDone }: { d: MediaDetails; onClose
   const open = (d.seasons ?? []).filter((s) => s.status === 'none' || s.status === 'missing');
   const [seasons, setSeasons] = useState<Set<number>>(() => new Set(open.map((s) => s.number)));
   const [is4k, setIs4k] = useState(false);
+  const [choice, setChoice] = useState<Choice>({});
+  const canChoose = !!opts.data?.canChoose;
   const can4k = d.type === 'movie' ? opts.data?.can4k?.movie : opts.data?.can4k?.tv;
   const err = request.error as Error | null;
   const done = request.isSuccess;
@@ -51,7 +54,7 @@ export function RequestDialog({ d, onClose, onDone }: { d: MediaDetails; onClose
               disabled={request.isPending || (d.type === 'tv' && (d.seasons?.length ?? 0) > 0 && !seasons.size)}
               onClick={() =>
                 request.mutate(
-                  { mediaType: d.type, tmdbId: d.tmdbId, tvdbId: d.tvdbId, title: d.title, seasons: d.type === 'tv' && open.length ? [...seasons] : undefined, is4k: is4k || undefined },
+                  { mediaType: d.type, tmdbId: d.tmdbId, tvdbId: d.tvdbId, title: d.title, seasons: d.type === 'tv' && open.length ? [...seasons] : undefined, is4k: is4k || undefined, ...(canChoose ? choice : {}) },
                   { onSuccess: onDone },
                 )
               }
@@ -121,9 +124,18 @@ export function RequestDialog({ d, onClose, onDone }: { d: MediaDetails; onClose
           {can4k && (
             <div className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5">
               <span className="flex-1 text-sm">{t('req.dialog.in4k')}</span>
-              <Switch checked={is4k} onChange={setIs4k} label={t('req.dialog.in4k')} />
+              <Switch
+                checked={is4k}
+                onChange={(v) => {
+                  setIs4k(v);
+                  // 4K requests go to the 4K instance: start again from its defaults.
+                  setChoice({});
+                }}
+                label={t('req.dialog.in4k')}
+              />
             </div>
           )}
+          {canChoose && <RequestChoiceFields key={String(is4k)} type={d.type} is4k={is4k} value={choice} onChange={setChoice} />}
           <QuotaLine q={opts.data?.quota} type={d.type} />
           {user?.isAdmin && <p className="text-xs text-ink-4">{t('req.dialog.approvedNote')}</p>}
           {err && <p role="alert" className="text-xs text-bad">{err.message}</p>}
