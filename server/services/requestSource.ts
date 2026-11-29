@@ -1,10 +1,11 @@
 import { isConfigured } from '../settings.js';
 import { mainSilo } from './mainServer.js';
 import * as silo from './silo.js';
-import { ownRequestsOn } from './requests.js';
+import { ownRequestsOn, requestSettings } from './requests.js';
 
 /*
- * Where requests go. Silo has its own request system; when Silo is the media
+ * Where requests go. StreamForge's own requests win when an admin switched
+ * them on. Otherwise: Silo has its own request system; when Silo is the media
  * server and its requests are switched on, StreamForge's request features
  * (the Requests page, Request buttons, search, approvals, your requests and
  * new-request alerts) use it. Next come StreamForge's own requests (see
@@ -16,6 +17,8 @@ export type RequestSource = 'seerr' | 'silo' | 'streamforge' | undefined;
 let last: RequestSource;
 
 export async function requestSource(): Promise<RequestSource> {
+  // Switched on in Settings: StreamForge's own requests win, even over Silo's.
+  if (requestSettings().mode === 'on' && ownRequestsOn()) return (last = 'streamforge');
   const si = mainSilo();
   if (si && (await silo.requestsEnabled(si).catch(() => false))) return (last = 'silo');
   // StreamForge's own requests: switched on in Settings, or by default when there's no Seerr.

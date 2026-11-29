@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { Download, Inbox, LoaderCircle } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useImportSeerr, useRequestSettings, useSaveRequestSettings, type RequestSettings, type Who } from '@/lib/requests';
@@ -67,8 +68,14 @@ export function RequestsSection() {
           <div className="min-w-0 flex-1">
             <h3 className="text-[15px] font-semibold">{t('req.settings.title')}</h3>
             <p className="mt-0.5 text-xs text-ink-3">{t('req.settings.intro')}</p>
-            <p className={cn('mt-1.5 text-xs', on ? 'text-ok' : 'text-ink-4')}>
+            <p className={cn('mt-1.5 text-xs', on ? 'text-ok' : !d.instances.length ? 'text-warn' : 'text-ink-4')}>
               {status}
+              {!d.instances.length && (
+                <>
+                  {' '}
+                  <Link to="/settings/library" className="font-medium text-brand hover:underline">{t('req.settings.addArr')}</Link>
+                </>
+              )}
               {d.count > 0 && <span className="text-ink-4"> · {t('req.settings.count', { count: d.count })}</span>}
             </p>
           </div>
