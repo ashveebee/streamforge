@@ -158,3 +158,12 @@ export function removeIssue(id: number) {
 }
 
 export const openIssueCount = () => (db.prepare("SELECT COUNT(*) AS n FROM issues WHERE status = 'open'").get() as { n: number }).n;
+
+/* ------------------------- for the requests API for apps ------------------------- */
+
+/** Raw rows. */
+export type IssueRow = Row;
+export type IssueCommentRow = CommentRow;
+export const issueRow = one;
+export const issueComments = (id: number) => db.prepare('SELECT * FROM issue_comments WHERE issue_id = ? ORDER BY at').all(id) as unknown as CommentRow[];
+export const mayViewIssue = mayView;

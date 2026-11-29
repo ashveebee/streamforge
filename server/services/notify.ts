@@ -38,7 +38,7 @@ export const EVENT_TYPES = [
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
-export const CHANNEL_TYPES = ['discord', 'ntfy', 'pushover', 'webhook', 'webpush'] as const;
+export const CHANNEL_TYPES = ['discord', 'ntfy', 'pushover', 'webhook', 'webpush', 'slack', 'gotify', 'pushbullet', 'telegram', 'email'] as const;
 export type ChannelType = (typeof CHANNEL_TYPES)[number];
 
 export interface EventPayload {
@@ -56,6 +56,11 @@ const SECRET_FIELDS: Record<ChannelType, string[]> = {
   pushover: ['userKey', 'appToken'],
   webhook: ['secret'],
   webpush: [],
+  slack: ['webhookUrl'],
+  gotify: ['token'],
+  pushbullet: ['accessToken'],
+  telegram: ['botToken'],
+  email: [],
 };
 const REQUIRED: Record<ChannelType, string[]> = {
   discord: ['webhookUrl'],
@@ -63,6 +68,11 @@ const REQUIRED: Record<ChannelType, string[]> = {
   pushover: ['userKey', 'appToken'],
   webhook: ['url'],
   webpush: [],
+  slack: ['webhookUrl'],
+  gotify: ['server', 'token'],
+  pushbullet: ['accessToken'],
+  telegram: ['botToken', 'chatId'],
+  email: ['to'],
 };
 
 export interface Channel {
@@ -268,6 +278,24 @@ async function deliver(c: Channel, event: EventType | 'test', p: EventPayload) {
     }
     case 'webpush':
       return sendPush(p);
+    case 'slack':
+      return post(c.config.webhookUrl!, { text: `*${p.title}*\n${p.message}${link ? `\n<${link}|Open StreamForge>` : ''}` });
+    case 'gotify':
+      return post(`${c.config.server!.replace(/\/+$/, '')}/message`, { title: p.title, message: p.message, priority: event === 'service_down' || event === 'disk_low' ? 8 : 5, ...(link ? { extras: { 'client::notification': { click: { url: link } } } } : {}) }, { 'X-Gotify-Key': c.config.token! });
+    case 'pushbullet':
+      return post('https://api.pushbullet.com/v2/pushes', link ? { type: 'link', title: p.title, body: p.message, url: link, ...(c.config.channelTag ? { channel_tag: c.config.channelTag } : {}) } : { type: 'note', title: p.title, body: p.message, ...(c.config.channelTag ? { channel_tag: c.config.channelTag } : {}) }, { 'Access-Token': c.config.accessToken! });
+    case 'telegram':
+      return post(`https://api.telegram.org/bot${c.config.botToken}/sendMessage`, {
+        chat_id: c.config.chatId,
+        text: `${p.title}\n${p.message}${link ? `\n\n${link}` : ''}`,
+        disable_web_page_preview: true,
+        ...(c.config.threadId ? { message_thread_id: Number(c.config.threadId) } : {}),
+      });
+    case 'email': {
+      // The mail server is the one set up for people's own notifications.
+      const { sendMail } = await import('./personal.js');
+      return sendMail(c.config.to!, p.title, `${p.message}${link ? `\n\n${link}` : ''}`);
+    }
   }
 }
 
@@ -414,6 +442,10 @@ function validate(type: ChannelType, c: ChannelConfig) {
     if (c.topic && !/^[\w-]{1,64}$/.test(c.topic)) throw new ChannelError('Topics may only contain letters, numbers, - and _', 'topic');
   }
   if (type === 'webhook') https('url');
+  if (type === 'slack') https('webhookUrl', /^https:\/\/hooks\.slack\.com\//, 'Paste the incoming webhook URL from Slack (https://hooks.slack.com/…)');
+  if (type === 'gotify') https('server');
+  if (type === 'telegram' && c.chatId && !/^-?\d{1,20}$|^@\w{4,64}$/.test(c.chatId)) throw new ChannelError('A chat id is a number (or @channelname)', 'chatId');
+  if (type === 'email' && c.to && !/^[^\s@<>"]{1,64}@[^\s@<>"]{1,255}$/.test(c.to)) throw new ChannelError('Enter an email address', 'to');
 }
 
 export function removeChannel(id: string) {

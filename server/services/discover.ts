@@ -30,6 +30,8 @@ export interface DiscoverItem {
   overview?: string;
   rating?: number;
   status: Status;
+  /** When it arrived (recently added). */
+  addedAt?: number;
 }
 
 export const ROWS = ['trending', 'popular-movies', 'popular-tv', 'upcoming-movies', 'airing-tv', 'top-movies', 'top-tv'] as const;
@@ -55,7 +57,7 @@ interface ArrSeries {
 }
 
 /** What the household already has or has asked for, by `movie:123` / `tv:456`. */
-function statuses(ctx: JfCtx) {
+export function titleStatuses(ctx: JfCtx) {
   return cache.get(`discover:status:${ctx.userId}`, 60_000, async () => {
     const out = new Map<string, Status>();
     const rank: Record<Status, number> = { none: 0, requested: 1, partial: 2, available: 3 };
@@ -165,7 +167,7 @@ async function seerrPage(path: string, page: number, fallback?: MediaType, query
 /* ---------------------------------- rows ---------------------------------- */
 
 async function annotate(ctx: JfCtx, items: DiscoverItem[]) {
-  const have = await statuses(ctx).catch(() => new Map<string, Status>());
+  const have = await titleStatuses(ctx).catch(() => new Map<string, Status>());
   // Titles an admin has blocked from requests aren't shown at all.
   const blocked = blockedKeys();
   return items.filter((i) => !blocked.has(`${i.type}:${i.tmdbId}`)).map((i) => {
@@ -539,6 +541,6 @@ export async function recentlyAdded(): Promise<DiscoverItem[]> {
       .sort((a, b) => b.at - a.at)
       .filter((i) => !seen.has(`${i.type}:${i.tmdbId}`) && seen.add(`${i.type}:${i.tmdbId}`))
       .slice(0, 20)
-      .map(({ at: _at, ...i }) => i);
+      .map(({ at, ...i }) => ({ ...i, addedAt: at }));
   });
 }

@@ -128,15 +128,18 @@ export async function syncPlexWatchlist(userId: string) {
   return { added };
 }
 
+/** Brings in everyone's Plex watchlist now. */
+export async function syncAllPlexWatchlists() {
+  for (const [userId, p] of Object.entries(all())) {
+    if (!p.plex?.enabled) continue;
+    await syncPlexWatchlist(userId).catch((err: Error) => console.warn(`[watchlist] Plex watchlist (${userId}): ${err.message}`));
+  }
+}
+
 let timer: NodeJS.Timeout | undefined;
 export function startWatchlistSync() {
   if (timer) return;
-  const tick = async () => {
-    for (const [userId, p] of Object.entries(all())) {
-      if (!p.plex?.enabled) continue;
-      await syncPlexWatchlist(userId).catch((err: Error) => console.warn(`[watchlist] Plex watchlist (${userId}): ${err.message}`));
-    }
-  };
+  const tick = syncAllPlexWatchlists;
   setTimeout(() => void tick(), 60_000).unref();
   timer = setInterval(() => void tick(), 30 * 60_000);
   timer.unref();

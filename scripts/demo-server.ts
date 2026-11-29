@@ -1533,6 +1533,15 @@ app.put('/api/discover/rows', (req, res) => {
 });
 app.get('/api/discover/keywords', (req, res) => res.json({ keywords: ['space', 'space station', 'spaceship'].filter((k) => k.includes(String(req.query.q ?? '').toLowerCase())).map((name, i) => ({ id: 9882 + i, name })) }));
 
+/* Requests API for apps (demo). */
+const demoAppApi = { enabled: true, key: 'demo-app-key-0123456789abcdefghijklmnop', people: 4, tmdb: true, ownRequests: true };
+app.get('/api/app-api', json(() => demoAppApi));
+app.put('/api/app-api', (req, res) => {
+  demoAppApi.enabled = !!req.body?.enabled;
+  res.json(demoAppApi);
+});
+app.post('/api/app-api/new-key', json(() => demoAppApi));
+
 /* StreamForge accounts (demo). */
 const demoAccounts = {
   settings: { signIn: true },

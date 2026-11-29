@@ -44,13 +44,14 @@ import { setAlertPercent, storageForecast } from './services/storage.js';
 import { prowlarrOverview } from './services/prowlarr.js';
 import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
+import { appApiSettings, claimOwner, newKey as newAppKey, peopleCount as appApiPeople, saveAppApi } from './appapi/base.js';
 import { browse, collection as discoverCollection, customRows, discoverHome, discoverySource, genrePage, person as discoverPerson, row as discoverRow, ROWS as DISCOVER_ROWS, saveCustomRows, searchKeywords, searchStudios, studioPage } from './services/discover.js';
-import { describeTmdb, testTmdbKey, updateTmdb } from './services/tmdb.js';
+import { describeTmdb, testTmdbKey, tmdbReady, updateTmdb } from './services/tmdb.js';
 import { comment as issueComment, createIssue, getIssue, ISSUE_KINDS, listIssues, removeIssue, setStatus as setIssueStatus, openIssueCount } from './services/issues.js';
 import { addToWatchlist, describePrefs as describeWatchlistPrefs, listWatchlist, removeFromWatchlist, syncPlexWatchlist, updateWatchlistPrefs } from './services/watchlist.js';
 import { describeShared, personalView, testPersonal, updatePersonal, updateShared } from './services/personal.js';
 import { account as localAccountOf, accountSettings, createInvite, listAccounts, listInvites, removeAccount, rename as renameAccount, revokeInvite, setDisabled as setAccountDisabled, updateAccountSettings } from './services/accounts.js';
-import { editRequest, requestMany, setBlocked, canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
+import { editRequest, requestMany, setBlocked, canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, ownRequestsOn, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
 import { addUserPushSubscription, hasUserPushSubscription, pushPublicKey, removeUserPushSubscription, userPushDevices } from './services/notify.js';
 import { infinidiskOverview } from './services/infinidisk.js';
 import { bazarrOverview, bazarrSearch } from './services/bazarr.js';
@@ -900,6 +901,7 @@ const requestSettingsBody = z
             target: z
               .object({ instance: z.string().max(64).optional(), profileId: z.number().int().positive().optional(), rootFolder: z.string().max(500).optional(), tags: z.array(z.string().max(40)).max(10).optional() })
               .strict(),
+            users: z.array(z.string().max(100)).max(100).optional(),
           })
           .strict(),
       )
@@ -1097,6 +1099,38 @@ api.put(
     const out = updateShared(b.data);
     audit(req, '[notify] personal notification settings changed');
     return out;
+  }),
+);
+
+/* -------------------------- requests API for apps -------------------------- */
+
+const appApiView = () => {
+  const s = appApiSettings();
+  return { enabled: s.enabled, key: s.key, people: appApiPeople(), tmdb: tmdbReady(), ownRequests: ownRequestsOn() };
+};
+api.get('/app-api', requireAdmin, (_req, res) => {
+  res.json(appApiView());
+});
+api.put(
+  '/app-api',
+  requireAdmin,
+  handle(null, async (req) => {
+    const b = z.object({ enabled: z.boolean() }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid settings');
+    saveAppApi({ enabled: b.data.enabled });
+    // Whoever switches it on first is the owner (number 1) for apps.
+    if (b.data.enabled) claimOwner(req.session!);
+    audit(req, `[settings] requests API for apps switched ${b.data.enabled ? 'on' : 'off'}`);
+    return appApiView();
+  }),
+);
+api.post(
+  '/app-api/new-key',
+  requireAdmin,
+  handle(null, async (req) => {
+    saveAppApi({ key: newAppKey() });
+    audit(req, '[settings] new key for the requests API for apps');
+    return appApiView();
   }),
 );
 
