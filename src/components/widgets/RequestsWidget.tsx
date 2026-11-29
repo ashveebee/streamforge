@@ -1,4 +1,6 @@
-import { Check, Inbox, LoaderCircle, X } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Inbox, LoaderCircle, SlidersHorizontal, X } from 'lucide-react';
+import { ApproveWithDialog } from '@/components/media/RequestChoices';
 import { useDecideRequest, useSeerr, useServiceConfig } from '@/hooks/queries';
 import { useAuth } from '@/hooks/useAuth';
 import { relative } from '@/lib/format';
@@ -30,6 +32,7 @@ export function requestStatusLabel(status: string) {
 
 /** Approve / decline buttons for a pending request (admins only). */
 export function RequestDecision({ r, compact }: { r: SeerrRequest; compact?: boolean }) {
+  const [choosing, setChoosing] = useState(false);
   const { user } = useAuth();
   const decide = useDecideRequest();
   // StreamForge's own requests that failed to send can be sent again.
@@ -63,6 +66,19 @@ export function RequestDecision({ r, compact }: { r: SeerrRequest; compact?: boo
           </button>
         </>
       )}
+      {own && !busy && (
+        <button
+          type="button"
+          className={cn(btn, size, 'border-line-strong text-ink-3 hover:bg-white/[0.06] hover:text-ink')}
+          onClick={() => setChoosing(true)}
+          aria-label={t('req.approve.title', { title: r.title })}
+          title={t('req.approve.title', { title: r.title })}
+        >
+          <SlidersHorizontal className="size-3.5" />
+          {!compact && t('req.approve.change')}
+        </button>
+      )}
+      {choosing && <ApproveWithDialog r={r} onClose={() => setChoosing(false)} />}
       {decide.isError && <span className="text-[11px] text-bad">{t('widgets.requests.failed')}</span>}
     </div>
   );
@@ -107,7 +123,8 @@ export function RequestRow({ r }: { r: SeerrRequest }) {
         </TitleLink>
         <div className="truncate text-[11px] text-ink-3">
           {r.type === 'tv' ? `${t('me.series')}${r.seasons.length ? ` · S${r.seasons.join(', S')}` : ''}` : t('me.movie')}
-          {r.is4k && ' · 4K'} · {r.requestedBy}
+          {r.is4k && ' · 4K'}
+          {r.profile && ` · ${r.profile}`} · {r.requestedBy}
         </div>
         <div className="text-[11px] text-ink-4">{relative(r.createdAt)}</div>
         {r.delivery && r.mediaStatus !== 'available' && <Delivery d={r.delivery} />}

@@ -178,10 +178,10 @@ export async function seerrOverview() {
 /* Approvals                                                           */
 /* ------------------------------------------------------------------ */
 
-export async function decideRequest(id: string, decision: 'approve' | 'decline', by = 'An admin', reason?: string) {
+export async function decideRequest(id: string, decision: 'approve' | 'decline', by = 'An admin', reason?: string, choices?: own.Choices) {
   if ((await requestSource()) === 'streamforge') {
     if (!/^[1-9][0-9]{0,9}$/.test(id)) throw new UpstreamError('Unknown request', 400, 'requests');
-    return decision === 'approve' ? own.approve(Number(id), { name: by }) : own.decline(Number(id), by, reason);
+    return decision === 'approve' ? own.approve(Number(id), { name: by }, choices) : own.decline(Number(id), by, reason);
   }
   const si = await siloRequests();
   if (si) return silo.decideRequest(si, id, decision);

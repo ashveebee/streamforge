@@ -27,7 +27,7 @@ const TABLES = {
   // StreamForge accounts (password hashes only) and their unused invite links.
   accounts: ['id', 'username', 'display_name', 'password_hash', 'created_at', 'created_by', 'disabled', 'last_login_at'],
   account_invites: ['token_hash', 'kind', 'note', 'account_id', 'created_at', 'created_by', 'expires_at', 'used_at'],
-  requests: ['id', 'type', 'tmdb_id', 'tvdb_id', 'title', 'year', 'poster', 'backdrop', 'seasons', 'is4k', 'status', 'user_id', 'user_name', 'created_at', 'decided_at', 'decided_by', 'reason', 'instance', 'arr_id', 'error', 'available_at', 'imported_from'],
+  requests: ['id', 'type', 'tmdb_id', 'tvdb_id', 'title', 'year', 'poster', 'backdrop', 'seasons', 'is4k', 'status', 'user_id', 'user_name', 'created_at', 'decided_at', 'decided_by', 'reason', 'instance', 'arr_id', 'error', 'available_at', 'imported_from', 'profile_id', 'profile_name', 'root_folder'],
   config_snapshots: ['id', 'at', 'target', 'target_name', 'app', 'user_name', 'summary', 'data', 'failed', 'undo_of', 'undone_by'],
 } as const;
 type Table = keyof typeof TABLES;

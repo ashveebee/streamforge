@@ -47,6 +47,10 @@ interface Row {
   error: string | null;
   available_at: number | null;
   imported_from: string | null;
+  /** Chosen when requesting or approving; otherwise the instance's remembered default is used. */
+  profile_id: number | null;
+  profile_name: string | null;
+  root_folder: string | null;
 }
 
 export interface Requester {
@@ -72,6 +76,8 @@ export interface RequestSettings {
   quota: { movies: number; seasons: number; days: number };
   /** Instance ids requests go to; empty = the primary one. */
   routing: { radarr?: string; sonarr?: string; radarr4k?: string; sonarr4k?: string };
+  /** Who may choose the instance, quality profile and root folder when requesting. Admins always can when approving. */
+  chooseOptions: Who;
 }
 
 const PREF = 'requestSettings';
@@ -82,6 +88,7 @@ const DEFAULTS: RequestSettings = {
   trusted: [],
   quota: { movies: 0, seasons: 0, days: 7 },
   routing: {},
+  chooseOptions: 'admins',
 };
 
 export function requestSettings(): RequestSettings {
@@ -111,6 +118,45 @@ function instanceFor(kind: ArrKind, is4k: boolean): ArrInstance | undefined {
   const id = is4k ? (kind === 'radarr' ? r.radarr4k : r.sonarr4k) : kind === 'radarr' ? r.radarr : r.sonarr;
   if (is4k && !id) return undefined;
   return arrInstance(kind, id || undefined) ?? (is4k ? undefined : arrInstance(kind));
+}
+
+export const canChoose = (u: Requester) => {
+  const s = requestSettings();
+  return allowed(s.chooseOptions, u, s.trusted);
+};
+
+export interface Choices {
+  instance?: string;
+  profileId?: number;
+  rootFolder?: string;
+}
+
+/** What can be chosen for a request: instances of the right kind, and each one's profiles and root folders. */
+export async function requestOptions(type: RequestType, is4k: boolean, instanceId?: string) {
+  const kind: ArrKind = type === 'movie' ? 'radarr' : 'sonarr';
+  const routed = instanceFor(kind, is4k);
+  const inst = (instanceId && arrInstance(kind, instanceId)) || routed;
+  if (!inst) throw new HttpError(404, `${kind === 'radarr' ? 'Radarr' : 'Sonarr'} isn’t connected`, 'not_configured');
+  const o = await addOptions(kind, inst.id);
+  return {
+    instances: arrInstances(kind).map((i) => ({ id: i.id, name: i.name })),
+    instance: inst.id,
+    profiles: o.profiles,
+    roots: o.roots,
+    defaults: { profileId: o.defaults.qualityProfileId, rootFolder: o.defaults.rootFolderPath },
+  };
+}
+
+/** Checks chosen options against the instance, so a request can't point at a profile or folder that isn't there. */
+async function resolveChoices(type: RequestType, is4k: boolean, c: Choices) {
+  const kind: ArrKind = type === 'movie' ? 'radarr' : 'sonarr';
+  const inst = c.instance ? arrInstance(kind, c.instance) : instanceFor(kind, is4k);
+  if (!inst) throw new HttpError(400, 'Pick a Sonarr or Radarr instance of the right kind.');
+  const o = await addOptions(kind, inst.id);
+  const profile = c.profileId !== undefined ? o.profiles.find((p) => p.id === c.profileId) : undefined;
+  if (c.profileId !== undefined && !profile) throw new HttpError(400, `${inst.name} has no such quality profile.`);
+  if (c.rootFolder !== undefined && !o.roots.some((r) => r.path === c.rootFolder)) throw new HttpError(400, `${inst.name} has no such root folder.`);
+  return { inst, profileId: profile?.id ?? null, profileName: profile?.name ?? null, rootFolder: c.rootFolder ?? null };
 }
 
 export const can4k = (u: Requester, type: RequestType) => {
@@ -206,12 +252,15 @@ export function quotaFor(u: Requester) {
 
 /* --------------------------------- create --------------------------------- */
 
-export async function createRequest(u: Requester, input: { type: RequestType; tmdbId: number; tvdbId?: number; seasons?: number[]; is4k?: boolean }) {
+export async function createRequest(u: Requester, input: { type: RequestType; tmdbId: number; tvdbId?: number; seasons?: number[]; is4k?: boolean; choices?: Choices }) {
   const s = requestSettings();
   const kind: ArrKind = input.type === 'movie' ? 'radarr' : 'sonarr';
   const is4k = !!input.is4k;
   if (is4k && !can4k(u, input.type)) throw new HttpError(403, 'You can’t request 4K here.', 'forbidden');
-  const inst = instanceFor(kind, is4k);
+  const chosen = input.choices && (input.choices.instance || input.choices.profileId !== undefined || input.choices.rootFolder) ? input.choices : undefined;
+  if (chosen && !canChoose(u)) throw new HttpError(403, 'You can’t choose the quality profile here.', 'forbidden');
+  const choice = chosen ? await resolveChoices(input.type, is4k, chosen) : undefined;
+  const inst = choice?.inst ?? instanceFor(kind, is4k);
   if (!inst) throw new HttpError(404, `${kind === 'radarr' ? 'Radarr' : 'Sonarr'} isn’t connected`, 'not_configured');
   const meta = await lookup(input.type, input.tmdbId, input.tvdbId);
   const tvdbId = input.tvdbId ?? meta.tvdbId;
@@ -241,8 +290,8 @@ export async function createRequest(u: Requester, input: { type: RequestType; tm
     throw new HttpError(429, `That’s more than your ${q.seasons.limit} season${q.seasons.limit === 1 ? '' : 's'} for the last ${q.days} days (${q.seasons.used} used).`, 'quota');
 
   const r = db
-    .prepare('INSERT INTO requests (type, tmdb_id, tvdb_id, title, year, poster, backdrop, seasons, is4k, status, user_id, user_name, created_at, instance) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(input.type, input.tmdbId, tvdbId ?? null, meta.title, meta.year ?? null, image(meta, 'poster') ?? null, image(meta, 'fanart') ?? null, JSON.stringify(seasons), is4k ? 1 : 0, 'pending', u.id, u.name, Date.now(), inst.id);
+    .prepare('INSERT INTO requests (type, tmdb_id, tvdb_id, title, year, poster, backdrop, seasons, is4k, status, user_id, user_name, created_at, instance, profile_id, profile_name, root_folder) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(input.type, input.tmdbId, tvdbId ?? null, meta.title, meta.year ?? null, image(meta, 'poster') ?? null, image(meta, 'fanart') ?? null, JSON.stringify(seasons), is4k ? 1 : 0, 'pending', u.id, u.name, Date.now(), inst.id, choice?.profileId ?? null, choice?.profileName ?? null, choice?.rootFolder ?? null);
   const id = Number(r.lastInsertRowid);
   cache.delete('requests:');
 
@@ -268,7 +317,8 @@ async function send(r: Row): Promise<{ instance: string; arrId: number }> {
   if (!inst) throw new Error(`${kind === 'radarr' ? 'Radarr' : 'Sonarr'} isn’t connected`);
   const c = inst.client;
   const opts = await addOptions(kind, inst.id);
-  const d = opts.defaults;
+  // The profile and folder chosen for this request, else the ones last used for this instance.
+  const d = { ...opts.defaults, qualityProfileId: r.profile_id ?? opts.defaults.qualityProfileId, rootFolderPath: r.root_folder ?? opts.defaults.rootFolderPath };
   if (!d.qualityProfileId || !d.rootFolderPath) throw new Error(`Set up a quality profile and root folder in ${inst.name} first`);
 
   if (r.type === 'movie') {
@@ -318,10 +368,16 @@ async function send(r: Row): Promise<{ instance: string; arrId: number }> {
   return { instance: inst.id, arrId: res.id };
 }
 
-export async function approve(id: number, by: { name: string; auto?: boolean }) {
-  const r = one(id);
-  if (!r) throw new HttpError(404, 'That request no longer exists', 'not_found');
-  if (r.status !== 'pending' && r.status !== 'failed') throw new HttpError(409, `That request is already ${r.status}.`);
+/** Approves a request; an admin can change the instance, quality profile and root folder while doing so. */
+export async function approve(id: number, by: { name: string; auto?: boolean }, choices?: Choices) {
+  const first = one(id);
+  if (!first) throw new HttpError(404, 'That request no longer exists', 'not_found');
+  if (first.status !== 'pending' && first.status !== 'failed') throw new HttpError(409, `That request is already ${first.status}.`);
+  if (choices && (choices.instance || choices.profileId !== undefined || choices.rootFolder)) {
+    const c = await resolveChoices(first.type, !!first.is4k, { instance: choices.instance ?? first.instance ?? undefined, ...choices });
+    update(id, { instance: c.inst.id, profile_id: c.profileId ?? first.profile_id, profile_name: c.profileName ?? first.profile_name, root_folder: c.rootFolder ?? first.root_folder });
+  }
+  const r = one(id)!;
   update(id, { status: 'approved', decided_at: Date.now(), decided_by: by.auto ? `${by.name} (auto)` : by.name, error: null });
   try {
     const sent = await send(r);
@@ -458,6 +514,10 @@ export async function present(r: Row) {
     seasons: seasonsOf(r),
     requestedBy: r.user_name,
     requestedById: r.user_id,
+    /** Quality profile chosen for it (none: the instance's default). */
+    profile: r.profile_name ?? undefined,
+    profileId: r.profile_id ?? undefined,
+    instance: r.instance ?? undefined,
     modifiedBy: r.decided_by ?? undefined,
     createdAt: new Date(r.created_at).toISOString(),
     reason: r.reason ?? undefined,
