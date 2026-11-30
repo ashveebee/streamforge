@@ -187,6 +187,10 @@ export interface TmdbView {
 
 export const useTmdbSettings = () => useQuery({ queryKey: ['requests', 'tmdb'], queryFn: () => api<TmdbView>('/requests/tmdb') });
 
+/** TMDB's languages (like en-US) and countries, for the Discovery dropdowns. */
+export const useTmdbOptions = () =>
+  useQuery({ queryKey: ['requests', 'tmdb', 'options'], queryFn: () => api<{ languages: string[]; countries: { code: string; name: string }[] }>('/requests/tmdb/options'), staleTime: 24 * 3600_000 });
+
 export function useSaveTmdb() {
   const qc = useQueryClient();
   return useMutation({

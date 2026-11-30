@@ -8,19 +8,20 @@ with Silo's own requests, if you prefer those.
 
 ## Turn it on
 
-Go to **Settings → Requests → StreamForge requests** and set **Request
-system**. Only one request system is on at a time; picking one switches the
-others off:
+Go to **Settings → Requests** and switch on **StreamForge requests**, like
+any other service. Only one request system is on at a time:
 
-| Choice | What happens |
-| --- | --- |
-| **StreamForge requests** | Requests are handled by StreamForge and sent to Sonarr and Radarr. Seerr is switched off (its details are kept). |
-| **Seerr** | Requests go to Seerr. StreamForge's own requests are off. Add Seerr's address and key first. |
-| **Silo's own requests** | Only when Silo is your media server: requests use Silo's request system. |
-| **None** | No requests. |
+- Switching **StreamForge requests** on switches **Seerr** off (its details
+  are kept, so you can still import from it). The **requests API for apps**
+  is switched on with it, and off again when StreamForge requests are off.
+- Switching **Seerr** on (its switch, or saving its details) switches
+  StreamForge requests off.
+- When Silo is your media server and both are off, Silo's own requests are
+  used.
 
-Switching Seerr back on (its switch, or saving its details) makes Seerr the
-request system again. New installs pick at setup, in **Set up your apps**.
+Change anything in the card, then click its one **Save** button at the
+bottom (it stays in view while there are unsaved changes). New installs
+choose at setup, in **Set up your apps**.
 
 Once it's on, **Requests** moves into the main menu, with a count of requests
 waiting for approval.
@@ -325,15 +326,13 @@ seasons or ask for 4K.
 
 Discover needs one of these:
 
-- **A TMDB API key.** Release images have one built in, like Seerr, so
-  Discover works straight away; **Settings → Requests → Discovery** says
-  "Using StreamForge's built-in key". To use your own (free) key instead,
-  create one at themoviedb.org under Settings → API and paste it there;
-  either the API key or the read access token works. StreamForge checks it
-  before saving. Building the image yourself? Set `TMDB_API_KEY`, or pass
-  `--secret id=tmdb_key,src=<file>` to `docker build`. Choose a
-  **language** for titles and overviews, and a **country** for release dates
-  and what's coming soon. With a key, title pages also get full details, cast,
+- **TMDB.** StreamForge has a TMDB key built in, like Seerr, so Discover
+  works straight away; there's no key to add. In **Settings → Requests →
+  StreamForge requests → Discovery**, choose a **language** for titles and
+  overviews and a **country** for release dates and what's coming soon,
+  both from TMDB's own lists. Building the image yourself? Set
+  `TMDB_API_KEY`, or pass `--secret id=tmdb_key,src=<file>` to
+  `docker build`. With TMDB, title pages also get full details, cast,
   trailers and **More like this** without Seerr.
 - **Seerr**, connected: Discover uses Seerr's lists (without the top rated
   rows or "because you asked for …").

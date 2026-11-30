@@ -106,6 +106,21 @@ export const img = (path: string | null | undefined, size: string) => (path ? `$
 
 export const cached = <T>(key: string, ttlMs: number, fn: () => Promise<T>) => cache.get(`tmdb:${tmdbSettings().language}:${key}`, ttlMs, fn);
 
+/** The languages TMDB has titles in (like en-US), and its countries, for Settings' dropdowns. */
+export async function tmdbOptions(): Promise<{ languages: string[]; countries: { code: string; name: string }[] }> {
+  if (!tmdbReady()) return { languages: [], countries: [] };
+  return cache.get('tmdb-options', 24 * 3600_000, async () => {
+    const [languages, countries] = await Promise.all([
+      tmdb<string[]>('/configuration/primary_translations'),
+      tmdb<{ iso_3166_1: string; english_name: string }[]>('/configuration/countries'),
+    ]);
+    return {
+      languages: [...new Set(languages.filter((l) => /^[a-z]{2}-[A-Z]{2}$/.test(l)))].sort(),
+      countries: countries.map((c) => ({ code: c.iso_3166_1, name: c.english_name })).sort((a, b) => a.name.localeCompare(b.name)),
+    };
+  });
+}
+
 export function genres(type: 'movie' | 'tv') {
   return cached(`genres:${type}`, 24 * 3600_000, async () => (await tmdb<{ genres: { id: number; name: string }[] }>(`/genre/${type}/list`)).genres);
 }

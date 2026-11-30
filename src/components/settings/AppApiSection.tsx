@@ -67,7 +67,8 @@ export function AppApiSection({ bare }: { bare?: boolean } = {}) {
             <p className="mt-0.5 text-xs text-ink-3">{t('more.appApi.intro')}</p>
             {d.enabled && <p className="mt-1.5 text-xs text-ok">{t('more.appApi.on', { count: d.people })}</p>}
           </div>
-          <Switch checked={d.enabled} disabled={save.isPending} onChange={(v) => save.mutate(v)} label={t('more.appApi.title')} />
+          {/* Inside StreamForge requests it follows that card's switch. */}
+          {!bare && <Switch checked={d.enabled} disabled={save.isPending} onChange={(v) => save.mutate(v)} label={t('more.appApi.title')} />}
         </div>
         <div className={cn('space-y-4 px-5 py-4', !d.enabled && 'opacity-60')}>
           {(!d.tmdb || !d.ownRequests) && (

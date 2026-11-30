@@ -46,7 +46,7 @@ import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
 import { appApiSettings, claimOwner, newKey as newAppKey, peopleCount as appApiPeople, saveAppApi } from './appapi/base.js';
 import { browse, collection as discoverCollection, customRows, discoverHome, discoverySource, genrePage, person as discoverPerson, row as discoverRow, ROWS as DISCOVER_ROWS, saveCustomRows, searchKeywords, searchStudios, studioPage } from './services/discover.js';
-import { describeTmdb, testTmdbKey, tmdbReady, updateTmdb } from './services/tmdb.js';
+import { describeTmdb, testTmdbKey, tmdbOptions, tmdbReady, updateTmdb } from './services/tmdb.js';
 import { comment as issueComment, createIssue, getIssue, ISSUE_KINDS, listIssues, removeIssue, setStatus as setIssueStatus, openIssueCount } from './services/issues.js';
 import { addToWatchlist, describePrefs as describeWatchlistPrefs, listWatchlist, removeFromWatchlist, syncPlexWatchlist, updateWatchlistPrefs } from './services/watchlist.js';
 import { describeShared, personalView, testPersonal, updatePersonal, updateShared } from './services/personal.js';
@@ -966,6 +966,9 @@ api.put(
     if (!b.success) throw new HttpError(400, 'Pick StreamForge, Seerr, Silo or none.');
     if (b.data.system === 'silo' && !mainSilo()) throw new HttpError(400, 'Silo isn’t your media server.');
     setRequestSystem(b.data.system);
+    // The requests API for apps (and its key) follows StreamForge's own requests.
+    saveAppApi({ enabled: b.data.system === 'streamforge' });
+    if (b.data.system === 'streamforge') claimOwner(req.session!);
     audit(req, `[requests] request system: ${b.data.system}`);
     return requestSettingsView();
   }),
@@ -1257,6 +1260,7 @@ const tmdbBody = z
 api.get('/requests/tmdb', requireAdmin, (_req, res) => {
   res.json(describeTmdb());
 });
+api.get('/requests/tmdb/options', requireAdmin, handle(null, async () => tmdbOptions()));
 api.put(
   '/requests/tmdb',
   requireAdmin,

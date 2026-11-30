@@ -1350,8 +1350,9 @@ app.get('/api/requests/options', (req, res) => {
 });
 const ownView = () => ({
   settings: ownSettings,
-  source: OWN_REQUESTS ? 'streamforge' : 'seerr',
-  seerr: true,
+  source: OWN_REQUESTS || ownSettings.mode === 'on' ? 'streamforge' : 'seerr',
+  seerr: ownSettings.mode !== 'on',
+  seerrSaved: true,
   instances: [
     { id: 'sonarr', kind: 'sonarr', name: 'Sonarr', primary: true },
     { id: 'radarr', kind: 'radarr', name: 'Radarr', primary: true },
@@ -1580,7 +1581,15 @@ app.post('/api/auth/invite/:token', json(() => ({ user: demoUser })));
 app.post('/api/auth/local/login', json(() => ({ user: demoUser })));
 app.post('/api/auth/password', json(() => ({ ok: true })));
 
-const demoTmdb = { keySet: true, keyHint: '••••9f3a', language: 'en-US', region: 'GB' as string | undefined };
+const demoTmdb = { keySet: false, builtIn: true, language: 'en-US', region: 'GB' as string | undefined };
+app.get('/api/requests/tmdb/options', json(() => ({
+  languages: ['de-DE', 'en-AU', 'en-GB', 'en-US', 'es-ES', 'es-MX', 'fr-CA', 'fr-FR', 'it-IT', 'ja-JP', 'nl-NL', 'pt-BR', 'pt-PT', 'sv-SE'],
+  countries: [['AU', 'Australia'], ['BR', 'Brazil'], ['CA', 'Canada'], ['DE', 'Germany'], ['ES', 'Spain'], ['FR', 'France'], ['GB', 'United Kingdom'], ['IE', 'Ireland'], ['JP', 'Japan'], ['NL', 'Netherlands'], ['NZ', 'New Zealand'], ['US', 'United States of America'], ['ZA', 'South Africa']].map(([code, name]) => ({ code, name })),
+})));
+app.put('/api/requests/system', (req, res) => {
+  ownSettings.mode = req.body?.system === 'streamforge' ? 'on' : 'off';
+  res.json(ownView());
+});
 app.get('/api/requests/tmdb', json(() => demoTmdb));
 app.put('/api/requests/tmdb', (req, res) => {
   if (req.body?.key === null) demoTmdb.keySet = false;

@@ -13,11 +13,12 @@ recently added. Anything else answers "not found".
 
 ## Turn it on
 
-1. Go to **Settings → Requests** and turn on **Requests API for
-   apps**.
-2. Make sure StreamForge's own requests are on (the **StreamForge
-   requests** card) and a **TMDB key** is added (the **Discovery** card).
-   Apps get their lists, search and title pages from TMDB.
+1. Go to **Settings → Requests** and switch on **StreamForge requests**.
+   The **Requests API for apps** comes on with it (and goes off with it).
+   Apps get their lists, search and title pages from TMDB, whose key is
+   built into StreamForge.
+2. Copy the **App key** from the **Requests API for apps** part of the
+   card if the app asks for one.
 3. Give the app StreamForge's address (for example
    `https://streamforge.example.com`). Apps add `/api/v1` themselves.
 
