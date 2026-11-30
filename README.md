@@ -161,7 +161,7 @@ server.
   - the last successful check;
   - issues the service reports about itself.
 
-  It also shows host CPU, RAM, network and filesystems, computes download
+  It also shows host CPU, RAM, GPU, network and filesystems, computes download
   throughput, and forecasts storage: disk usage is recorded hourly and a trend
   through the last 30 days estimates when each volume will be full.
 - **Playback stats.** A Stats page shows plays per day split by direct play vs
@@ -739,6 +739,7 @@ server/
   routes.ts           /api routes and image proxies
   health.ts           health monitor and download-throughput sampler
   host.ts             host CPU / RAM / network / filesystem metrics
+  gpu.ts              GPU load / VRAM (nvidia-smi, amdgpu sysfs, intel_gpu_top)
   services/           one module per integration (normalises upstream data)
   lib/                http client, TTL cache, session store, SQLite database
 src/
@@ -841,6 +842,22 @@ To add an integration:
 - **CPU, RAM and network.** These figures come from the machine running the
   StreamForge server. Run it on the media server, with host networking in
   Docker, to see that server's figures.
+- **GPU load and VRAM.** System resources shows each GPU on the machine running
+  StreamForge (`server/gpu.ts`), so you can watch hardware transcoding. Set
+  `GPU_METRICS=false` to hide them. A GPU that's found but can't be read still
+  shows up, with a hint saying what it needs.
+  - **NVIDIA:** load, VRAM, temperature and NVENC/NVDEC use, from `nvidia-smi`.
+    In Docker, install the NVIDIA Container Toolkit on the host and give the
+    container the GPU (`--gpus all`, or the `deploy` block in
+    [`docker-compose.example.yml`](docker-compose.example.yml)).
+  - **AMD:** load, VRAM and temperature, read from the amdgpu driver's sysfs
+    files. Nothing extra is needed.
+  - **Intel:** load and the Video engine that Quick Sync uses, from
+    `intel_gpu_top` (in the `amd64` image). It reads the kernel's perf
+    counters, so give the container `cap_add: [PERFMON]` and `/dev/dri`. Intel
+    doesn't report VRAM: integrated GPUs share system memory. Outside Docker,
+    install `intel-gpu-tools` and run StreamForge with `CAP_PERFMON` or set
+    `kernel.perf_event_paranoid=0`.
 - **Infinidisk.** The adapter in `server/services/infinidisk.ts` accepts either
   or both of these sources:
   - a JSON status endpoint (`INFINIDISK_URL` + `INFINIDISK_STATUS_PATH`). It reads

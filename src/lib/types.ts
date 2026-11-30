@@ -52,6 +52,23 @@ export interface HealthSnapshot {
   summary: { healthy: number; degraded: number; offline: number; unconfigured: number };
 }
 
+export interface GpuSample {
+  id: string;
+  vendor: 'nvidia' | 'amd' | 'intel';
+  name: string;
+  /** Busy %, 0–100. */
+  load?: number;
+  memUsed?: number;
+  memTotal?: number;
+  temperature?: number;
+  /** NVENC / NVDEC use %, 0–100. */
+  encoder?: number;
+  decoder?: number;
+  /** Intel Video engine (Quick Sync) busy %, 0–100. */
+  video?: number;
+  error?: 'nvidia-smi' | 'intel-gpu-top' | 'intel-perf' | 'unreadable';
+}
+
 export interface HostSnapshot {
   enabled: boolean;
   info?: { hostname: string; platform: string; distro?: string; cpuModel: string; cores: number; memTotal: number };
@@ -67,8 +84,9 @@ export interface HostSnapshot {
     load: number[];
     uptime: number;
     temperature?: number;
+    gpus?: GpuSample[];
   };
-  history: { t: number; cpu: number; mem: number; rx: number; tx: number }[];
+  history: { t: number; cpu: number; mem: number; rx: number; tx: number; gpu?: number }[];
   filesystems: { mount: string; fs: string; type: string; size: number; used: number; available: number; usage: number }[];
   error?: string;
 }

@@ -131,6 +131,17 @@ const widgets: Messages['widgets'] = {
     lastMinutes: 'Letzte {n} Min.',
     download: 'Download',
     upload: 'Upload',
+    gpu: 'GPU',
+    vram: 'VRAM',
+    encode: 'Kodierung {n}',
+    decode: 'Dekodierung {n}',
+    video: 'Video {n}',
+    gpuHint: {
+      nvidiaSmi: 'nvidia-smi lässt sich nicht ausführen. Gib dem Container in Docker die GPU über das NVIDIA Container Toolkit.',
+      intelGpuTop: 'intel_gpu_top ist nicht installiert (Debian und Ubuntu: intel-gpu-tools).',
+      intelPerf: 'intel_gpu_top darf die Zähler der GPU nicht lesen. Füge in Docker cap_add: PERFMON hinzu.',
+      unreadable: 'Der Treiber meldet keine Auslastung für diese GPU.',
+    },
   },
   upcoming: {
     airs: 'Läuft',

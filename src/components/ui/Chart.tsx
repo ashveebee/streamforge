@@ -11,6 +11,7 @@ export const SERIES = {
   tx: '#0d9488',
   cpu: '#8b5cf6',
   mem: '#0d9488',
+  gpu: '#d97706',
   plays: '#8b5cf6',
 };
 
