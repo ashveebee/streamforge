@@ -213,7 +213,7 @@ export function Sidebar({
           <>
             {config.data?.discover && <NavItem to="/discover" icon={Compass} label={t('req.discover.nav')} collapsed={collapsed} onNavigate={onNavigate} />}
             <NavItem to="/me" icon={Inbox} label={t('me.myRequests')} collapsed={collapsed} onNavigate={onNavigate} />
-            <NavItem to="/issues" icon={Flag} label={t('more.issues.nav')} collapsed={collapsed} onNavigate={onNavigate} />
+            {config.data?.issues && <NavItem to="/issues" icon={Flag} label={t('more.issues.nav')} collapsed={collapsed} onNavigate={onNavigate} />}
           </>
         ) : (
           <>
@@ -257,7 +257,8 @@ export function Sidebar({
             }
           />
         )}
-        {(config.data?.discover || config.data?.requests) && (
+        {/* Problem reports belong to StreamForge's own requests. */}
+        {config.data?.issues && (
           <NavItem
             to="/issues"
             icon={Flag}

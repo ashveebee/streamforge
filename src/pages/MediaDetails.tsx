@@ -297,7 +297,8 @@ function Actions({ d }: { d: Details }) {
         />
       )}
       <WatchlistButton key={`w-${d.onWatchlist}`} d={d} />
-      {(d.availability === 'available' || d.availability === 'partial' || !!d.library) && <ReportProblemButton d={d} />}
+      {/* Problem reports are part of StreamForge's own requests. */}
+      {d.requestSource === 'streamforge' && (d.availability === 'available' || d.availability === 'partial' || !!d.library) && <ReportProblemButton d={d} />}
       <HideFromRequests d={d} />
       {d.trailer && (
         <a href={d.trailer} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/[0.06] px-4 text-sm font-medium text-white transition hover:bg-white/[0.12]">

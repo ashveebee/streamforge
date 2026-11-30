@@ -74,6 +74,8 @@ export const useServiceConfig = () =>
         /** The Discover page has a source (TMDB key or Seerr) and this person can request. */
         discover?: boolean;
         openIssues?: number;
+        /** Problem reports are on (StreamForge's own requests). */
+        issues?: boolean;
       }>('/config'),
     staleTime: Infinity,
   });

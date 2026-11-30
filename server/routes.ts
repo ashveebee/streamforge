@@ -95,6 +95,8 @@ api.get('/config', async (req, res) => {
     requests: knownRequestSource(),
     /** Discovery pages: a TMDB key or Seerr, and the person can request. */
     discover: (!!req.session?.isAdmin || canSee(req, 'requests')) && (await discoverySource()) !== undefined,
+    /** Problem reports are part of StreamForge's own requests (Seerr has its own issues). */
+    issues: knownRequestSource() === 'streamforge',
     /** Admins: problem reports waiting for an answer. */
     openIssues: req.session?.isAdmin ? openIssueCount() : undefined,
   });
@@ -1007,6 +1009,7 @@ api.get(
 api.post(
   '/issues',
   handle(null, async (req) => {
+    if ((await requestSource()) !== 'streamforge') throw new HttpError(409, 'Problem reports are part of StreamForge’s own requests, which are switched off.', 'conflict');
     const b = issueBody.safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid report');
     const issue = createIssue(reporter(req), b.data);

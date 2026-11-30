@@ -205,7 +205,9 @@ Everyone has a **watchlist**: **Watchlist** on a title's page adds it, and
 admins what's wrong: picture, sound, subtitles, a missing or wrong episode,
 or something else, for the whole title or one season or episode. Admins get
 the **Problem reported** notification (pick it for a channel in Settings →
-Notifications), and the menu shows how many are open.
+Notifications), and the menu shows how many are open. Problem reports are
+part of StreamForge requests: with them switched off, **Problems** and the
+**Report a problem** button are hidden (Seerr has its own issues).
 
 The **Problems** page has a short conversation for each report. Admins reply
 and **mark it resolved**; the person who reported it hears about replies and
