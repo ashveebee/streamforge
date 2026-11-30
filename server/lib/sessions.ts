@@ -17,7 +17,7 @@ export interface Session {
   deviceId: string;
   serverId?: string;
   /** How the user signed in. */
-  method?: 'password' | 'oidc' | 'plex' | 'emby' | 'silo';
+  method?: 'password' | 'oidc' | 'plex' | 'emby' | 'silo' | 'local';
   createdAt: number;
   expiresAt: number;
   lastValidatedAt: number;

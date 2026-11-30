@@ -67,7 +67,7 @@ export function AppShell() {
             <button onClick={openSearch} className="grid size-9 place-items-center rounded-lg text-ink-2 hover:bg-white/5" aria-label={t('nav.search')}>
               <Search className="size-5" />
             </button>
-            {user && <Avatar src={jfUserImage(user.id, user.imageTag)} name={user.name} size={30} />}
+            {user && <Avatar src={user.local ? undefined : jfUserImage(user.id, user.imageTag)} name={user.name} size={30} />}
           </header>
           <AnimatePresence>
             {drawer && (

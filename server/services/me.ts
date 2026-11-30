@@ -92,8 +92,8 @@ async function upNext(ctx: JfCtx, serverToken?: string) {
   return { resume: (resume.Items ?? []).map(card), nextUp: (nextUp.Items ?? []).map(card) };
 }
 
-export async function myOverview(ctx: JfCtx, serverToken?: string, userName = '') {
-  const { resume, nextUp } = await upNext(ctx, serverToken);
+export async function myOverview(ctx: JfCtx, serverToken?: string, userName = '', local = false) {
+  const { resume, nextUp } = local ? { resume: [], nextUp: [] } : await upNext(ctx, serverToken);
 
   // History comes from StreamForge's own recorder (needs a Jellyfin API key).
   const since = Date.now() - 30 * 86_400_000;

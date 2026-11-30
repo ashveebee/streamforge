@@ -155,6 +155,27 @@ const migrations = [
    CREATE INDEX requests_user ON requests(user_id, created_at);
    CREATE INDEX requests_tmdb ON requests(type, tmdb_id);
    CREATE UNIQUE INDEX requests_imported ON requests(imported_from);`,
+  // StreamForge accounts for people without a media server account (see services/accounts.ts).
+  `CREATE TABLE accounts (
+     id             TEXT PRIMARY KEY,
+     username       TEXT NOT NULL UNIQUE,
+     display_name   TEXT NOT NULL,
+     password_hash  TEXT NOT NULL,
+     created_at     INTEGER NOT NULL,
+     created_by     TEXT,
+     disabled       INTEGER NOT NULL DEFAULT 0,
+     last_login_at  INTEGER
+   );
+   CREATE TABLE account_invites (
+     token_hash   TEXT PRIMARY KEY,
+     kind         TEXT NOT NULL,
+     note         TEXT,
+     account_id   TEXT,
+     created_at   INTEGER NOT NULL,
+     created_by   TEXT,
+     expires_at   INTEGER NOT NULL,
+     used_at      INTEGER
+   );`,
 ];
 
 /** Reads a JSON preference, or `fallback` when missing or unreadable. */

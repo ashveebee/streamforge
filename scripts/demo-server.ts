@@ -954,7 +954,11 @@ const app = express();
 app.use(express.json());
 const json = (fn: () => unknown) => (_req: express.Request, res: express.Response) => res.set('Cache-Control', 'no-store').json(fn());
 
-const demoUser = { id: 'u-alex', name: 'Alex', isAdmin: true, expiresAt: ahead(12 * HOUR) };
+// DEMO_LOCAL=1 signs in as a StreamForge account (requests only) instead of an admin.
+const DEMO_LOCAL = process.env.DEMO_LOCAL === '1';
+const demoUser = DEMO_LOCAL
+  ? { id: 'sf-0123456789abcdef', name: 'Robin', isAdmin: false, local: true, expiresAt: ahead(12 * HOUR) }
+  : { id: 'u-alex', name: 'Alex', isAdmin: true, expiresAt: ahead(12 * HOUR) };
 
 // DEMO_SETUP=1 shows the first-run screen of a fresh install instead of a signed-in dashboard.
 const FRESH = process.env.DEMO_SETUP === '1';
@@ -1433,6 +1437,44 @@ app.get('/api/discover/genre/:type/:id', (req, res) => {
   const name = demoGenres(kind).find((g) => String(g.id) === req.params.id)?.name;
   res.json({ page: 1, totalPages: 1, items: ALL.filter((t) => t.kind === kind && (!name || t.genres.includes(name))).map(demoItem) });
 });
+/* StreamForge accounts (demo). */
+const demoAccounts = {
+  settings: { signIn: true },
+  accounts: [
+    { id: 'sf-1a2b3c4d5e6f7a8b', username: 'robin', name: 'Robin', createdAt: iso(21 * DAY), createdBy: 'Alex', disabled: false, lastLoginAt: iso(2 * HOUR) },
+    { id: 'sf-9f8e7d6c5b4a3210', username: 'grandma.june', name: 'June', createdAt: iso(60 * DAY), createdBy: 'Alex', disabled: false, lastLoginAt: iso(4 * DAY) },
+    { id: 'sf-00aa11bb22cc33dd', username: 'theo', name: 'Theo', createdAt: iso(90 * DAY), createdBy: 'Maya', disabled: true },
+  ],
+  invites: [{ id: 'Zk3pQ9wLx1aB', note: 'Uncle Pete', createdAt: iso(1 * DAY), createdBy: 'Alex', expiresAt: ahead(6 * DAY) }],
+};
+app.get('/api/accounts', json(() => demoAccounts));
+app.put('/api/accounts/settings', (req, res) => {
+  demoAccounts.settings.signIn = !!req.body?.signIn;
+  res.json(demoAccounts);
+});
+app.post('/api/accounts/invites', (req, res) => res.json({ ...demoAccounts, token: 'demo-invite-0123456789abcdefghijklmnopqrstu', kind: 'invite', expiresAt: ahead((req.body?.days ?? 7) * DAY) }));
+app.delete('/api/accounts/invites/:id', (req, res) => {
+  demoAccounts.invites = demoAccounts.invites.filter((i) => i.id !== req.params.id);
+  res.json(demoAccounts);
+});
+app.put('/api/accounts/:id', (req, res) => {
+  const a = demoAccounts.accounts.find((x) => x.id === req.params.id);
+  if (a && req.body?.disabled !== undefined) a.disabled = req.body.disabled;
+  res.json(demoAccounts);
+});
+app.post('/api/accounts/:id/reset', (_req, res) => res.json({ ...demoAccounts, token: 'demo-reset-0123456789abcdefghijklmnopqrstuvw', kind: 'reset', expiresAt: ahead(2 * DAY) }));
+app.delete('/api/accounts/:id', (req, res) => {
+  demoAccounts.accounts = demoAccounts.accounts.filter((x) => x.id !== req.params.id);
+  res.json(demoAccounts);
+});
+app.get('/api/auth/local', json(() => ({ enabled: true })));
+app.get('/api/auth/invite/:token', (req, res) =>
+  res.json(req.params.token.startsWith('demo-reset') ? { valid: true, kind: 'reset', username: 'robin', name: 'Robin', expiresAt: ahead(2 * DAY) } : req.params.token.startsWith('demo') ? { valid: true, kind: 'invite', note: 'Uncle Pete', expiresAt: ahead(6 * DAY) } : { valid: false }),
+);
+app.post('/api/auth/invite/:token', json(() => ({ user: demoUser })));
+app.post('/api/auth/local/login', json(() => ({ user: demoUser })));
+app.post('/api/auth/password', json(() => ({ ok: true })));
+
 const demoTmdb = { keySet: true, keyHint: '••••9f3a', language: 'en-US', region: 'GB' as string | undefined };
 app.get('/api/requests/tmdb', json(() => demoTmdb));
 app.put('/api/requests/tmdb', (req, res) => {

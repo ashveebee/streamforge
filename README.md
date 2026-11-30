@@ -209,6 +209,14 @@ server.
   imported in one click. It's on by default only when Seerr isn't connected,
   and you choose in Settings → Services → Requests. See the
   [requests guide](docs/guides/requests.md).
+- **Accounts for people without a media server account.** Invite a friend
+  with a link (it works once and expires) and they create a StreamForge
+  account with their own username and password. These accounts can only make
+  requests: Discover, title pages and their own page with their requests,
+  personal notifications, two-factor sign-in and a password change. They
+  can't see what's playing, anyone's history, your apps or Settings. Admins
+  can disable or remove them, or send a password reset link, from Settings →
+  Access. See [StreamForge accounts](docs/guides/requests.md#streamforge-accounts).
 - **Discover.** Browse what's trending, popular, coming soon and top rated,
   by studio, TV network or genre, plus "because you asked for …", for
   everything or just movies or series. Every title is marked as already

@@ -94,7 +94,8 @@ export function Sidebar({
   // Services switched off in Settings are hidden from navigation.
   // Silo's or StreamForge's own requests get a main-menu entry instead of a place under Services.
   const siloRequests = config.data?.requests === 'silo' || config.data?.requests === 'streamforge';
-  const shown = SERVICE_ORDER.filter((id) => (config.data?.enabled?.[id] ?? true) && !(id === 'seerr' && siloRequests));
+  // StreamForge accounts (requests only) see no services.
+  const shown = user?.local ? [] : SERVICE_ORDER.filter((id) => (config.data?.enabled?.[id] ?? true) && !(id === 'seerr' && siloRequests));
   const requests = useSeerr();
   const waiting = siloRequests && user?.isAdmin ? (requests.data?.counts.pending ?? 0) : 0;
   const streams = playing.data?.length ?? 0;
@@ -161,6 +162,13 @@ export function Sidebar({
       )}
 
       <nav className="mt-5 flex flex-1 flex-col gap-0.5 overflow-y-auto no-scrollbar" aria-label={t('nav.main')}>
+        {user?.local ? (
+          <>
+            {config.data?.discover && <NavItem to="/discover" icon={Compass} label={t('req.discover.nav')} collapsed={collapsed} onNavigate={onNavigate} />}
+            <NavItem to="/me" icon={Inbox} label={t('me.myRequests')} collapsed={collapsed} onNavigate={onNavigate} />
+          </>
+        ) : (
+          <>
         <NavItem to="/" icon={LayoutDashboard} label={t('nav.overview')} collapsed={collapsed} onNavigate={onNavigate} />
         {canSee('now-playing') && <NavItem
           to="/now-playing"
@@ -208,9 +216,14 @@ export function Sidebar({
         {user?.isAdmin && <NavItem to="/rules" icon={Sparkles} label={t('nav.rules')} collapsed={collapsed} onNavigate={onNavigate} />}
         {user?.isAdmin && <NavItem to="/audit" icon={ScrollText} label={t('nav.auditLog')} collapsed={collapsed} onNavigate={onNavigate} />}
 
+          </>
+        )}
+
+        {!user?.local && (
         <div className={cn('mt-5 mb-1.5 px-2.5 text-[10.5px] font-semibold tracking-[0.08em] text-ink-4 uppercase', collapsed && 'sr-only')}>
           {t('nav.services')}
         </div>
+        )}
         {collapsed && <div className="mx-auto my-3 h-px w-6 bg-line-strong" />}
         {shown.flatMap((id) => {
           const s = byId.get(id);
@@ -248,7 +261,7 @@ export function Sidebar({
             }),
           ];
         })}
-        {config.data?.kometa && (
+        {config.data?.kometa && !user?.local && (
           <NavItem to="/kometa" icon={Images} label="Kometa" color="#f59e0b" collapsed={collapsed} onNavigate={onNavigate} />
         )}
       </nav>
@@ -257,11 +270,11 @@ export function Sidebar({
         {user && (
           <div className={cn('flex items-center gap-2.5 rounded-xl p-1.5', collapsed && 'flex-col')}>
             <NavLink to="/me" onClick={onNavigate} title={t('nav.account')} className={cn('flex min-w-0 items-center gap-2.5 rounded-lg transition hover:opacity-80', !collapsed && 'flex-1')}>
-              <Avatar src={jfUserImage(user.id, user.imageTag)} name={user.name} size={32} />
+              <Avatar src={user.local ? undefined : jfUserImage(user.id, user.imageTag)} name={user.name} size={32} />
               {!collapsed && (
                 <div className="min-w-0 flex-1 leading-tight">
                   <div className="truncate text-[13px] font-medium">{user.name}</div>
-                  <div className="text-[11px] text-ink-4">{user.isAdmin ? t('nav.administrator') : t('nav.member')}</div>
+                  <div className="text-[11px] text-ink-4">{user.isAdmin ? t('nav.administrator') : user.local ? t('nav.streamforgeAccount') : t('nav.member')}</div>
                 </div>
               )}
             </NavLink>

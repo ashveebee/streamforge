@@ -1,6 +1,7 @@
 // Every area of the app has its own file. A new area goes in en/ first, then here and in each language.
 import type { Messages } from '../en';
 import core from './core';
+import acct from './acct';
 import admin from './admin';
 import cfg from './cfg';
 import kometa from './kometa';
@@ -13,6 +14,6 @@ import ui from './ui';
 import watch from './watch';
 import widgets from './widgets';
 
-const es: Messages = { ...core, admin, cfg, kometa, library, media, req, sec, svc, ui, watch, widgets };
+const es: Messages = { ...core, acct, admin, cfg, kometa, library, media, req, sec, svc, ui, watch, widgets };
 
 export default es;
