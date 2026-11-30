@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.1](https://github.com/ashveebee/streamforge/compare/v2.3.0...v2.3.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **requests:** stop showing imported titles as waiting for the media server ([5f42ee1](https://github.com/ashveebee/streamforge/commit/5f42ee1e1ea0bbd213f855ce7ff336f3e21c8ec3))
+* **requests:** stop showing imported titles as waiting for the media server ([1f48eb9](https://github.com/ashveebee/streamforge/commit/1f48eb9b2b9908375a8bc8ceed39cff58b31fd16))
+
 ## [2.3.0](https://github.com/ashveebee/streamforge/compare/v2.2.2...v2.3.0) (2026-11-30)
 
 
