@@ -1136,3 +1136,17 @@ export async function remoteCollectionItems(srv: JfServerTarget, collectionId: s
     poster: i.ImageTags?.Primary ? { itemId: i.Id, type: 'Primary' as const, tag: i.ImageTags.Primary, server: srv.id } : undefined,
   }));
 }
+
+/** Library folders on an Emby (or extra Jellyfin) server, for measuring their disks. */
+export async function remoteLibraryFolders(srv: JfServerTarget) {
+  const list = await remote<JfVirtualFolder[]>(srv, '/Library/VirtualFolders');
+  return list.flatMap((f) => (f.Locations ?? []).map((p) => ({ library: f.Name, path: p })));
+}
+
+/** Library folders on the Jellyfin server, via the server API key. */
+export async function serverLibraryFolders() {
+  const key = serverApiKey();
+  if (!key) return [];
+  const list = await jf<JfVirtualFolder[]>('/Library/VirtualFolders', key, 'streamforge-server');
+  return list.flatMap((f) => (f.Locations ?? []).map((p) => ({ library: f.Name, path: p })));
+}

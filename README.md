@@ -813,6 +813,15 @@ To add an integration:
   (Settings → Jellyfin); Plex and Emby already have one from setup. Without a key, or for days
   before recording started, the Stats page uses Jellyfin's activity log, which
   has plays but no watch time or transcode data.
+- **Storage card.** Without Infinidisk, the Storage card measures the disks
+  behind your media server's library folders (Jellyfin, Plex, Emby or Silo),
+  named after the libraries on them. A folder is measured when it's mounted into
+  StreamForge at the path the media server uses, e.g.
+  `- /mnt/media:/data/media:ro` when Plex sees your films at `/data/media`.
+  Mount each drive this way to see several. Disks reported by Sonarr, Radarr
+  and the other *arr apps are listed too, so with those connected you often
+  need no mounts at all. StreamForge's own `/data` volume is hidden once a media
+  disk is found, and the card names any library folder it can't see.
 - **Storage forecast.** Usage is sampled hourly from Infinidisk, the host and
   Sonarr/Radarr; volumes seen by several of them are counted once. A forecast
   appears after a day of history.

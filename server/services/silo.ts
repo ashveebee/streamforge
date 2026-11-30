@@ -1214,3 +1214,8 @@ export async function createRequest(srv: JfServerTarget, who: SiloUserSession, o
   cache.delete(`silo:${srv.id}:reqdetail:`);
   return { id: r.id, state: r.state };
 }
+
+/** Library folders, as Silo sees them (for measuring their disks). */
+export async function libraryFolders(srv: JfServerTarget) {
+  return (await libraries(srv)).flatMap((l) => (l.paths ?? []).map((p) => ({ library: l.name, path: p })));
+}

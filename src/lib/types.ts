@@ -623,6 +623,22 @@ export interface PlaybackStats {
   topClients: { name: string; plays: number; hours: number }[];
 }
 
+export interface StorageVolumes {
+  volumes: {
+    id: string;
+    name: string;
+    mount?: string;
+    total: number;
+    used: number;
+    free: number;
+    usage: number;
+    source: 'library' | 'arr' | 'host';
+    libraries?: string[];
+  }[];
+  /** Library folders StreamForge can't see (not mounted into the container). */
+  unmounted: { library: string; path: string }[];
+}
+
 export interface StorageForecast {
   alertPercent: number;
   volumes: {

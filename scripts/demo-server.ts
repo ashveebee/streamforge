@@ -2057,6 +2057,19 @@ app.get('/api/storage/forecast', json(() => {
   };
   return { alertPercent: 90, volumes: [vol('inf:pool', 'Media pool', 48, 33.6, 61), vol('host:/mnt/downloads', '/mnt/downloads', 4, 1.1, 0), vol('host:/', '/', 1, 0.31, 2)] };
 }));
+app.get('/api/storage/volumes', json(() => {
+  const vol = (id: string, name: string, mount: string, totalTb: number, usedTb: number, source: 'library' | 'arr' | 'host', libraries?: string[]) => ({
+    id, name, mount, total: totalTb * TB, used: usedTb * TB, free: (totalTb - usedTb) * TB, usage: usedTb / totalTb, source, libraries,
+  });
+  return {
+    volumes: [
+      vol('lib:1', 'Movies · TV Shows', '/mnt/media/movies', 48, 33.6, 'library', ['Movies', 'TV Shows']),
+      vol('lib:2', 'Music', '/mnt/music', 8, 2.4, 'library', ['Music']),
+      vol('arr:sonarr:/downloads', '/downloads', 'Sonarr · /downloads', 4, 1.1, 'arr'),
+    ],
+    unmounted: [],
+  };
+}));
 app.put('/api/storage/alert', (_req, res) => res.json({ ok: true }));
 const notifications: NotificationsStatus = {
   channels: [
