@@ -92,6 +92,10 @@ const req: Messages['req'] = {
     loading: 'Suche nach Sehenswertem',
     off: 'Entdecken ist nicht eingerichtet',
     offHint: 'Ein Admin kann in Einstellungen → Anfragen einen kostenlosen TMDB-API-Schlüssel hinterlegen oder Seerr verbinden.',
+    offTitle: 'Anfragen sind aus',
+    offAdmin: 'Schalte StreamForge-Anfragen ein, damit Leute anfragen können, was sie hier finden. Anfragen gehen direkt an Sonarr und Radarr, mit Freigaben und Kontingenten.',
+    offMember: 'Du kannst stöbern, aber Anfragen sind noch nicht eingeschaltet. Bitte einen Admin, sie einzuschalten.',
+    offAction: 'StreamForge-Anfragen einschalten',
     rows: {
       trending: 'Diese Woche angesagt',
       'popular-movies': 'Beliebte Filme',

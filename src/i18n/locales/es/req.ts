@@ -92,6 +92,10 @@ const req: Messages['req'] = {
     loading: 'Buscando qué ver',
     off: 'Descubrir no está configurado',
     offHint: 'Un administrador puede añadir una clave gratuita de la API de TMDB en Ajustes → Solicitudes, o conectar Seerr.',
+    offTitle: 'Las solicitudes están desactivadas',
+    offAdmin: 'Activa las solicitudes de StreamForge para que la gente pueda pedir lo que encuentre aquí. Van directas a Sonarr y Radarr, con aprobaciones y cuotas.',
+    offMember: 'Puedes explorar, pero las solicitudes aún no están activadas. Pide a un administrador que las active.',
+    offAction: 'Activar solicitudes de StreamForge',
     rows: {
       trending: 'Tendencias de la semana',
       'popular-movies': 'Películas populares',

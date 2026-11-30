@@ -90,6 +90,10 @@ export default {
     loading: 'Finding things to watch',
     off: 'Discovery isn’t set up',
     offHint: 'An admin can add a free TMDB API key in Settings → Requests, or connect Seerr.',
+    offTitle: 'Requests are off',
+    offAdmin: 'Turn on StreamForge requests so people can ask for what they find here. Requests go straight to Sonarr and Radarr, with approvals and quotas.',
+    offMember: 'You can browse, but requests aren’t switched on yet. Ask an admin to turn them on.',
+    offAction: 'Turn on StreamForge requests',
     rows: {
       trending: 'Trending this week',
       'popular-movies': 'Popular movies',

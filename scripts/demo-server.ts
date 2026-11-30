@@ -1414,7 +1414,7 @@ app.get('/api/discover', (req, res, next) => {
   const only = demoType(req.query.type);
   if (!only) return next();
   const rows = Object.entries(DEMO_ROWS).map(([id, list]) => ({ id, page: 1, totalPages: 2, items: list.filter((t) => t.kind === only).map(demoItem) })).filter((r) => r.items.length);
-  res.json({ source: 'tmdb', rows, genres: { movie: demoGenres('movie'), tv: demoGenres('series') }, studios: DEMO_STUDIOS, canRequest: true });
+  res.json({ source: 'tmdb', rows, genres: { movie: demoGenres('movie'), tv: demoGenres('series') }, studios: DEMO_STUDIOS, canRequest: process.env.DEMO_REQUESTS !== 'off' });
 });
 app.get('/api/discover', json(() => ({
   source: 'tmdb',
@@ -1424,7 +1424,7 @@ app.get('/api/discover', json(() => ({
   studios: DEMO_STUDIOS,
   custom: demoRows.rows.map((c) => ({ ...c, items: rotate(MOVIES, 4).slice(0, 10).map(demoItem) })),
   recent: rotate(ALL, 5).slice(0, 10).map((t, i) => ({ ...demoItem(t, i), status: 'available' })),
-  canRequest: true,
+  canRequest: process.env.DEMO_REQUESTS !== 'off',
 })));
 app.get('/api/discover/row/:id', (req, res) => {
   const list = DEMO_ROWS[req.params.id] ?? [];

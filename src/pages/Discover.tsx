@@ -13,6 +13,7 @@ import { PageLoader } from '@/components/ui/Loader';
 import { ScrollRow } from '@/components/ui/ScrollRow';
 import { EmptyState, QueryState } from '@/components/ui/States';
 import { useServiceConfig } from '@/hooks/queries';
+import { useAuth } from '@/hooks/useAuth';
 import { useT } from '@/i18n';
 
 interface Row {
@@ -316,6 +317,27 @@ function FilterBar({ type, value, onChange, genres, onType }: { type: MediaType;
   );
 }
 
+/** No request system is on: Discover still browses, and admins get a nudge to switch StreamForge requests on. */
+function RequestsOffTip() {
+  const t = useT();
+  const { user } = useAuth();
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-brand/25 bg-brand/[0.06] px-4 py-3.5 sm:flex-row sm:items-center">
+      <Info className="size-5 shrink-0 text-brand" />
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium">{t('req.discover.offTitle')}</div>
+        <p className="text-xs text-ink-3">{user?.isAdmin ? t('req.discover.offAdmin') : t('req.discover.offMember')}</p>
+      </div>
+      {user?.isAdmin && (
+        <Link to="/settings/requests" className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl bg-brand px-3.5 text-[13px] font-medium text-white transition hover:brightness-110">
+          <Send className="size-4" />
+          {t('req.discover.offAction')}
+        </Link>
+      )}
+    </div>
+  );
+}
+
 export default function DiscoverPage() {
   const t = useT();
   const enabled = useServiceConfig().data?.discover !== false;
@@ -412,6 +434,7 @@ export default function DiscoverPage() {
                     </Button>
                   )}
                 </div>
+                {!d.canRequest && <RequestsOffTip />}
                 {hero && <Hero i={hero} canRequest={d.canRequest} />}
                 {d.because && <RowCard title={t('req.discover.because', { title: d.because.title })} items={d.because.items} canRequest={d.canRequest} />}
                 {d.recent && d.recent.length > 0 && <RowCard title={t('more.discover.recent')} items={d.recent} canRequest={false} />}
