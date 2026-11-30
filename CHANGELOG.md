@@ -9,10 +9,8 @@
 * **accounts:** let StreamForge accounts browse studios and networks on Discover ([ad8b716](https://github.com/ashveebee/streamforge/commit/ad8b7169eb949340b13afca9186f44173b365d25))
 * **accounts:** StreamForge accounts for people without a media server account (server) ([e9e7acb](https://github.com/ashveebee/streamforge/commit/e9e7acbdf21c6345c321bcfb94b04a50cdb79be3))
 * app settings live in Settings; setup asks how requests work; request fixes ([16f3acb](https://github.com/ashveebee/streamforge/commit/16f3acb4bf86db5532d3d57f897f4d1c40d549a5))
-* Configure apps — change your apps' settings with preview and undo ([d0d59ba](https://github.com/ashveebee/streamforge/commit/d0d59ba7a23aa5e7290367d205169e9e5784b20f))
 * **configure:** Configure apps page ([823bb07](https://github.com/ashveebee/streamforge/commit/823bb07ae729d90072e291c1ee2749581ef5a1ec))
 * **configure:** engine and adapters for changing apps' settings ([09fffef](https://github.com/ashveebee/streamforge/commit/09fffeffcbc60e5afe4aa8e2f4676324a115aa6d))
-* Discover page (TMDB or Seerr) ([ecdae46](https://github.com/ashveebee/streamforge/commit/ecdae46b979d5fbda4abcad5b0b8e3fe428b076d))
 * **discover:** a tip to turn on StreamForge requests when requests are off ([d5a9afb](https://github.com/ashveebee/streamforge/commit/d5a9afbd09a4ca7f67f885c012faf886731c7d35))
 * **discover:** Discover page with TMDB or Seerr ([e815724](https://github.com/ashveebee/streamforge/commit/e8157240bc8a3bf45458f00f3d1924ce41232fea))
 * **discover:** studios, TV networks and a movies/series switch ([2559ff1](https://github.com/ashveebee/streamforge/commit/2559ff1bc274bb59b3321cc182174670f922ab9c))
@@ -27,14 +25,9 @@
 * **requests:** StreamForge requests switch on and off like a service ([6c7564f](https://github.com/ashveebee/streamforge/commit/6c7564fe4fc8dc6804ddbf9bcd6343e52ff47f65))
 * **requests:** StreamForge's own request system (server) ([45d6fc0](https://github.com/ashveebee/streamforge/commit/45d6fc0d380b85a138efc1dda669b89a53ddf619))
 * **requests:** the same Requests and Problems pages for Seerr ([7de904c](https://github.com/ashveebee/streamforge/commit/7de904ca39ed0f38f5bc356dfd99cda1bca7e861))
-* **resources:** show GPU load and VRAM in System resources ([c8c7054](https://github.com/ashveebee/streamforge/commit/c8c70543bcbf74c7cbc56698fc5df95863fa4b51))
 * **resources:** show GPU load and VRAM in System resources ([84458a7](https://github.com/ashveebee/streamforge/commit/84458a79c97daf031741e3e476f20c25006a77b6)), closes [#50](https://github.com/ashveebee/streamforge/issues/50)
-* Settings pages, one request system at a time, and a shorter menu ([69dbc5b](https://github.com/ashveebee/streamforge/commit/69dbc5bb2b0c6ef4a7ac6f3d31ea7f9f7eaef96a))
 * **settings:** StreamForge requests first, as one card with TMDB and the apps API ([e501238](https://github.com/ashveebee/streamforge/commit/e5012381c3215eaee5f2ba3ec1fdba9d9b66fe18))
-* **storage:** show the disks behind your media libraries ([a1e3377](https://github.com/ashveebee/streamforge/commit/a1e337749b51591fee9dcf1c3aa4b9cc8d5d9a54))
 * **storage:** show the disks behind your media libraries ([173efd2](https://github.com/ashveebee/streamforge/commit/173efd232ff7536227982d14b9d4e3420143bed5)), closes [#52](https://github.com/ashveebee/streamforge/issues/52)
-* StreamForge accounts for people without a media server account ([ef1fa64](https://github.com/ashveebee/streamforge/commit/ef1fa6408bbd2fdd06bee2d552c1ae28cd92a57a))
-* StreamForge's own request system ([63dfd16](https://github.com/ashveebee/streamforge/commit/63dfd164a0d16566d4e5b0805f8653b763bbc545))
 
 
 ### Bug Fixes
