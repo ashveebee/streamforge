@@ -11,6 +11,7 @@ import * as plex from './plex.js';
 import * as silo from './silo.js';
 import { creatorName, musicLibrary } from './music.js';
 import { seerr, seerrUserFor } from './seerr.js';
+import { openRequestKeys } from './requests.js';
 import { requestSource } from './requestSource.js';
 
 /*
@@ -250,7 +251,14 @@ export async function search(ctx: JfCtx, q: string, can: (area: string) => boole
   const siReq = source === 'silo' ? mainSilo() : undefined;
   if (siReq && (canRequest || can('seerr'))) jobs.discover = settle('Silo requests')(silo.searchRequestable(siReq, q, PER_SOURCE * 2));
   else if (source === 'seerr' && (canRequest || can('seerr'))) jobs.discover = settle('Seerr')(seerrHits(q));
-  else if (isAdmin) {
+  else if (source === 'streamforge' && canRequest) {
+    // StreamForge's own requests: Sonarr/Radarr's lookup, marked with what's already requested.
+    const inst = [arrInstance('radarr'), arrInstance('sonarr')].filter(Boolean) as ArrInstance[];
+    const open = openRequestKeys();
+    jobs.discover = Promise.all(inst.map((i) => settle(`${i.name} lookup`)(lookupHits(i, q)))).then((l) =>
+      l.flat().map((h) => (h.status === 'none' && h.tmdbId && open.has(`${h.mediaType}:${h.tmdbId}`) ? { ...h, status: 'requested' } : h)),
+    );
+  } else if (isAdmin) {
     const inst = [arrInstance('radarr'), arrInstance('sonarr')].filter(Boolean) as ArrInstance[];
     jobs.discover = Promise.all(inst.map((i) => settle(`${i.name} lookup`)(lookupHits(i, q)))).then((l) => l.flat());
   }

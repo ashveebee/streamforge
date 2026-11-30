@@ -167,6 +167,8 @@ export interface MediaDetails {
   requests: { id: number; status: string; requestedBy: string; createdAt: string; is4k: boolean; seasons: number[] }[];
   can: { request: boolean; add: boolean; search: boolean; approve: boolean };
   sources: { seerr: boolean; jellyfin: boolean };
+  tvdbId?: number;
+  requestSource?: 'seerr' | 'silo' | 'streamforge';
   /** More like this: TMDb recommendations from Silo or Seerr. */
   similar?: SimilarTitle[];
 }

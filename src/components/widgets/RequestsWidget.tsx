@@ -1,4 +1,6 @@
-import { Check, Inbox, LoaderCircle, X } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Inbox, LoaderCircle, SlidersHorizontal, X } from 'lucide-react';
+import { ApproveWithDialog } from '@/components/media/RequestChoices';
 import { useDecideRequest, useSeerr, useServiceConfig } from '@/hooks/queries';
 import { useAuth } from '@/hooks/useAuth';
 import { relative } from '@/lib/format';
@@ -30,9 +32,13 @@ export function requestStatusLabel(status: string) {
 
 /** Approve / decline buttons for a pending request (admins only). */
 export function RequestDecision({ r, compact }: { r: SeerrRequest; compact?: boolean }) {
+  const [choosing, setChoosing] = useState(false);
   const { user } = useAuth();
   const decide = useDecideRequest();
-  if (!user?.isAdmin || r.status !== 'pending') return null;
+  // StreamForge's own requests that failed to send can be sent again.
+  const own = useServiceConfig().data?.requests === 'streamforge';
+  const retry = r.status === 'failed' && own;
+  if (!user?.isAdmin || (r.status !== 'pending' && !retry)) return null;
   const busy = decide.isPending;
   const btn = 'inline-flex items-center gap-1 rounded-lg border text-[11px] font-medium transition disabled:opacity-50';
   const size = compact ? 'size-7 justify-center' : 'h-7 px-2';
@@ -46,9 +52,9 @@ export function RequestDecision({ r, compact }: { r: SeerrRequest; compact?: boo
             type="button"
             className={cn(btn, size, 'border-ok/30 bg-ok/10 text-ok hover:bg-ok/20')}
             onClick={() => decide.mutate({ id: r.id, decision: 'approve' })}
-            aria-label={t('widgets.requests.approveTitle', { title: r.title })}
+            aria-label={retry ? t('req.retryTitle', { title: r.title }) : t('widgets.requests.approveTitle', { title: r.title })}
           >
-            <Check className="size-3.5" />{!compact && t('widgets.requests.approve')}
+            <Check className="size-3.5" />{!compact && (retry ? t('req.retry') : t('widgets.requests.approve'))}
           </button>
           <button
             type="button"
@@ -60,6 +66,19 @@ export function RequestDecision({ r, compact }: { r: SeerrRequest; compact?: boo
           </button>
         </>
       )}
+      {own && !busy && (
+        <button
+          type="button"
+          className={cn(btn, size, 'border-line-strong text-ink-3 hover:bg-white/[0.06] hover:text-ink')}
+          onClick={() => setChoosing(true)}
+          aria-label={t('req.approve.title', { title: r.title })}
+          title={t('req.approve.title', { title: r.title })}
+        >
+          <SlidersHorizontal className="size-3.5" />
+          {!compact && t('req.approve.change')}
+        </button>
+      )}
+      {choosing && <ApproveWithDialog r={r} onClose={() => setChoosing(false)} />}
       {decide.isError && <span className="text-[11px] text-bad">{t('widgets.requests.failed')}</span>}
     </div>
   );
@@ -92,6 +111,7 @@ function Delivery({ d }: { d: NonNullable<SeerrRequest['delivery']> }) {
 
 export function RequestRow({ r }: { r: SeerrRequest }) {
   const { user } = useAuth();
+  const own = useServiceConfig().data?.requests === 'streamforge';
   return (
     <li className="flex items-center gap-3 py-2">
       <TitleLink to={r.tmdbId ? `/media/${r.type}/${r.tmdbId}` : undefined} className="shrink-0">
@@ -103,12 +123,13 @@ export function RequestRow({ r }: { r: SeerrRequest }) {
         </TitleLink>
         <div className="truncate text-[11px] text-ink-3">
           {r.type === 'tv' ? `${t('me.series')}${r.seasons.length ? ` · S${r.seasons.join(', S')}` : ''}` : t('me.movie')}
-          {r.is4k && ' · 4K'} · {r.requestedBy}
+          {r.is4k && ' · 4K'}
+          {r.profile && ` · ${r.profile}`} · {r.requestedBy}
         </div>
         <div className="text-[11px] text-ink-4">{relative(r.createdAt)}</div>
         {r.delivery && r.mediaStatus !== 'available' && <Delivery d={r.delivery} />}
       </div>
-      {r.status === 'pending' && user?.isAdmin ? (
+      {(r.status === 'pending' || (r.status === 'failed' && own)) && user?.isAdmin ? (
         <RequestDecision r={r} compact />
       ) : (
         <span className={cn('shrink-0 rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold capitalize', REQUEST_TONE[r.status])}>
@@ -121,10 +142,11 @@ export function RequestRow({ r }: { r: SeerrRequest }) {
 
 export function RequestsWidget() {
   const q = useSeerr();
-  const silo = useServiceConfig().data?.requests === 'silo';
+  const source = useServiceConfig().data?.requests;
+  const silo = source === 'silo';
   return (
     <Card className="h-full">
-      <CardHeader icon={Inbox} accent={silo ? 'var(--color-silo)' : 'var(--color-seerr)'} title={t('dashboard.widgets.requests')} subtitle={silo ? 'Silo' : 'Seerr'} />
+      <CardHeader icon={Inbox} accent={silo ? 'var(--color-silo)' : source === 'streamforge' ? 'var(--color-brand)' : 'var(--color-seerr)'} title={t('dashboard.widgets.requests')} subtitle={silo ? 'Silo' : source === 'streamforge' ? 'StreamForge' : 'Seerr'} />
       <CardBody>
         <QueryState query={q} skeleton={<SkeletonRows rows={4} />}>
           {(d) => (

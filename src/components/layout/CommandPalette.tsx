@@ -97,7 +97,7 @@ function DiscoverActions({ hit, canRequest, canAdd, trigger }: { hit: SearchHit;
   const request = useRequestMedia();
   const add = useAddMedia();
   const busy = request.isPending || add.isPending;
-  const doRequest = () => request.mutate({ mediaType: hit.mediaType!, tmdbId: hit.tmdbId!, title: hit.title });
+  const doRequest = () => request.mutate({ mediaType: hit.mediaType!, tmdbId: hit.tmdbId!, tvdbId: hit.tvdbId, title: hit.title });
   // Enter on the row requests it (or adds it, without Seerr).
   useEffect(() => {
     if (!trigger || busy || request.isSuccess || add.isSuccess || !requestable(hit)) return;
@@ -334,7 +334,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               <span><kbd className="font-sans">↑↓</kbd> {t('palette.hintMove')}</span>
               <span><kbd className="font-sans">↵</kbd> {t('palette.hintOpen')}</span>
               {d?.canRequest && <span className="hidden sm:inline"><kbd className="font-sans">⇧↵</kbd> {t('palette.hintRequest')}</span>}
-              <span className="ml-auto">{t(d?.canRequest ? (cfgRequests === 'silo' ? 'palette.searchesSilo' : 'palette.searchesSeerr') : 'palette.searches', { server: main.name })}</span>
+              <span className="ml-auto">{t(d?.canRequest ? (cfgRequests === 'silo' ? 'palette.searchesSilo' : cfgRequests === 'streamforge' ? 'palette.searches' : 'palette.searchesSeerr') : 'palette.searches', { server: main.name })}</span>
             </div>
           </motion.div>
         </motion.div>

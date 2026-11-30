@@ -381,6 +381,12 @@ export interface SeerrRequest {
   modifiedBy?: string;
   createdAt: string;
   tmdbId?: number;
+  /** StreamForge's own requests: why it was declined. */
+  reason?: string;
+  /** StreamForge's own requests: the quality profile chosen for it, and where it goes. */
+  profile?: string;
+  profileId?: number;
+  instance?: string;
 }
 
 export interface SeerrOverview {
@@ -575,7 +581,7 @@ export interface AutoImportStatus {
 
 /* ------------------------------ notifications ----------------------------- */
 
-export type NotifyEvent = 'service_down' | 'service_up' | 'disk_low' | 'import_done' | 'import_failed' | 'download_removed' | 'request_pending' | 'playback_alert' | 'weekly_digest' | 'rule' | 'update_available' | 'kometa_error' | 'kometa_run';
+export type NotifyEvent = 'service_down' | 'service_up' | 'disk_low' | 'import_done' | 'import_failed' | 'download_removed' | 'request_pending' | 'request_available' | 'playback_alert' | 'weekly_digest' | 'rule' | 'update_available' | 'kometa_error' | 'kometa_run';
 export type ChannelType = 'discord' | 'ntfy' | 'pushover' | 'webhook' | 'webpush';
 
 export interface NotifyChannel {

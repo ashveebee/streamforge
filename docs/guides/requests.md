@@ -1,0 +1,151 @@
+# Requests
+
+StreamForge can handle requests itself: people ask for movies and series, an
+admin approves them (or they're approved straight away), StreamForge adds them
+to Sonarr or Radarr, and it tells the person who asked once the files are
+there. You don't need Seerr, though StreamForge still works with Seerr, and
+with Silo's own requests, if you prefer those.
+
+## Turn it on
+
+Go to **Settings → Services → Requests → StreamForge requests**. **Use
+StreamForge's own requests** has three choices:
+
+| Choice | What happens |
+| --- | --- |
+| **When Seerr isn't connected** (default) | On when there's no Seerr, as long as Sonarr or Radarr is connected |
+| **Always, instead of Seerr** | On even with Seerr connected. Seerr keeps working on its own, but StreamForge's Request buttons, Requests page and approvals use StreamForge |
+| **Never** | Off. Requests go to Seerr when it's connected |
+
+When Silo is your media server and its own requests are on, Silo's requests
+come first.
+
+Once it's on, **Requests** moves into the main menu, with a count of requests
+waiting for approval.
+
+Members (people who aren't admins) need the **Requests** page turned on in
+**Settings → Access** to make requests.
+
+## Asking for something
+
+- **Search** (⌘K or `/`): titles you don't have yet show a **Request** button.
+  Series requested this way get every missing season.
+- **A title's page:** **Request** opens a short form. For a series, tick the
+  seasons you want; seasons that are already available or requested can't be
+  picked. **Request in 4K** appears when 4K requests are allowed for you. The
+  form also shows how much of your quota is left.
+
+A title that's already available, already wanted in Sonarr or Radarr, or
+already requested can't be requested again, so nobody asks twice.
+
+## Approving
+
+Waiting requests are listed on the **Requests** page and the dashboard's
+Requests widget, with **Approve** and **Decline**. Admins can also be alerted:
+subscribe a channel to **New request to approve** in **Settings →
+Notifications**.
+
+**Approve straight away for** skips the wait for:
+
+- **Admins only** (default): an admin's own requests.
+- **Admins and trusted people**: also the people you mark as trusted.
+- **Everyone**: every request.
+
+**Trusted people** is a list of everyone who has watched or requested
+something. Trusted people also skip quotas.
+
+### Choosing the quality profile
+
+Like Seerr, a request can say where it goes and in what quality:
+
+- **When requesting**, people allowed to choose see **Where it goes and in
+  what quality** in the request form: the Sonarr or Radarr **instance** (when
+  you have more than one), the **quality profile** (for example HD-1080p or
+  Ultra-HD) and the **root folder**, starting on that instance's defaults.
+  Who can choose is set under **Who can choose the quality profile**: admins
+  only (default), admins and trusted people, or everyone.
+- **When approving**, admins can click **Change** on a waiting request to pick
+  a different instance, profile or folder, then approve.
+
+The chosen profile is shown next to each request. Requests without a choice
+use the profile and root folder last used for that instance.
+
+### What approving does
+
+StreamForge adds the title to Sonarr or Radarr with the quality profile and
+root folder last used for that instance (the same ones the **Add to Radarr**
+dialog remembers), and starts a search:
+
+- **Movies** are added monitored, or monitored and searched for again if
+  they're already in Radarr.
+- **Series** are added with **only the requested seasons monitored**, so
+  asking for season 2 doesn't download seasons 1 to 9. If the series is
+  already in Sonarr, those seasons are switched on and searched for.
+
+If Sonarr or Radarr refuses (a missing root folder, for example), the request
+is marked **Failed** with the reason, and **Retry** sends it again.
+
+## Following it until it's ready
+
+Every two minutes StreamForge checks approved requests:
+
+- **While downloading:** the Requests page and the person's own page show
+  progress from Sonarr or Radarr's queue: queued, downloading with percent and
+  time left, importing, or what's wrong if it's stuck.
+- **When the files are there** (a movie's file, or every aired episode of the
+  requested seasons), the request becomes **Available**. The person who asked
+  gets a notification on every device where they turned it on. Admins can
+  subscribe a channel to **A request is ready to watch**.
+
+People turn notifications on from **Request → Tell me when it's ready**, or on
+their own page (click your name) under **My requests**. These are personal:
+each person only hears about their own requests, including if one is
+declined. Notifications need HTTPS, and on iPhone
+StreamForge must be added to the Home Screen first.
+
+People can also **cancel** their own requests while they're still waiting.
+
+## Quotas
+
+Under **Quotas**, set how many **movies** and how many **seasons of series**
+each person can request **every N days**. 0 means no limit. Declined and
+failed requests don't count. Admins and trusted people have no quota.
+
+## 4K
+
+To take 4K requests, add your 4K Radarr or Sonarr as an extra instance
+(**Settings → Services**, under Radarr or Sonarr), then:
+
+1. Under **Where requests go**, pick it for **4K movies** or **4K series**.
+2. Under **Who can ask for 4K**, choose who gets the **Request in 4K** switch.
+
+A 4K request is separate from a normal one, so the same title can be asked
+for in both.
+
+**Where requests go** also chooses which instance normal requests use, if you
+have more than one.
+
+## Moving over from Seerr
+
+With Seerr connected, **Import from Seerr** copies every Seerr request into
+StreamForge, with who asked, when, which seasons, 4K, and how far it got
+(waiting, approved, declined, failed or available). People are matched by
+their Jellyfin user or Plex account, so imported requests show up on their
+own page.
+
+Seerr isn't changed, and running the import again skips requests already
+imported. A gentle way to switch:
+
+1. Import, so the history carries over.
+2. Set **Use StreamForge's own requests** to **Always, instead of Seerr**.
+3. Keep Seerr running for a while if people still use its link, then remove it
+   when you're ready.
+
+## Good to know
+
+- **No TMDB key needed:** titles, posters and seasons come from Sonarr and
+  Radarr's own lookup.
+- **Every approval, decline, cancellation, import and settings change** goes
+  in the audit log.
+- **Not yet:** discovery pages (trending and popular), issue reports, and Plex
+  watchlist requests. Seerr still does those.

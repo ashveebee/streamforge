@@ -46,6 +46,7 @@ import {
 } from '@/hooks/useMedia';
 import { useRequestMedia } from '@/hooks/useSearch';
 import { AddToArrDialog } from '@/components/media/AddToArrDialog';
+import { RequestDialog } from '@/components/media/RequestDialog';
 import { bytes, dayLabel, relative } from '@/lib/format';
 import { History as HistoryIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -223,6 +224,10 @@ function allCopies(d: Details): { files: MediaFile[]; subtitle?: string } {
 function Actions({ d }: { d: Details }) {
   const request = useRequestMedia();
   const [adding, setAdding] = useState(false);
+  // StreamForge's own requests ask which seasons, and 4K where allowed.
+  const [asking, setAsking] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const own = d.requestSource === 'streamforge';
   const [added, setAdded] = useState(false);
   const refresh = useInvalidateMedia();
   const done = () => refresh(d.type, d.tmdbId);
@@ -235,9 +240,13 @@ function Actions({ d }: { d: Details }) {
       )}
       <PlayOnServer d={d} />
       {d.can.request && (
-        <Button variant="primary" disabled={request.isPending || request.isSuccess} onClick={() => request.mutate({ mediaType: d.type, tmdbId: d.tmdbId, title: d.title }, { onSuccess: done })}>
-          {request.isPending ? <LoaderCircle className="size-4 animate-spin" /> : request.isSuccess ? <Check className="size-4" /> : <Send className="size-4" />}
-          {request.isSuccess ? (
+        <Button
+          variant="primary"
+          disabled={request.isPending || request.isSuccess || asked}
+          onClick={() => (own ? setAsking(true) : request.mutate({ mediaType: d.type, tmdbId: d.tmdbId, tvdbId: d.tvdbId, title: d.title }, { onSuccess: done }))}
+        >
+          {request.isPending ? <LoaderCircle className="size-4 animate-spin" /> : request.isSuccess || asked ? <Check className="size-4" /> : <Send className="size-4" />}
+          {request.isSuccess || asked ? (
             t('palette.requested')
           ) : partial ? (
             <>
@@ -254,6 +263,16 @@ function Actions({ d }: { d: Details }) {
           {added ? <Check className="size-4" /> : <Plus className="size-4" />}
           {added ? t('media.added') : t('media.addTo', { app: d.type === 'tv' ? 'Sonarr' : 'Radarr' })}
         </Button>
+      )}
+      {asking && (
+        <RequestDialog
+          d={d}
+          onClose={() => setAsking(false)}
+          onDone={() => {
+            setAsked(true);
+            done();
+          }}
+        />
       )}
       {adding && (
         <AddToArrDialog
@@ -516,11 +535,12 @@ function InYourApps({ d }: { d: Details }) {
 function Requests({ d }: { d: Details }) {
   const decide = useDecideRequest();
   const refresh = useInvalidateMedia();
-  const silo = useServiceConfig().data?.requests === 'silo';
+  const source = useServiceConfig().data?.requests;
+  const silo = source === 'silo';
   if (!d.requests.length) return null;
   return (
     <Card>
-      <CardHeader icon={Inbox} accent={silo ? 'var(--color-silo)' : 'var(--color-seerr)'} title={t('nav.requests')} subtitle={t('media.from', { server: silo ? 'Silo' : 'Seerr' })} />
+      <CardHeader icon={Inbox} accent={silo ? 'var(--color-silo)' : source === 'streamforge' ? 'var(--color-brand)' : 'var(--color-seerr)'} title={t('nav.requests')} subtitle={t('media.from', { server: silo ? 'Silo' : source === 'streamforge' ? 'StreamForge' : 'Seerr' })} />
       <CardBody>
         <ul className="divide-y divide-line">
           {d.requests.map((r) => (

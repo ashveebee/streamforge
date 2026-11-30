@@ -1,5 +1,7 @@
-import { Clock, History, Inbox, LaptopMinimal, ListVideo, LoaderCircle, LogOut, PlayCircle, Repeat, SkipForward } from 'lucide-react';
-import { useMainServer } from '@/hooks/queries';
+import { Bell, Clock, History, Inbox, LaptopMinimal, ListVideo, LoaderCircle, LogOut, PlayCircle, Repeat, SkipForward } from 'lucide-react';
+import { useMainServer, useServiceConfig } from '@/hooks/queries';
+import { useCancelRequest, useMyRequestOptions, usePersonalPush } from '@/lib/requests';
+import { Switch } from '@/components/ui/Switch';
 import { useAuth } from '@/hooks/useAuth';
 import { useEndSession, useMe, useMyRequests, useMySessions, type MeCard } from '@/hooks/useMe';
 import { jfImage, jfUserImage } from '@/lib/api';
@@ -81,6 +83,52 @@ function Devices() {
   );
 }
 
+/** With StreamForge's own requests: what's left of the quota, and being told on this device when a request is ready. */
+function OwnRequestsBar() {
+  const t = useT();
+  const own = useServiceConfig().data?.requests === 'streamforge';
+  const opts = useMyRequestOptions(own);
+  const push = usePersonalPush();
+  if (!own) return null;
+  const q = opts.data?.quota;
+  const left = (p?: { used: number; limit: number }) => (!p?.limit ? t('req.me.unlimited') : String(Math.max(0, p.limit - p.used)));
+  return (
+    <div className="mb-3 space-y-2">
+      {push.supported.ok && (
+        <div className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5">
+          <Bell className="size-4 shrink-0 text-ink-3" />
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-medium">{t('req.me.notifyTitle')}</div>
+            <div className="text-[11px] text-ink-4">{t('req.me.notifyHint')}</div>
+          </div>
+          <Switch checked={push.on} disabled={push.toggle.isPending} onChange={(v) => push.toggle.mutate(v)} label={t('req.me.notifyTitle')} />
+        </div>
+      )}
+      {q && !q.exempt && (q.movies.limit > 0 || q.seasons.limit > 0) && (
+        <p className="text-[11px] text-ink-4">{t('req.me.quota', { movies: left(q.movies), seasons: left(q.seasons), days: q.days })}</p>
+      )}
+    </div>
+  );
+}
+
+function CancelRequest({ r }: { r: { id: number | string; title: string; status: string } }) {
+  const t = useT();
+  const own = useServiceConfig().data?.requests === 'streamforge';
+  const cancel = useCancelRequest();
+  if (!own || r.status !== 'pending') return null;
+  return (
+    <button
+      type="button"
+      disabled={cancel.isPending}
+      onClick={() => confirm(t('req.me.confirmCancel', { title: r.title })) && cancel.mutate(r.id)}
+      className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-ink-4 transition hover:bg-bad/10 hover:text-bad disabled:opacity-50"
+      title={cancel.isError ? (cancel.error as Error).message : undefined}
+    >
+      {t('req.me.cancel')}
+    </button>
+  );
+}
+
 export default function MePage() {
   const { user } = useAuth();
   const t = useT();
@@ -118,6 +166,7 @@ export default function MePage() {
                 <Card>
                   <CardHeader icon={Inbox} accent="var(--color-seerr)" title={t('me.myRequests')} subtitle={t('me.requestsTip')} />
                   <CardBody>
+                    <OwnRequestsBar />
                     {!reqs.data ? (
                       <SkeletonRows rows={3} />
                     ) : !reqs.data.linked ? (
@@ -133,7 +182,8 @@ export default function MePage() {
                               <TitleLink to={r.tmdbId ? `/media/${r.type}/${r.tmdbId}` : undefined} className="block truncate text-[13px] font-medium">{r.title} {r.year ? <span className="font-normal text-ink-4">({r.year})</span> : null}</TitleLink>
                               <div className="text-[11px] text-ink-4">{r.type === 'tv' ? t('me.series') : t('me.movie')} · {t('me.requestedWhen', { when: relative(r.createdAt) })}</div>
                             </div>
-                            <span className={cn('shrink-0 rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold capitalize', REQUEST_TONE[r.status])}>
+                            <CancelRequest r={r} />
+                            <span className={cn('shrink-0 rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold capitalize', REQUEST_TONE[r.status])} title={r.reason ? t('req.me.reason', { reason: r.reason }) : undefined}>
                               {requestStatusLabel(r.status === 'approved' && r.mediaStatus === 'available' ? 'available' : r.status === 'approved' ? r.mediaStatus : r.status)}
                             </span>
                           </li>

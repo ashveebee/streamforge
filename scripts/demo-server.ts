@@ -51,6 +51,8 @@ const SINGLE = true;
 // DEMO_APPS=1 shows setup step 2 ("Set up your apps") partway through.
 const APPS_SETUP = process.env.DEMO_APPS === '1';
 const APPS_CONNECTED = new Set<ServiceId>(['jellyfin', 'sonarr', 'seerr']);
+// DEMO_REQUESTS=own uses StreamForge's own requests instead of Seerr.
+const OWN_REQUESTS = process.env.DEMO_REQUESTS === 'own';
 const START = Date.now();
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -1069,7 +1071,7 @@ app.get('/api/config', json(() => ({
       ],
   mainServer: MAIN_KIND ?? 'jellyfin',
   // With Silo, requests go through Silo's own request system.
-  requests: SILO ? 'silo' : 'seerr',
+  requests: SILO ? 'silo' : OWN_REQUESTS ? 'streamforge' : 'seerr',
   kometa: true,
   access: null,
   downloadClients: true,
@@ -1308,7 +1310,73 @@ app.get('/api/radarr/overview', (req, res) => {
   res.set('Cache-Control', 'no-store').json({ ...d, queue: { total: items.length, items } });
 });
 app.get('/api/prowlarr/overview', json(prowlarr));
-app.get('/api/seerr/overview', json(seerr));
+app.get('/api/seerr/overview', json(() => (OWN_REQUESTS ? ownOverview() : seerr())));
+
+/* StreamForge's own requests (DEMO_REQUESTS=own): the same requests, followed through Sonarr/Radarr. */
+function withDelivery<T extends { status: string; type: string; mediaStatus: string }>(r: T, i: number) {
+  if (i % 3 === 0) Object.assign(r, { profile: r.type === 'tv' ? 'HD-1080p' : i % 2 ? 'Ultra-HD' : 'HD-1080p' });
+  if (r.status !== 'approved' || r.mediaStatus === 'available') return r;
+  const phases = [
+    { phase: 'downloading', percent: 64, eta: ahead(38 * MIN) },
+    { phase: 'queued' },
+    { phase: 'importing', percent: 100 },
+    { phase: 'downloading', percent: 12, eta: ahead(3 * HOUR) },
+  ];
+  return { ...r, mediaStatus: 'processing', delivery: { ...phases[i % phases.length], server: r.type === 'tv' ? 'Sonarr' : 'Radarr' } };
+}
+function ownOverview() {
+  const d = seerr();
+  return { ...d, recent: d.recent.map(withDelivery), pending: d.pending };
+}
+const ownSettings = {
+  mode: 'auto' as 'auto' | 'on' | 'off',
+  autoApprove: 'trusted' as string,
+  allow4k: 'trusted' as string,
+  trusted: ['u-maya'] as string[],
+  quota: { movies: 5, seasons: 6, days: 7 },
+  routing: { radarr4k: 'radarr-4k' } as Record<string, string | undefined>,
+  chooseOptions: 'admins' as string,
+};
+app.get('/api/requests/options', (req, res) => {
+  const tv = req.query.type === 'tv';
+  const four = req.query.is4k === 'true' || req.query.instance === 'radarr-4k';
+  res.json({
+    instances: tv ? [{ id: 'sonarr', name: 'Sonarr' }] : [{ id: 'radarr', name: 'Radarr' }, { id: 'radarr-4k', name: '4K' }],
+    instance: tv ? 'sonarr' : four ? 'radarr-4k' : 'radarr',
+    profiles: four ? [{ id: 2, name: 'Ultra-HD' }] : [{ id: 1, name: 'HD-1080p' }, { id: 2, name: 'Ultra-HD' }, { id: 3, name: 'Any' }, { id: 4, name: 'HD-720p' }],
+    roots: tv ? [{ path: '/data/media/tv', freeSpace: 3.1 * TB, accessible: true }, { path: '/data/media/anime', freeSpace: 3.1 * TB, accessible: true }] : four ? [{ path: '/data/media/movies-4k', freeSpace: 1.2 * TB, accessible: true }] : [{ path: '/data/media/movies', freeSpace: 3.1 * TB, accessible: true }, { path: '/data/media/kids', freeSpace: 3.1 * TB, accessible: true }],
+    defaults: { profileId: four ? 2 : 1, rootFolder: tv ? '/data/media/tv' : four ? '/data/media/movies-4k' : '/data/media/movies' },
+  });
+});
+const ownView = () => ({
+  settings: ownSettings,
+  source: OWN_REQUESTS ? 'streamforge' : 'seerr',
+  seerr: true,
+  instances: [
+    { id: 'sonarr', kind: 'sonarr', name: 'Sonarr', primary: true },
+    { id: 'radarr', kind: 'radarr', name: 'Radarr', primary: true },
+    { id: 'radarr-4k', kind: 'radarr', name: '4K', primary: false },
+  ],
+  people: [
+    { id: 'u-alex', name: 'Alex' },
+    { id: 'u-jordan', name: 'Jordan' },
+    { id: 'u-leo', name: 'Leo' },
+    { id: 'u-maya', name: 'Maya' },
+    { id: 'u-priya', name: 'Priya' },
+    { id: 'u-sam', name: 'Sam' },
+  ],
+  count: 48,
+});
+app.get('/api/requests/settings', json(ownView));
+app.put('/api/requests/settings', (req, res) => {
+  Object.assign(ownSettings, req.body);
+  res.json(ownView());
+});
+app.post('/api/requests/import-seerr', json(() => ({ added: 41, skipped: 0, total: 41 })));
+app.get('/api/requests/me', json(() => (OWN_REQUESTS ? { source: 'streamforge', own: true, quota: { exempt: true, days: 7, movies: { used: 1, limit: 0 }, seasons: { used: 2, limit: 0 } }, can4k: { movie: true, tv: false }, canChoose: true, pushDevices: 1 } : { source: 'seerr', own: false })));
+app.get('/api/requests/push-key', json(() => ({ publicKey: 'BDemoDemoDemo' })));
+app.post('/api/requests/push/:action', json(() => ({ subscribed: true, devices: 1 })));
+app.post('/api/requests/:id/cancel', json(() => ({ ok: true })));
 app.get('/api/infinidisk/overview', json(infinidisk));
 
 /* ------------------------- newer features (demo) ------------------------- */
@@ -1509,7 +1577,7 @@ app.get('/api/me/overview', json(() => ({
   month: { plays: 46, watchedMs: 38 * HOUR },
   requestsAvailable: true,
 })));
-app.get('/api/me/requests', json(() => ({ linked: true, requests: seerr().recent.slice(0, 5) })));
+app.get('/api/me/requests', json(() => ({ linked: true, requests: (OWN_REQUESTS ? ownOverview() : seerr()).recent.slice(0, 5) })));
 app.get('/api/digest', json(() => ({
   from: iso(7 * DAY),
   to: iso(0),
@@ -1910,6 +1978,8 @@ app.get('/api/media/:type/:id', (req, res) => {
     requests: pending.map((q) => ({ id: q.id, status: q.status, requestedBy: q.requestedBy, createdAt: q.createdAt, is4k: q.is4k, seasons: q.seasons })),
     can: { request: !inLib || (tv && seasons!.some((x) => x.status !== 'available')), add: !inLib, search: inLib, approve: true },
     sources: { seerr: true, jellyfin: inLib },
+    requestSource: OWN_REQUESTS ? 'streamforge' : 'seerr',
+    tvdbId: tv ? 70_000 + tmdbOf(t.title) : undefined,
     // More like this: other demo titles, some in the library and one requested.
     similar: OSCAR_TITLES.filter((x) => x !== t.title)
       .slice(0, 10)
@@ -1947,7 +2017,7 @@ app.get('/api/media/:type/:id', (req, res) => {
   });
 });
 app.post('/api/media/search', (_req, res) => res.json({ ok: true, instance: 'Radarr' }));
-app.post('/api/search/request', (_req, res) => res.json({ ok: true, asSelf: true }));
+app.post('/api/search/request', (_req, res) => res.json({ ok: true, asSelf: true, status: OWN_REQUESTS ? 2 : 1 }));
 app.post('/api/search/add', (_req, res) => res.json({ ok: true, title: 'Demo', instance: 'Radarr' }));
 app.get('/api/search', (req, res) => {
   const q = String(req.query.q ?? '').toLowerCase();

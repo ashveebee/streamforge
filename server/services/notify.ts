@@ -27,6 +27,7 @@ export const EVENT_TYPES = [
   'import_failed',
   'download_removed',
   'request_pending',
+  'request_available',
   'playback_alert',
   'weekly_digest',
   'rule',
@@ -124,6 +125,59 @@ export function removePushSubscription(endpoint: string) {
 }
 
 export const hasPushSubscription = (endpoint: string) => subs.some((s) => s.endpoint === endpoint);
+
+/*
+ * Personal push: devices anyone (not only admins) turns on to hear about
+ * their own things, such as "your request is ready to watch". Kept apart
+ * from the admin push channel so personal alerts never reach other people.
+ */
+interface UserPushSub {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  userId: string;
+  device?: string;
+  createdAt: string;
+}
+let userSubs: UserPushSub[] = readPref<UserPushSub[]>('userPushSubscriptions', []);
+
+export function addUserPushSubscription(sub: { endpoint: string; keys: { p256dh: string; auth: string } }, userId: string, device?: string) {
+  userSubs = [...userSubs.filter((s) => s.endpoint !== sub.endpoint), { ...sub, userId, device, createdAt: new Date().toISOString() }];
+  writePref('userPushSubscriptions', userSubs);
+}
+
+export function removeUserPushSubscription(endpoint: string, userId: string) {
+  userSubs = userSubs.filter((s) => !(s.endpoint === endpoint && s.userId === userId));
+  writePref('userPushSubscriptions', userSubs);
+}
+
+export const hasUserPushSubscription = (endpoint: string, userId: string) => userSubs.some((s) => s.endpoint === endpoint && s.userId === userId);
+export const userPushDevices = (userId: string) => userSubs.filter((s) => s.userId === userId).length;
+
+/** Sends a push to one person's devices. Never throws; returns how many accepted it. */
+export async function pushToUser(userId: string, p: EventPayload) {
+  const mine = userSubs.filter((s) => s.userId === userId);
+  if (!mine.length) return 0;
+  const { publicKey, privateKey } = vapid();
+  const body = JSON.stringify({ title: p.title, body: p.message, url: p.url ?? '/' });
+  const gone: string[] = [];
+  let ok = 0;
+  await Promise.all(
+    mine.map(async (s) => {
+      try {
+        await webpush.sendNotification(s, body, { TTL: 24 * 3600, vapidDetails: { subject: 'https://github.com/ashveebee/streamforge', publicKey, privateKey } });
+        ok++;
+      } catch (err) {
+        const status = (err as { statusCode?: number }).statusCode;
+        if (status === 404 || status === 410) gone.push(s.endpoint);
+      }
+    }),
+  );
+  if (gone.length) {
+    userSubs = userSubs.filter((s) => !gone.includes(s.endpoint));
+    writePref('userPushSubscriptions', userSubs);
+  }
+  return ok;
+}
 
 async function sendPush(p: EventPayload) {
   if (!subs.length) throw new Error('No devices have turned on push notifications');
@@ -230,6 +284,7 @@ const COLORS: Record<EventType | 'test', number> = {
   import_failed: 0xfb7185,
   download_removed: 0xfbbf24,
   request_pending: 0x818cf8,
+  request_available: 0x34d399,
   playback_alert: 0xfbbf24,
   weekly_digest: 0x22d3ee,
   rule: 0xa78bfa,
@@ -246,6 +301,7 @@ const TAGS: Record<EventType | 'test', string> = {
   import_failed: 'warning',
   download_removed: 'wastebasket',
   request_pending: 'raising_hand',
+  request_available: 'tada',
   playback_alert: 'film_projector',
   weekly_digest: 'newspaper',
   rule: 'robot',

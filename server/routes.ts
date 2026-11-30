@@ -45,6 +45,8 @@ import { storageVolumes } from './services/storageVolumes.js';
 import { prowlarrOverview } from './services/prowlarr.js';
 import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
+import { canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
+import { addUserPushSubscription, hasUserPushSubscription, pushPublicKey, removeUserPushSubscription, userPushDevices } from './services/notify.js';
 import { infinidiskOverview } from './services/infinidisk.js';
 import { bazarrOverview, bazarrSearch } from './services/bazarr.js';
 import { musicMissing, musicOverview, musicQueueRemove, musicSearch, type BookOrMusic } from './services/music.js';
@@ -68,7 +70,7 @@ api.get('/config', (req, res) => {
     ),
     // A service the user can't see counts as switched off for them.
     // With Silo's own requests, the Requests area is on even when Seerr itself is switched off.
-    enabled: Object.fromEntries(SERVICE_IDS.map((id) => [id, (isEnabled(id) || (id === 'seerr' && knownRequestSource() === 'silo')) && canSee(req, id)])),
+    enabled: Object.fromEntries(SERVICE_IDS.map((id) => [id, (isEnabled(id) || (id === 'seerr' && (knownRequestSource() === 'silo' || knownRequestSource() === 'streamforge'))) && canSee(req, id)])),
     instances: arrInstances()
       .filter((i) => canSee(req, i.kind))
       .map((i) => ({ id: i.id, kind: i.kind, name: i.name, primary: i.primary })),
@@ -532,7 +534,7 @@ api.get('/prowlarr/overview', handle('prowlarr', () => prowlarrOverview()));
 /** Requests: Seerr, or Silo's own request system when it's in use. */
 async function needRequests() {
   const source = await requestSource();
-  if (!source) throw new HttpError(404, 'Requests aren’t set up: connect Seerr, or turn on Silo’s requests.', 'not_configured');
+  if (!source) throw new HttpError(404, 'Requests aren’t set up: turn on StreamForge’s requests in Settings, connect Seerr, or turn on Silo’s requests.', 'not_configured');
   return source;
 }
 api.get('/seerr/overview', handle(null, async () => {
@@ -548,7 +550,15 @@ api.post(
     const id = String(req.params.id);
     const decision = String(req.params.decision);
     if (!/^[0-9]{1,30}$/.test(id) || (decision !== 'approve' && decision !== 'decline')) throw new HttpError(400, 'Invalid request');
-    await decideRequest(id, decision);
+    const body = (req.body ?? {}) as { reason?: unknown; instance?: unknown; profileId?: unknown; rootFolder?: unknown };
+    const reason = typeof body.reason === 'string' ? body.reason.slice(0, 300) : undefined;
+    // StreamForge's own requests: an admin can change the instance, quality profile and root folder when approving.
+    const choices = {
+      instance: typeof body.instance === 'string' && body.instance.length <= 64 ? body.instance : undefined,
+      profileId: Number.isInteger(body.profileId) && (body.profileId as number) > 0 ? (body.profileId as number) : undefined,
+      rootFolder: typeof body.rootFolder === 'string' && body.rootFolder.length <= 500 ? body.rootFolder : undefined,
+    };
+    await decideRequest(id, decision, req.session!.userName, reason, choices);
     audit(req, `[${source}] request #${id} ${decision}d`);
     return { ok: true };
   }),
@@ -715,7 +725,21 @@ api.get(
   }),
 );
 
-const requestBody = z.object({ mediaType: z.enum(['movie', 'tv']), tmdbId: z.number().int().positive(), title: z.string().max(200).optional() }).strict();
+const requestBody = z
+  .object({
+    mediaType: z.enum(['movie', 'tv']),
+    tmdbId: z.number().int().positive(),
+    tvdbId: z.number().int().positive().optional(),
+    title: z.string().max(200).optional(),
+    /** StreamForge's own requests: which seasons (all missing ones when left out) and 4K. */
+    seasons: z.array(z.number().int().min(0).max(500)).max(100).optional(),
+    is4k: z.boolean().optional(),
+    /** StreamForge's own requests, for people allowed to choose: instance, quality profile and root folder. */
+    instance: z.string().max(64).optional(),
+    profileId: z.number().int().positive().optional(),
+    rootFolder: z.string().max(500).optional(),
+  })
+  .strict();
 api.post(
   '/search/request',
   handle(null, async (req) => {
@@ -723,10 +747,119 @@ api.post(
     if (!req.session!.isAdmin && !canSee(req, 'requests')) throw new HttpError(403, 'Your account can’t make requests here.', 'forbidden');
     const b = requestBody.safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, 'Invalid request');
-    const r = source === 'silo' ? await requestWithSilo(req.session!, b.data.mediaType, b.data.tmdbId) : await requestMedia(req.session!.userId, !!req.session!.isAdmin, b.data.mediaType, b.data.tmdbId);
+    const s = req.session!;
+    const r =
+      source === 'streamforge'
+        ? await createRequest({ id: s.userId, name: s.userName, isAdmin: !!s.isAdmin }, { type: b.data.mediaType, tmdbId: b.data.tmdbId, tvdbId: b.data.tvdbId, seasons: b.data.seasons, is4k: b.data.is4k, choices: { instance: b.data.instance, profileId: b.data.profileId, rootFolder: b.data.rootFolder } })
+        : source === 'silo'
+          ? await requestWithSilo(s, b.data.mediaType, b.data.tmdbId)
+          : await requestMedia(s.userId, !!s.isAdmin, b.data.mediaType, b.data.tmdbId);
     audit(req, `[${source}] requested ${b.data.title ?? `${b.data.mediaType} ${b.data.tmdbId}`}`);
     return r;
   }),
+);
+
+/* ---------------------- StreamForge's own requests ---------------------- */
+
+const who = (req: Request) => ({ id: req.session!.userId, name: req.session!.userName, isAdmin: !!req.session!.isAdmin });
+
+/** What the signed-in person can ask for: quota, 4K, and whether their devices get told when it's ready. */
+api.get(
+  '/requests/me',
+  handle(null, async (req) => {
+    const source = await requestSource();
+    if (source !== 'streamforge') return { source, own: false };
+    const u = who(req);
+    return { source, own: true, quota: quotaFor(u), can4k: { movie: can4k(u, 'movie'), tv: can4k(u, 'tv') }, canChoose: canChoose(u), pushDevices: userPushDevices(u.id) };
+  }),
+);
+
+/** The instances, quality profiles and root folders someone allowed to choose can pick from. */
+api.get(
+  '/requests/options',
+  handle(null, async (req) => {
+    if ((await requestSource()) !== 'streamforge') throw new HttpError(404, 'StreamForge’s own requests aren’t in use', 'not_configured');
+    if (!canChoose(who(req))) throw new HttpError(403, 'You can’t choose the quality profile here.', 'forbidden');
+    const type = req.query.type === 'tv' ? 'tv' : 'movie';
+    const instance = typeof req.query.instance === 'string' && req.query.instance.length <= 64 ? req.query.instance : undefined;
+    return requestOptions(type, req.query.is4k === 'true', instance);
+  }),
+);
+
+api.post(
+  '/requests/:id/cancel',
+  handle(null, async (req) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid request');
+    cancel(id, who(req));
+    audit(req, `[requests] request #${id} cancelled`);
+    return { ok: true };
+  }),
+);
+
+api.get('/requests/push-key', (_req, res) => {
+  res.json({ publicKey: pushPublicKey() });
+});
+
+const personalPush = z.object({ endpoint: z.string().url().max(1000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }).optional(), device: z.string().max(80).optional() }).strict();
+api.post(
+  '/requests/push/:action',
+  handle(null, async (req) => {
+    const b = personalPush.safeParse(req.body ?? {});
+    if (!b.success || !/^https:\/\//.test(b.data.endpoint)) throw new HttpError(400, 'Invalid push subscription');
+    const uid = req.session!.userId;
+    const action = String(req.params.action);
+    if (action === 'subscribe') {
+      if (!b.data.keys) throw new HttpError(400, 'Invalid push subscription');
+      addUserPushSubscription({ endpoint: b.data.endpoint, keys: b.data.keys }, uid, b.data.device);
+    } else if (action === 'unsubscribe') removeUserPushSubscription(b.data.endpoint, uid);
+    else if (action !== 'status') throw new HttpError(404, 'Unknown action', 'not_found');
+    return { subscribed: hasUserPushSubscription(b.data.endpoint, uid), devices: userPushDevices(uid) };
+  }),
+);
+
+const whoSchema = z.enum(['admins', 'trusted', 'everyone']);
+const requestSettingsBody = z
+  .object({
+    mode: z.enum(['auto', 'on', 'off']).optional(),
+    autoApprove: whoSchema.optional(),
+    allow4k: z.union([whoSchema, z.literal('none')]).optional(),
+    chooseOptions: whoSchema.optional(),
+    trusted: z.array(z.string().min(1).max(100)).max(500).optional(),
+    quota: z.object({ movies: z.number().int().min(0).max(1000), seasons: z.number().int().min(0).max(1000), days: z.number().int().min(1).max(365) }).strict().optional(),
+    routing: z
+      .object({ radarr: z.string().max(64).optional(), sonarr: z.string().max(64).optional(), radarr4k: z.string().max(64).optional(), sonarr4k: z.string().max(64).optional() })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+const requestSettingsView = async () => ({
+  settings: requestSettings(),
+  source: await requestSource(),
+  seerr: isConfigured('seerr'),
+  instances: arrInstances().map((i) => ({ id: i.id, kind: i.kind, name: i.name, primary: i.primary })),
+  people: knownPeople(),
+  count: requestCount(),
+});
+
+api.get('/requests/settings', requireAdmin, handle(null, requestSettingsView));
+api.put(
+  '/requests/settings',
+  requireAdmin,
+  handle(null, async (req) => {
+    const b = requestSettingsBody.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid settings');
+    for (const id of Object.values(b.data.routing ?? {})) if (id && !arrInstances().some((i) => i.id === id)) throw new HttpError(400, `Unknown instance “${id}”`);
+    updateRequestSettings(b.data);
+    audit(req, `[requests] settings changed: ${JSON.stringify(b.data).slice(0, 300)}`);
+    return requestSettingsView();
+  }),
+);
+api.post(
+  '/requests/import-seerr',
+  requireAdmin,
+  handle(null, async (req) => importFromSeerr(req)),
 );
 
 /** A request in the person's own name, with the Silo session from their sign-in. */
