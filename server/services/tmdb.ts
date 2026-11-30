@@ -127,6 +127,22 @@ export function genres(type: 'movie' | 'tv') {
 
 /* ------------------------------ title details ------------------------------ */
 
+/** One season's episodes (titles, overviews, air dates, stills), shaped like Seerr's. */
+export async function seasonDetails(tvId: number, season: number) {
+  type E = { episode_number: number; name?: string; overview?: string; air_date?: string | null; still_path?: string | null; vote_average?: number };
+  const d = await cached(`season:${tvId}:${season}`, 6 * 3600_000, () => tmdb<{ episodes?: E[] }>(`/tv/${tvId}/season/${season}`));
+  return {
+    episodes: (d.episodes ?? []).map((e) => ({
+      episodeNumber: e.episode_number,
+      name: e.name,
+      overview: e.overview,
+      airDate: e.air_date ?? undefined,
+      stillPath: e.still_path ?? undefined,
+      voteAverage: e.vote_average,
+    })),
+  };
+}
+
 interface TmdbDetails {
   id: number;
   title?: string;

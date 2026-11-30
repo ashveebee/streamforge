@@ -15,7 +15,7 @@ import { requestSource, siloRequests } from './requestSource.js';
 import * as own from './requests.js';
 import * as tmdb from './tmdb.js';
 import { inWatchlist } from './watchlist.js';
-import { tmdbReady } from './tmdb.js';
+import { seasonDetails as tmdbSeason, tmdbReady } from './tmdb.js';
 
 /*
  * Title details: everything StreamForge knows about one movie or series,
@@ -745,7 +745,7 @@ export type EpisodeStatus = 'available' | 'missing' | 'unaired' | 'unmonitored';
 
 /**
  * Every episode of one season, including the ones you don't have: titles and
- * stills from Seerr (TMDB), files and monitoring from Sonarr, watch state and
+ * stills from Seerr or TMDB, files and monitoring from Sonarr, watch state and
  * playback from Jellyfin, merged by episode number.
  */
 export async function seasonEpisodes(ctx: JfCtx, tmdbId: number, season: number, opts: { isAdmin: boolean; can: (area: string) => boolean; me?: Me }) {
@@ -755,9 +755,12 @@ export async function seasonEpisodes(ctx: JfCtx, tmdbId: number, season: number,
   const sonarr = arr.find((a) => a.series);
   const tvdb = s?.externalIds?.tvdbId ?? sonarr?.series?.tvdbId;
   const [tmdb, son, jfe, watch] = await Promise.all([
+    // Episode titles and stills: from Seerr when it's on, otherwise from TMDB directly.
     isConfigured('seerr')
       ? cache.get(`seerr:season:${tmdbId}:${season}`, 10 * 60_000, () => seerr()!.get<SeerrSeason>(`/api/v1/tv/${tmdbId}/season/${season}`)).catch(() => undefined)
-      : undefined,
+      : tmdbReady()
+        ? (tmdbSeason(tmdbId, season).catch(() => undefined) as Promise<SeerrSeason | undefined>)
+        : undefined,
     sonarr
       ? cache
           .get(`${sonarr.inst.id}:episodes:${sonarr.series!.id}:${season}`, 30_000, () =>
