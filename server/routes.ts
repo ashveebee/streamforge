@@ -47,7 +47,9 @@ import { knownRequestSource, requestSource } from './services/requestSource.js';
 import { appApiSettings, claimOwner, newKey as newAppKey, peopleCount as appApiPeople, saveAppApi } from './appapi/base.js';
 import { browse, collection as discoverCollection, customRows, discoverHome, discoverySource, genrePage, person as discoverPerson, row as discoverRow, ROWS as DISCOVER_ROWS, saveCustomRows, searchKeywords, searchStudios, studioPage } from './services/discover.js';
 import { describeTmdb, testTmdbKey, tmdbOptions, tmdbReady, updateTmdb } from './services/tmdb.js';
-import { comment as issueComment, createIssue, getIssue, ISSUE_KINDS, listIssues, removeIssue, setStatus as setIssueStatus, openIssueCount } from './services/issues.js';
+import * as ownIssues from './services/issues.js';
+import { ISSUE_KINDS } from './services/issues.js';
+import * as seerrIssues from './services/seerrIssues.js';
 import { addToWatchlist, describePrefs as describeWatchlistPrefs, listWatchlist, removeFromWatchlist, syncPlexWatchlist, updateWatchlistPrefs } from './services/watchlist.js';
 import { describeShared, personalView, testPersonal, updatePersonal, updateShared } from './services/personal.js';
 import { account as localAccountOf, accountSettings, createInvite, listAccounts, listInvites, removeAccount, rename as renameAccount, revokeInvite, setDisabled as setAccountDisabled, updateAccountSettings } from './services/accounts.js';
@@ -95,10 +97,10 @@ api.get('/config', async (req, res) => {
     requests: knownRequestSource(),
     /** Discovery pages: a TMDB key or Seerr, and the person can request. */
     discover: (!!req.session?.isAdmin || canSee(req, 'requests')) && (await discoverySource()) !== undefined,
-    /** Problem reports are part of StreamForge's own requests (Seerr has its own issues). */
-    issues: knownRequestSource() === 'streamforge',
+    /** Problem reports: StreamForge's own, or Seerr's issues when Seerr is the request system. */
+    issues: knownRequestSource() === 'streamforge' || knownRequestSource() === 'seerr',
     /** Admins: problem reports waiting for an answer. */
-    openIssues: req.session?.isAdmin ? openIssueCount() : undefined,
+    openIssues: req.session?.isAdmin ? await (knownRequestSource() === 'seerr' ? seerrIssues.openIssueCount() : Promise.resolve(ownIssues.openIssueCount())) : undefined,
   });
 });
 api.get('/health', (req, res) => res.set('Cache-Control', 'no-store').json(healthSnapshot((kind) => canSee(req, kind))));
@@ -997,33 +999,43 @@ const issueBody = z
   })
   .strict();
 
+/** Problem reports go to StreamForge's own list, or to Seerr's issues when Seerr is the request system. */
+async function issuesBackend() {
+  const source = await requestSource();
+  if (source === 'seerr') return seerrIssues;
+  if (source === 'streamforge') return ownIssues;
+  throw new HttpError(409, 'Problem reports need a request system: switch on StreamForge requests or Seerr.', 'conflict');
+}
+
 api.get(
   '/issues',
   handle(null, async (req) => {
     const status = req.query.status === 'open' || req.query.status === 'resolved' ? req.query.status : undefined;
     const type = req.query.type === 'movie' || req.query.type === 'tv' ? req.query.type : undefined;
     const tmdbId = Number(req.query.tmdbId) || undefined;
-    return listIssues(reporter(req), { status, type, tmdbId });
+    const source = await requestSource();
+    // Earlier reports stay readable after switching request systems off.
+    return source === 'seerr' ? seerrIssues.listIssues(reporter(req), { status, type, tmdbId }) : ownIssues.listIssues(reporter(req), { status, type, tmdbId });
   }),
 );
 api.post(
   '/issues',
   handle(null, async (req) => {
-    if ((await requestSource()) !== 'streamforge') throw new HttpError(409, 'Problem reports are part of StreamForge’s own requests, which are switched off.', 'conflict');
+    const backend = await issuesBackend();
     const b = issueBody.safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid report');
-    const issue = createIssue(reporter(req), b.data);
+    const issue = await backend.createIssue(reporter(req), b.data);
     audit(req, `[issues] reported a ${b.data.kind} problem with ${b.data.title}`);
     return issue;
   }),
 );
-api.get('/issues/:id', handle(null, async (req) => getIssue(issueId(req), reporter(req))));
+api.get('/issues/:id', handle(null, async (req) => ((await requestSource()) === 'seerr' ? seerrIssues : ownIssues).getIssue(issueId(req), reporter(req))));
 api.post(
   '/issues/:id/comments',
   handle(null, async (req) => {
     const b = z.object({ message: z.string().max(2000) }).strict().safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, 'Write something first.');
-    return issueComment(issueId(req), reporter(req), b.data.message);
+    return (await issuesBackend()).comment(issueId(req), reporter(req), b.data.message);
   }),
 );
 api.post(
@@ -1031,7 +1043,7 @@ api.post(
   handle(null, async (req) => {
     const b = z.object({ status: z.enum(['open', 'resolved']) }).strict().safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, 'Invalid status');
-    const r = setIssueStatus(issueId(req), reporter(req), b.data.status);
+    const r = await (await issuesBackend()).setStatus(issueId(req), reporter(req), b.data.status);
     audit(req, `[issues] ${r.title}: ${b.data.status === 'resolved' ? 'resolved' : 'reopened'}`);
     return r;
   }),
@@ -1040,7 +1052,7 @@ api.delete(
   '/issues/:id',
   requireAdmin,
   handle(null, async (req) => {
-    removeIssue(issueId(req));
+    await ((await requestSource()) === 'seerr' ? seerrIssues : ownIssues).removeIssue(issueId(req));
     audit(req, `[issues] report #${req.params.id} deleted`);
     return { ok: true };
   }),

@@ -3,6 +3,7 @@ import type { Messages } from '../en';
 /** StreamForge's own requests: settings, the request dialog and personal alerts. */
 const req: Messages['req'] = {
   pageDescription: 'Les demandes faites dans StreamForge, et où en est chacune.',
+  pageDescriptionSeerr: 'Les demandes faites dans Seerr ou ici, et où en est chacune.',
   settings: {
     title: 'Demandes StreamForge',
     intro: 'Laissez les gens demander des films et des séries ici même. Les demandes approuvées partent directement vers Sonarr ou Radarr, et StreamForge suit chacune jusqu’à ce qu’elle soit prête, puis prévient la personne qui l’a faite.',

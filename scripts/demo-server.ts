@@ -1063,7 +1063,7 @@ app.get('/api/config', json(() => ({
   // With Silo, requests go through Silo's own request system.
   requests: SILO ? 'silo' : OWN_REQUESTS ? 'streamforge' : 'seerr',
   discover: true,
-  issues: OWN_REQUESTS || ownSettings.mode === 'on',
+  issues: !SILO,
   openIssues: demoIssues.filter((i) => i.status === 'open').length,
   kometa: true,
   access: null,

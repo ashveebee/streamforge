@@ -1,6 +1,7 @@
 /** StreamForge's own requests: settings, the request dialog and personal alerts. */
 export default {
   pageDescription: 'Requests made in StreamForge, and how each one is getting on.',
+  pageDescriptionSeerr: 'Requests made in Seerr or here, and how each one is getting on.',
   settings: {
     title: 'StreamForge requests',
     intro: 'Let people request movies and series right here. Approved requests go straight to Sonarr or Radarr, and StreamForge follows each one until it’s ready to watch, then tells whoever asked.',

@@ -127,7 +127,8 @@ export function Sidebar({
   const byId = new Map(health.data?.services.map((s) => [s.id, s]));
   // Services switched off in Settings are hidden from navigation.
   // Silo's or StreamForge's own requests get a main-menu entry instead of a place under Services.
-  const siloRequests = config.data?.requests === 'silo' || config.data?.requests === 'streamforge';
+  // Requests (StreamForge's, Seerr's or Silo's) get one main-menu entry; Seerr leaves Apps when it's the request system.
+  const siloRequests = !!config.data?.requests;
   // StreamForge accounts (requests only) see no services.
   const shown = user?.local ? [] : SERVICE_ORDER.filter((id) => (config.data?.enabled?.[id] ?? true) && !(id === 'seerr' && siloRequests));
   const requests = useSeerr();

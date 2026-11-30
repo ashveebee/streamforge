@@ -3,6 +3,7 @@ import type { Messages } from '../en';
 /** StreamForge's own requests: settings, the request dialog and personal alerts. */
 const req: Messages['req'] = {
   pageDescription: 'Solicitudes hechas en StreamForge y cómo va cada una.',
+  pageDescriptionSeerr: 'Solicitudes hechas en Seerr o aquí, y cómo va cada una.',
   settings: {
     title: 'Solicitudes de StreamForge',
     intro: 'Deja que la gente pida películas y series aquí mismo. Las solicitudes aprobadas van directas a Sonarr o Radarr, y StreamForge sigue cada una hasta que se puede ver y avisa a quien la pidió.',

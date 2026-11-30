@@ -4,7 +4,6 @@ import { useSeerr, useServiceConfig } from '@/hooks/queries';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ServiceIcon } from '@/components/ui/ServiceIcon';
 import { relative } from '@/lib/format';
-import { ServiceHeader } from '@/components/layout/ServiceHeader';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { ChartTooltip, Legend } from '@/components/ui/Chart';
 import { FadeImage } from '@/components/ui/Image';
@@ -39,7 +38,8 @@ export default function SeerrPage() {
           description={t('req.pageDescription')}
         />
       ) : (
-        <ServiceHeader id="seerr" />
+        // Seerr's requests use the same Requests page as StreamForge's own.
+        <PageHeader icon={<ServiceIcon id="seerr" size={52} />} eyebrow="Seerr" title={t('nav.requests')} description={t('req.pageDescriptionSeerr')} />
       )}
       <QueryState query={q} skeleton={<PageLoader label={t('library.requests.loading')} hint={t('library.requests.asking', { server: silo ? 'Silo' : source === 'streamforge' ? 'Sonarr/Radarr' : 'Seerr' })} />}>
         {(d) => {
