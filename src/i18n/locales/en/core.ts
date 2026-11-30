@@ -59,6 +59,7 @@ const en = {
     back: 'Back to overview',
   },
   nav: {
+    groups: { watching: 'Watching', library: 'Library', apps: 'Apps', showApps: 'Show apps', hideApps: 'Hide apps' },
     main: 'Main',
     overview: 'Overview',
     nowPlaying: 'Now Playing',
@@ -258,6 +259,8 @@ const en = {
       downloads: { label: 'Download clients', description: 'qBittorrent, Transmission, SABnzbd and NZBGet, for real speeds and the Downloads page.' },
       notifications: { label: 'Notifications', description: 'Where alerts go, and which events each channel hears about.' },
       access: { label: 'Access', description: 'Who can sign in, what members see, and single sign-on.' },
+      rules: { label: 'Rules', description: 'If something happens, StreamForge does something about it. Rules never delete anything.' },
+      audit: { label: 'Audit log', description: 'Every change made through StreamForge and who made it. Kept for 180 days.' },
       system: { label: 'Updates & backup', description: 'New StreamForge releases, and a backup of every setting.' },
     },
     groups: {

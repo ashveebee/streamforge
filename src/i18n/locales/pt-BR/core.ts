@@ -56,6 +56,7 @@ const ptBR: Core = {
     back: 'Voltar para a visão geral',
   },
   nav: {
+    groups: { watching: 'Reprodução', library: 'Biblioteca', apps: 'Apps', showApps: 'Mostrar apps', hideApps: 'Ocultar apps' },
     main: 'Principal',
     overview: 'Visão geral',
     nowPlaying: 'Reproduzindo',
@@ -264,6 +265,8 @@ const ptBR: Core = {
       },
       notifications: { label: 'Notificações', description: 'Para onde vão os alertas e quais eventos cada canal recebe.' },
       access: { label: 'Acesso', description: 'Quem pode entrar, o que os membros veem e login único.' },
+      rules: { label: 'Regras', description: 'Se algo acontecer, o StreamForge faz alguma coisa a respeito. As regras nunca excluem nada.' },
+      audit: { label: 'Registro de auditoria', description: 'Cada mudança feita pelo StreamForge e quem a fez. Guardado por 180 dias.' },
       system: { label: 'Atualizações e backup', description: 'Novas versões do StreamForge e um backup de todas as configurações.' },
     },
     groups: {

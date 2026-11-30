@@ -56,6 +56,7 @@ const fr: Core = {
     back: 'Retour à l’aperçu',
   },
   nav: {
+    groups: { watching: 'Visionnage', library: 'Bibliothèque', apps: 'Apps', showApps: 'Afficher les apps', hideApps: 'Masquer les apps' },
     main: 'Principal',
     overview: 'Aperçu',
     nowPlaying: 'En cours de lecture',
@@ -264,6 +265,8 @@ const fr: Core = {
       },
       notifications: { label: 'Notifications', description: 'Où vont les alertes et quels événements chaque canal reçoit.' },
       access: { label: 'Accès', description: 'Qui peut se connecter, ce que voient les membres, et l’authentification unique.' },
+      rules: { label: 'Règles', description: 'Quand quelque chose se produit, StreamForge réagit. Les règles ne suppriment jamais rien.' },
+      audit: { label: 'Journal d’audit', description: 'Chaque modification faite via StreamForge, et qui l’a faite. Conservé 180 jours.' },
       system: { label: 'Mises à jour et sauvegarde', description: 'Les nouvelles versions de StreamForge et une sauvegarde de tous les paramètres.' },
     },
     groups: {

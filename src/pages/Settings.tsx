@@ -16,6 +16,8 @@ import {
   Inbox,
   Library,
   Captions,
+  ScrollText,
+  Sparkles,
   KeyRound,
   LoaderCircle,
   PlugZap,
@@ -55,6 +57,8 @@ import { AccountsSection } from '@/components/settings/AccountsSection';
 import { ConfigureLink } from '@/components/settings/ConfigureLink';
 import { AppConfig, GROUP_TAB } from '@/pages/Configure';
 import { useConfigTargets } from '@/lib/configure';
+import RulesPage from '@/pages/Rules';
+import AuditPage from '@/pages/Audit';
 import { EmptyState, ErrorState } from '@/components/ui/States';
 import { PageLoader } from '@/components/ui/Loader';
 import { useT, type MessageKey } from '@/i18n';
@@ -492,6 +496,8 @@ const TABS = [
   { path: 'storage', key: 'storage', icon: HardDrive, groups: ['storage'] },
   { path: 'notifications', key: 'notifications', icon: Bell },
   { path: 'access', key: 'access', icon: Users },
+  { path: 'rules', key: 'rules', icon: Sparkles },
+  { path: 'audit', key: 'audit', icon: ScrollText },
   { path: 'system', key: 'system', icon: ArchiveRestore },
 ] as const satisfies readonly { path: string; key: string; icon: unknown; groups?: readonly GroupId[] }[];
 
@@ -688,6 +694,8 @@ export default function SettingsPage() {
             {!main.other && <SsoSection />}
           </>
         )}
+        {tab.path === 'rules' && <RulesPage embedded />}
+        {tab.path === 'audit' && <AuditPage embedded />}
         {tab.path === 'system' && (
           <>
             <UpdatesSection />

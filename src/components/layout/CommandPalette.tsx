@@ -69,9 +69,9 @@ function usePages(): PageCmd[] {
       out.push({ key: 'p:/settings/notifications', label: t('palette.pages.settingsNotifications'), path: '/settings/notifications', icon: Settings, keywords: 'notifications alerts discord ntfy pushover webhook push' });
       out.push({ key: 'p:/settings/access', label: t('palette.pages.settingsAccess'), path: '/settings/access', icon: Settings, keywords: 'access members users sign in sso oidc authentik' });
       out.push({ key: 'p:/settings/system', label: t('palette.pages.settingsSystem'), path: '/settings/system', icon: Settings, keywords: 'updates update version release backup restore' });
-      out.push({ key: 'p:/audit', label: t('nav.auditLog'), path: '/audit', icon: ScrollText, keywords: 'audit log security history changes' });
+      out.push({ key: 'p:/settings/audit', label: t('nav.auditLog'), path: '/settings/audit', icon: ScrollText, keywords: 'audit log security history changes' });
       out.push({ key: 'p:/now-playing/buffering', label: t('palette.pages.whyBuffer'), path: '/now-playing/buffering', icon: Radar, keywords: 'why did it buffer buffering stall lag stutter diagnose' });
-      out.push({ key: 'p:/rules', label: t('nav.rules'), path: '/rules', icon: Sparkles, keywords: 'rules automation alerts if then' });
+      out.push({ key: 'p:/settings/rules', label: t('nav.rules'), path: '/settings/rules', icon: Sparkles, keywords: 'rules automation alerts if then' });
     }
     for (const id of Object.keys(SERVICES) as ServiceId[]) {
       if (cfg && !cfg.enabled[id]) continue;

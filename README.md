@@ -252,7 +252,7 @@ server.
   Sonarr/Radarr instance, Lidarr and Readarr at once, and jump to any page.
   New titles come from Seerr, where people can request them in their own
   name; admins can also add a title straight to Sonarr or Radarr.
-- **Watch history for every user.** Admins get a **Watch history** page:
+- **Watch history for every user.** Admins get a **Watch history** tab on Stats:
   pick a person (or everyone) and a time range to see each play with its
   poster, the time, episode, app, device, how long they watched and whether
   it transcoded, plus their most-watched titles and usual device. Older
@@ -617,7 +617,7 @@ images Kometa sometimes includes.
 
 #### Making collections from StreamForge
 
-The **Kometa** page (in the sidebar once Kometa is set up) lists the
+The **Kometa** page (under **Apps** in the menu once Kometa is set up) lists the
 collections on every Plex, Jellyfin and Emby server, and admins can add their
 own: from a TMDb, IMDb or Trakt list, TMDb trending or popular, a TMDb
 keyword, or titles picked by hand. Each can be shown all year or only between

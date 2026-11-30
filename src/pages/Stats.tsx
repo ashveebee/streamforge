@@ -9,6 +9,7 @@ import { SERVER_COLOR } from '@/components/ui/ServerTag';
 import { pct, weekdays } from '@/lib/format';
 import type { PlaybackStats } from '@/lib/types';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { WatchTabs } from '@/components/layout/WatchTabs';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { axisProps, ChartTooltip, gridProps, Legend, SERIES } from '@/components/ui/Chart';
 import { StatTile } from '@/components/ui/Stat';
@@ -192,6 +193,7 @@ export default function StatsPage() {
           </div>
         }
       />
+      <WatchTabs />
       <QueryState query={q} skeleton={<PageLoader label={t('watch.stats.loading')} hint={t('watch.stats.loadingHint')} />}>
         {(d) => {
           const hours = d.totals.hours !== undefined;

@@ -133,7 +133,7 @@ Go to **Settings → Metadata → Kometa → Collections from StreamForge**:
   `tmdb: apikey:`. StreamForge reads it from there. It's used to show what's
   on TMDb lists before Kometa builds them.
 
-Click **Save**. A **Kometa** entry appears in the sidebar.
+Click **Save**. A **Kometa** entry appears under **Apps** in the menu.
 
 ### Step 3: Load StreamForge's files in Kometa
 
@@ -165,7 +165,7 @@ Kometa won't complain about a missing file.
 
 ### Step 4: Make a collection
 
-1. Open **Kometa** in the sidebar and click **New collection**.
+1. Open **Kometa** (under **Apps** in the menu) and click **New collection**.
 2. Fill in the form (each option is explained below) and click **Add
    collection**.
 3. The page shows **1 change waiting**, with when Kometa runs next.
