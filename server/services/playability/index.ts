@@ -1,23 +1,31 @@
 import { db } from '../../lib/db.js';
 import { cache } from '../../lib/cache.js';
-import { resolve } from '../../settings.js';
-import * as jellyfin from '../jellyfin.js';
-import { buildProfiles, deviceKey, householdDevices, normCodec, normContainer, normRange, resBucket, type DeviceProfile, type FileFeatures, type Method, type Observation } from './profile.js';
-import { libraryReport, statusOf, titleReport, type LibraryFile } from './report.js';
+import type * as jellyfin from '../jellyfin.js';
+import { mainPlex } from '../mainServer.js';
+import { buildProfiles, deviceKey, guessReasons, householdDevices, normCodec, normContainer, normRange, resBucket, type DeviceProfile, type FileFeatures, type Method, type Observation } from './profile.js';
+import { libraryReport, statusOf, titleReport } from './report.js';
+import { canReadLibrary, librarySource, PlayabilityError, plexSource, readLibrary, readTitle, sourceId } from './sources.js';
+
+export { PlayabilityError };
 
 /*
  * Device playability: recording plays and checking the library.
  *
- * The buffering recorder already asks Jellyfin for every stream every 15
- * seconds; it hands each sample here. One row per play keeps the file's
- * formats, the tracks in use and how Jellyfin delivered it, merged over the
- * play (a play that ever converted counts as converted, with every reason
- * Jellyfin gave). Plays are kept for a year.
+ * The buffering recorder already asks the media server for every stream
+ * every 15 seconds; it hands each sample here. One row per play keeps the
+ * file's formats, the tracks in use and how the server delivered it, merged
+ * over the play (a play that ever converted counts as converted, with every
+ * reason the server gave). Plays are kept for a year.
+ *
+ * Jellyfin and Emby say why they convert. Plex doesn't, and while it
+ * converts it describes the converted stream rather than the file, so for
+ * Plex the file's formats are read from the library and the reason worked
+ * out from what changed (see guessReasons).
  */
 
 const KEEP_MS = 365 * 86_400_000;
 
-type Stream = NonNullable<Awaited<ReturnType<typeof jellyfin.serverNowPlaying>>>[number];
+type Stream = jellyfin.NowPlaying;
 
 const RANK: Record<Method, number> = { DirectPlay: 0, DirectStream: 1, Transcode: 2 };
 const active = new Map<string, { id: string; obs: Observation; title: string; itemId: string; json: string }>();
@@ -41,6 +49,56 @@ function featuresOf(s: Stream): FileFeatures {
   };
 }
 
+/** Reasons worked out for Plex streams, which give none. */
+let guessed = new WeakMap<Stream, string[]>();
+
+/**
+ * Plex streams, corrected: the file's own formats in place of the converted
+ * stream's, and a reason for each conversion. Other servers pass through.
+ */
+async function withSources(streams: Stream[]) {
+  const srv = mainPlex();
+  guessed = new WeakMap();
+  if (!srv) return streams;
+  return Promise.all(
+    streams.map(async (s) => {
+      if (s.item.mediaType === 'Audio') return s;
+      const src = await plexSource(srv, s.item.id, s.media.sourceId).catch(() => undefined);
+      if (!src) return s;
+      const out: Stream = {
+        ...s,
+        media: {
+          ...s.media,
+          container: src.container,
+          bitrate: src.bitrate,
+          video: { codec: src.vcodec, range: src.range, bitDepth: src.bitdepth, width: src.width, height: src.height },
+          // The track in use is the session's; the file's default stands in when it doesn't say.
+          audio: s.transcode && !s.transcode.isAudioDirect ? { codec: src.acodec, channels: src.channels } : (s.media.audio ?? { codec: src.acodec, channels: src.channels }),
+        },
+      };
+      if (s.transcode) {
+        guessed.set(
+          out,
+          guessReasons(src, {
+            method: s.state.playMethod as Method,
+            videoDirect: s.transcode.isVideoDirect,
+            audioDirect: s.transcode.isAudioDirect,
+            outCodec: s.transcode.videoCodec,
+            outHeight: s.transcode.height,
+            subtitleBurn: s.transcode.subtitleBurn,
+          }),
+        );
+      }
+      return out;
+    }),
+  );
+}
+
+/** Records one sample of the active streams, reading what Plex leaves out first. */
+export async function observe(streams: Stream[]) {
+  observeStreams(await withSources(streams));
+}
+
 /** Folds one sample of the active streams into the plays on record. */
 export function observeStreams(streams: Stream[]) {
   const now = Date.now();
@@ -56,9 +114,10 @@ export function observeStreams(streams: Stream[]) {
     const videoDirect = method === 'DirectPlay' || !!s.transcode?.isVideoDirect;
     const audioDirect = method === 'DirectPlay' || !!s.transcode?.isAudioDirect;
     const media = featuresOf(s);
+    const reasons = s.transcode?.reasons.length ? s.transcode.reasons : (guessed.get(s) ?? []);
     let cur = active.get(key);
     if (!cur) {
-      const obs: Observation = { device: s.device, client: s.client, at: now, media, method, videoDirect, audioDirect, reasons: s.transcode?.reasons ?? [] };
+      const obs: Observation = { device: s.device, client: s.client, at: now, media, method, videoDirect, audioDirect, reasons };
       cur = { id: `${key}:${now}`, obs, title: s.item.seriesName ? `${s.item.seriesName} · ${s.item.title}` : s.item.title, itemId: s.item.id, json: '' };
       active.set(key, cur);
     } else {
@@ -66,7 +125,7 @@ export function observeStreams(streams: Stream[]) {
       if (RANK[method] > RANK[o.method]) o.method = method;
       o.videoDirect &&= videoDirect;
       o.audioDirect &&= audioDirect;
-      o.reasons = [...new Set([...o.reasons, ...(s.transcode?.reasons ?? [])])];
+      o.reasons = [...new Set([...o.reasons, ...reasons])];
       // Keep a subtitle once one was turned on: it is part of what this play proves.
       o.media = { ...media, sub: media.sub ?? o.media.sub };
     }
@@ -106,106 +165,16 @@ export function deviceProfiles() {
 
 /* --------------------------------- library --------------------------------- */
 
-interface JfStream {
-  Type: string;
-  Codec?: string;
-  Width?: number;
-  Height?: number;
-  BitDepth?: number;
-  Channels?: number;
-  VideoRange?: string;
-  VideoRangeType?: string;
-  IsDefault?: boolean;
-}
-interface JfSource {
-  Id: string;
-  Name?: string;
-  Container?: string;
-  Bitrate?: number;
-  Size?: number;
-  MediaStreams?: JfStream[];
-}
-interface JfLibItem {
-  Id: string;
-  Name: string;
-  Type: string;
-  SeriesId?: string;
-  SeriesName?: string;
-  ProductionYear?: number;
-  MediaSources?: JfSource[];
-}
-
-export function fileFeatures(src: JfSource): FileFeatures {
-  const streams = src.MediaStreams ?? [];
-  const v = streams.find((x) => x.Type === 'Video');
-  const a = streams.find((x) => x.Type === 'Audio' && x.IsDefault) ?? streams.find((x) => x.Type === 'Audio');
-  return {
-    container: normContainer(src.Container),
-    vcodec: normCodec(v?.Codec),
-    range: v ? normRange(v.VideoRangeType ?? v.VideoRange) : undefined,
-    bitdepth: v?.BitDepth,
-    res: resBucket(v?.Width, v?.Height),
-    acodec: normCodec(a?.Codec),
-    channels: a?.Channels,
-    bitrate: src.Bitrate,
-    subs: [...new Set(streams.filter((x) => x.Type === 'Subtitle').map((x) => normCodec(x.Codec)).filter((x): x is string => !!x))],
-  };
-}
-
-export class PlayabilityError extends Error {}
-
-function serverKey() {
-  const key = jellyfin.serverApiKey();
-  if (!key || !resolve('jellyfin').settings.url) throw new PlayabilityError('Add a Jellyfin API key in Settings so StreamForge can read your whole library.');
-  return key;
-}
-
-const ITEM_FIELDS = { Fields: 'MediaSources', EnableImages: false, EnableUserData: false };
-
-
-function toLibraryFile(i: JfLibItem): LibraryFile | undefined {
-  const versions = (i.MediaSources ?? []).filter((s) => s.MediaStreams?.some((x) => x.Type === 'Video')).map((s) => ({ name: s.Name, features: fileFeatures(s) }));
-  if (!versions.length) return undefined;
-  const episode = i.Type === 'Episode';
-  return {
-    id: i.Id,
-    titleId: episode ? (i.SeriesId ?? i.Id) : i.Id,
-    title: episode ? (i.SeriesName ?? i.Name) : i.Name,
-    kind: episode ? 'series' : 'movie',
-    year: episode ? undefined : i.ProductionYear,
-    versions,
-  };
-}
-
-/** Every movie and episode file in Jellyfin, re-read at most every 6 hours. */
+/** Every movie and episode file on the media server, re-read at most every 6 hours. */
 export function libraryFiles() {
-  const key = serverKey();
-  return cache.get('playability:library', 6 * 3600_000, async () => {
-    const out: LibraryFile[] = [];
-    const PAGE = 400;
-    for (let start = 0; ; start += PAGE) {
-      const res = await jellyfin.jf<{ Items: JfLibItem[]; TotalRecordCount: number }>('/Items', key, 'streamforge-server', {
-        IncludeItemTypes: 'Movie,Episode',
-        Recursive: true,
-        IsMissing: false,
-        StartIndex: start,
-        Limit: PAGE,
-        ...ITEM_FIELDS,
-      });
-      for (const i of res.Items ?? []) {
-        const f = toLibraryFile(i);
-        if (f) out.push(f);
-      }
-      if (!res.Items?.length || start + PAGE >= res.TotalRecordCount) break;
-    }
-    return { files: out, at: Date.now() };
-  });
+  const source = librarySource();
+  return cache.get(`playability:library:${sourceId(source)}`, 6 * 3600_000, async () => ({ files: await readLibrary(source), at: Date.now() }));
 }
 
 /* --------------------------------- answers --------------------------------- */
 
 export function playabilityStatus() {
-  return statusOf(deviceProfiles(), !!jellyfin.serverApiKey());
+  return statusOf(deviceProfiles(), canReadLibrary());
 }
 
 export async function deviceReport(key: string) {
@@ -216,14 +185,8 @@ export async function deviceReport(key: string) {
 }
 
 export async function titlePlayability(itemId: string) {
-  const key = serverKey();
+  const source = librarySource();
   const profiles = deviceProfiles();
   if (!householdDevices(profiles).length) return titleReport(profiles, []);
-  const [item] = (await jellyfin.jf<{ Items: JfLibItem[] }>('/Items', key, 'streamforge-server', { Ids: itemId, ...ITEM_FIELDS })).Items ?? [];
-  if (!item) throw new PlayabilityError('Jellyfin doesn’t have this item');
-  const items =
-    item.Type === 'Series'
-      ? ((await jellyfin.jf<{ Items: JfLibItem[] }>('/Items', key, 'streamforge-server', { ParentId: item.Id, IncludeItemTypes: 'Episode', Recursive: true, IsMissing: false, ...ITEM_FIELDS })).Items ?? [])
-      : [item];
-  return titleReport(profiles, items.map(toLibraryFile).filter((f): f is LibraryFile => !!f));
+  return titleReport(profiles, await readTitle(source, itemId));
 }

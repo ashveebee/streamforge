@@ -33,6 +33,7 @@ import {
   useMediaDetails,
   useTitleSearch,
   type Availability,
+  type AvailableOn,
   type CastMember,
   type Episode,
   type LibraryInfo,
@@ -739,7 +740,7 @@ function DetailsView({ d }: { d: Details }) {
         </div>
         <div className="min-w-0 space-y-5">
           {d.library && <YourLibrary lib={d.library} />}
-          {d.library && <WillItPlay itemId={d.library.itemId} />}
+          {d.library ? <WillItPlay itemId={d.library.itemId} /> : <MainServerWillItPlay d={d} />}
           {d.library && <TitleInfo lib={d.library} />}
           <InYourApps d={d} />
           {d.collection && useDiscover && <CollectionCard c={d.collection} />}
@@ -820,4 +821,10 @@ export function JellyfinMediaPage() {
       )}
     </>
   );
+}
+
+/** "Will it play?" from a Plex or Emby main server, which has no Jellyfin library entry. */
+function MainServerWillItPlay({ d }: { d: { availableOn?: AvailableOn[] } }) {
+  const main = d.availableOn?.find((a) => a.main && (a.type === 'plex' || a.type === 'emby'));
+  return main ? <WillItPlay itemId={main.itemId} /> : null;
 }

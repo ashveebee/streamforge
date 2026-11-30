@@ -86,7 +86,7 @@ export default function LibraryHealthPage() {
   const q = useLibraryHealth();
   const { user } = useAuth();
   const t = useT();
-  const { name: mainName, type, other } = useMainServer();
+  const { name: mainName, type } = useMainServer();
   // Compared with every media server once there's more than one (the server says "your media servers").
   const several = q.data?.server === 'your media servers';
   const name = several ? t('library.health.yourServers') : (q.data?.server ?? mainName);
@@ -136,13 +136,13 @@ export default function LibraryHealthPage() {
                 <p className="text-xs text-ink-4">{several ? t('library.health.skippedAll') : t('library.health.skipped', { server: name })}</p>
               )}
               {d.hasJellyfin && <ReclaimCard />}
-              {d.hasJellyfin && !other && <WatchedByEveryoneCard />}
+              {d.hasJellyfin && type !== 'silo' && <WatchedByEveryoneCard />}
             </div>
           )
         }
       </QueryState>
-      {/* Device playback learning reads Jellyfin's media details. */}
-      {user?.isAdmin && !other && <div className="mt-5"><DevicePlaybackCard /></div>}
+      {/* Device playback learning reads the media server's file details: Jellyfin, Plex or Emby. */}
+      {user?.isAdmin && type !== 'silo' && <div className="mt-5"><DevicePlaybackCard /></div>}
     </>
   );
 }

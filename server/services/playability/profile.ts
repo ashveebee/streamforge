@@ -363,3 +363,43 @@ export function predict(profile: DeviceProfile, file: FileFeatures): Prediction 
 export function householdDevices(profiles: DeviceProfile[], now = Date.now()) {
   return profiles.filter((p) => p.plays >= 3 && now - p.lastSeen < 90 * 86_400_000);
 }
+
+/* --------------------------- Plex's missing reasons --------------------------- */
+
+/** What a converting stream says about itself, when the server gives no reasons (Plex). */
+export interface ConversionFacts {
+  method: Method;
+  videoDirect: boolean;
+  audioDirect: boolean;
+  /** Video format and picture height the server converts to. */
+  outCodec?: string;
+  outHeight?: number;
+  /** Subtitles drawn into the picture. */
+  subtitleBurn?: boolean;
+}
+
+/**
+ * Plex says what it converts but not why, so the reason is worked out from
+ * the file and what it was converted to, in Jellyfin's terms. Where the
+ * cause is unclear, it is put down to a bitrate limit, which teaches nothing
+ * about the device: a wrong "can't play" would be worse than learning
+ * nothing from the play.
+ */
+export function guessReasons(file: MediaFeatures & { height?: number }, c: ConversionFacts): string[] {
+  if (c.method === 'DirectPlay') return [];
+  const reasons: string[] = [];
+  if (!c.videoDirect) {
+    const out = normCodec(c.outCodec);
+    if (c.subtitleBurn) reasons.push('SubtitleCodecNotSupported');
+    // A smaller picture is a quality setting (Plex's remote quality, or the player's).
+    else if (file.height && c.outHeight && c.outHeight < file.height * 0.9) reasons.push('ContainerBitrateExceedsLimit');
+    else if (file.range && file.range !== 'SDR') reasons.push('VideoRangeTypeNotSupported');
+    else if (out && file.vcodec && out !== file.vcodec) reasons.push('VideoCodecNotSupported');
+    else reasons.push('VideoBitrateNotSupported');
+  }
+  // When the whole stream is cut down for a bitrate limit, the audio usually is too.
+  if (!c.audioDirect && !reasons.some((r) => BITRATE_REASONS.has(r))) reasons.push('AudioCodecNotSupported');
+  // Both passed through untouched: only the file type changed.
+  if (!reasons.length) reasons.push('ContainerNotSupported');
+  return reasons;
+}

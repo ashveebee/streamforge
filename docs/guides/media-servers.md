@@ -106,7 +106,9 @@ Keep it private, because it gives full access to your Plex account.
 | Older plays filled into Watch history | ✓ | ✓ | ✓ | ✓ (with watch time) |
 | Watched ticks on episodes (you and others) | ✓ | ✓ | ✓ | ✓ (finished plays) |
 | Continue watching on your page | ✓ | ✓ | ✓ | — |
-| Watched by everyone (Library health) | ✓ | — | — | — |
+| Watched by everyone (Library health) | ✓ | ✓ | ✓ (from watch history) | — |
+| Will it play? (title pages, Library health) | ✓ | ✓ | ✓ (reasons worked out) | — |
+| Buffering diagnosis | ✓ | ✓ | ✓ | ✓ |
 | Single sign-on | ✓ | — | — | — |
 | Kometa collections | develop build | develop build | ✓ | — |
 | Requests | Seerr | Seerr | Seerr | Silo's own, or Seerr |

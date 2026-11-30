@@ -32,6 +32,9 @@ function plex<T>(srv: Pick<JfServerTarget, 'url' | 'apiKey'>, path: string, quer
   return requestJson<T>(buildUrl(base(srv.url), path, query), { headers: headers(srv.apiKey), service: 'jellyfin' });
 }
 
+/** A raw call to a Plex server, for features that read the library their own way (device playability). */
+export const plexGet = plex;
+
 /* --------------------------------- types --------------------------------- */
 
 interface PlexStream {
@@ -48,9 +51,12 @@ interface PlexStream {
   default?: boolean;
   colorTrc?: string;
   DOVIPresent?: boolean;
+  /** Dolby Vision's fallback layer: 1 HDR10, 2 SDR, 4 HLG, 0 none. */
+  DOVIBLCompatID?: number;
 }
 
 interface PlexMedia {
+  id?: number | string;
   container?: string;
   bitrate?: number; // kbps
   videoResolution?: string;
@@ -98,6 +104,11 @@ interface PlexMetadata {
     transcodeHwFullPipeline?: boolean;
     transcodeHwEncoding?: string;
     transcodeHwDecoding?: string;
+    subtitleDecision?: string;
+    /** How fast the transcoder runs compared with real time (1 = real time). */
+    speed?: number;
+    /** The transcoder is far enough ahead that Plex paused it. */
+    throttled?: boolean;
   };
 }
 
@@ -172,9 +183,10 @@ function resolutionLabel(w?: number, h?: number, plexLabel?: string) {
   return plexLabel === '4k' ? '4K' : /^\d+$/.test(plexLabel) ? `${plexLabel}p` : plexLabel.toUpperCase();
 }
 
-function rangeOf(v?: PlexStream) {
+/** A video stream's dynamic range, named the way Jellyfin names it. */
+export function rangeOf(v?: PlexStream) {
   if (!v) return undefined;
-  if (v.DOVIPresent) return 'DOVI';
+  if (v.DOVIPresent) return v.DOVIBLCompatID === 1 ? 'DOVIWithHDR10' : v.DOVIBLCompatID === 4 ? 'DOVIWithHLG' : v.DOVIBLCompatID === 2 ? 'DOVIWithSDR' : 'DOVI';
   if (v.colorTrc === 'smpte2084') return 'HDR10';
   if (v.colorTrc === 'arib-std-b67') return 'HLG';
   return 'SDR';
@@ -230,6 +242,7 @@ function normalise(m: PlexMetadata, srv: JfServerTarget): NowPlaying {
       ...artworkFor(m, srv.id),
     },
     media: {
+      sourceId: media?.id !== undefined ? String(media.id) : undefined,
       container: media?.container,
       bitrate: media?.bitrate ? media.bitrate * 1000 : undefined,
       video: video && { codec: video.codec, range, bitDepth: video.bitDepth, width: video.width, height: video.height },
@@ -250,12 +263,16 @@ function normalise(m: PlexMetadata, srv: JfServerTarget): NowPlaying {
           container: t.container,
           bitrate: m.Session?.bandwidth ? m.Session.bandwidth * 1000 : undefined,
           resolution: resolutionLabel(t.width, t.height),
-          framerate: undefined,
+          height: t.height,
+          // Plex gives the transcoder's speed rather than frames per second. While it's throttled
+          // (far enough ahead to rest), the speed says nothing about keeping up.
+          framerate: t.speed && video?.frameRate && !t.throttled && videoTranscode ? t.speed * video.frameRate : undefined,
           isVideoDirect: !videoTranscode,
           isAudioDirect: !audioTranscode,
           completion: t.progress,
           hwAccel: hw,
           reasons: [],
+          subtitleBurn: t.subtitleDecision === 'burn',
         }
       : undefined,
   };

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CircleAlert, Clock, Globe, House, Lightbulb, Radar, Search, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useMainServer } from '@/hooks/queries';
 import { useDiagnosis, useExplain, useSetUploadSpeed, type Analysis, type DiagnosisStatus, type Finding, type Incident, type PlayMethod, type Question } from '@/hooks/useDiagnosis';
 import { cn } from '@/lib/cn';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -357,6 +358,7 @@ function Evidence({ items }: { items: string[] }) {
 /* -------------------------------- timeline -------------------------------- */
 
 function Timeline({ a }: { a: Analysis }) {
+  const main = useMainServer();
   const data = useMemo(
     () =>
       a.series.map((p) => ({
@@ -434,7 +436,7 @@ function Timeline({ a }: { a: Analysis }) {
                 </LineChart>
               </ResponsiveContainer>
             </div>
-            {has('speed') && <p className="mt-2 text-[11.5px] text-ink-4">{t('admin.diag.speedHint')}</p>}
+            {has('speed') && <p className="mt-2 text-[11.5px] text-ink-4">{t('admin.diag.speedHint', { server: main.name })}</p>}
           </div>
         )}
         {!network.length && !server.length && (

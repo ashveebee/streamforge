@@ -3,8 +3,9 @@ import { db, readPref, writePref } from '../lib/db.js';
 import { HttpError } from '../lib/handle.js';
 import { coverUrl } from './arr.js';
 import { arrInstance, arrInstances, type ArrInstance } from './instances.js';
-import { jf, serverToken, type JfCtx } from './jellyfin.js';
-import { allLibraryItems, idKeys, mainEmby, mainPlex, mainSilo, notJellyfinMain } from './mainServer.js';
+import { jf, remote, serverToken, type JfCtx } from './jellyfin.js';
+import { allLibraryItems, idKeys, mainEmby, mainExtra, mainPlex, mainSilo } from './mainServer.js';
+import type { MediaServer } from './mediaServers.js';
 import * as plex from './plex.js';
 import * as silo from './silo.js';
 
@@ -251,11 +252,15 @@ export async function reclaim(kind: 'movie' | 'series', instanceId: string, id: 
 }
 
 /*
- * Watched by everyone: movies and series that every chosen Jellyfin user has
+ * Watched by everyone: movies and series that every chosen user has
  * finished, so removing them frees space without taking away something
- * someone still means to watch. Uses Jellyfin's own per-user watched state
- * (a series counts once every episode is watched). Admins can leave out
- * accounts that never watch anything, such as an admin or test account.
+ * someone still means to watch. A series counts once every episode is
+ * watched. Admins can leave out accounts that never watch anything, such as
+ * an admin or test account.
+ *
+ * Jellyfin and Emby keep a watched state for each user. Plex only shares
+ * the owner's, so for everyone else it reads Plex's watch history: an item
+ * counts as watched by an account once its history has a finished play.
  */
 
 const EXCLUDED = 'watchedByAllExcluded';
@@ -266,36 +271,149 @@ interface JfWatched {
   ProviderIds?: Record<string, string>;
 }
 
-/** Each enabled Jellyfin user and the movies and series they've finished. */
-async function usersWatched(ctx: JfCtx) {
-  return cache.get('jf:watchedbyuser', 30 * 60_000, async () => {
-    const token = serverToken(ctx);
-    const users = await jf<{ Id: string; Name: string; Policy?: { IsDisabled?: boolean; IsAdministrator?: boolean } }[]>('/Users', token, ctx.deviceId);
-    return Promise.all(
-      users
-        .filter((u) => !u.Policy?.IsDisabled)
-        .map(async (u) => {
-          const res = await jf<{ Items: JfWatched[] }>('/Items', token, ctx.deviceId, {
-            userId: u.Id,
-            Recursive: true,
-            IncludeItemTypes: 'Movie,Series',
-            Filters: 'IsPlayed',
-            Fields: 'ProviderIds',
-            EnableImages: false,
-            EnableUserData: false,
-            EnableTotalRecordCount: false,
-          });
-          const keys = new Set<string>();
-          for (const i of res.Items) {
-            const p = i.ProviderIds ?? {};
-            const ids = { tmdb: Number(p.Tmdb) || undefined, tvdb: Number(p.Tvdb) || undefined, imdb: p.Imdb || undefined };
-            for (const k of idKeys(ids)) keys.add(`${i.Type === 'Series' ? 'series' : 'movie'}:${k}`);
-          }
-          return { id: u.Id, name: u.Name, admin: !!u.Policy?.IsAdministrator, keys, count: res.Items.length };
-        }),
-    );
+interface WatchedUser {
+  id: string;
+  name: string;
+  admin: boolean;
+  /** `movie:tmdb:123`, `series:tvdb:456`, … for each title they've finished. */
+  keys: Set<string>;
+  count: number;
+}
+
+function providerKeys(type: string, p: Record<string, string> = {}) {
+  const ids = { tmdb: Number(p.Tmdb) || undefined, tvdb: Number(p.Tvdb) || undefined, imdb: p.Imdb || undefined };
+  return idKeys(ids).map((k) => `${type === 'Series' ? 'series' : 'movie'}:${k}`);
+}
+
+type JfUserRow = { Id: string; Name: string; Policy?: { IsDisabled?: boolean; IsAdministrator?: boolean } };
+
+/** Each enabled Jellyfin or Emby user and the movies and series they've finished. */
+async function jfUsersWatched(get: <T>(path: string, query?: Record<string, string | number | boolean | undefined>) => Promise<T>, userPath: (id: string) => string, userParam: boolean): Promise<WatchedUser[]> {
+  const users = await get<JfUserRow[]>('/Users');
+  return Promise.all(
+    users
+      .filter((u) => !u.Policy?.IsDisabled)
+      .map(async (u) => {
+        const res = await get<{ Items: JfWatched[] }>(userPath(u.Id), {
+          ...(userParam ? { userId: u.Id } : {}),
+          Recursive: true,
+          IncludeItemTypes: 'Movie,Series',
+          Filters: 'IsPlayed',
+          Fields: 'ProviderIds',
+          EnableImages: false,
+          EnableUserData: false,
+          EnableTotalRecordCount: false,
+        });
+        const keys = new Set(res.Items.flatMap((i) => providerKeys(i.Type, i.ProviderIds)));
+        return { id: u.Id, name: u.Name, admin: !!u.Policy?.IsAdministrator, keys, count: res.Items.length };
+      }),
+  );
+}
+
+interface PlexItem {
+  ratingKey: string;
+  viewCount?: number;
+  grandparentRatingKey?: string;
+  Guid?: { id: string }[];
+}
+interface PlexHistoryRow {
+  ratingKey?: string;
+  accountID?: number;
+}
+type PlexContainer<T> = { MediaContainer: T & { totalSize?: number } };
+
+async function plexAll<T>(srv: MediaServer, path: string, query: Record<string, string | number> = {}, max = 200_000) {
+  const out: T[] = [];
+  const PAGE = 5000;
+  for (let start = 0; start < max; start += PAGE) {
+    const res = await plex.plexGet<PlexContainer<{ Metadata?: T[] }>>(srv, path, { ...query, 'X-Plex-Container-Start': start, 'X-Plex-Container-Size': PAGE });
+    const page = res.MediaContainer.Metadata ?? [];
+    out.push(...page);
+    if (page.length < PAGE || (res.MediaContainer.totalSize !== undefined && start + PAGE >= res.MediaContainer.totalSize)) break;
+  }
+  return out;
+}
+
+const guidKeys = (kind: 'movie' | 'series', i: PlexItem) => {
+  const id = (scheme: string) => i.Guid?.find((g) => g.id.startsWith(`${scheme}://`))?.id.slice(scheme.length + 3);
+  return idKeys({ tmdb: id('tmdb'), tvdb: id('tvdb'), imdb: id('imdb') }).map((k) => `${kind}:${k}`);
+};
+
+/**
+ * Each Plex account and the movies and series it has finished. Other
+ * accounts come from the watch history; the owner (account 1, whose token
+ * StreamForge holds) also from their own watched marks.
+ */
+async function plexUsersWatched(srv: MediaServer): Promise<WatchedUser[]> {
+  const res = await plex.plexGet<PlexContainer<{ Directory?: { key: string; type: string }[] }>>(srv, '/library/sections');
+  const sections = (res.MediaContainer.Directory ?? []).filter((d) => d.type === 'movie' || d.type === 'show');
+  const movies: PlexItem[] = [];
+  const shows: PlexItem[] = [];
+  const episodes: PlexItem[] = [];
+  for (const d of sections) {
+    if (d.type === 'movie') movies.push(...(await plexAll<PlexItem>(srv, `/library/sections/${d.key}/all`, { type: 1, includeGuids: 1 })));
+    else {
+      shows.push(...(await plexAll<PlexItem>(srv, `/library/sections/${d.key}/all`, { type: 2, includeGuids: 1 })));
+      episodes.push(...(await plexAll<PlexItem>(srv, `/library/sections/${d.key}/all`, { type: 4 })));
+    }
+  }
+  const [history, accounts] = await Promise.all([plexAll<PlexHistoryRow>(srv, '/status/sessions/history/all', { sort: 'viewedAt:desc' }), plex.accountList(srv)]);
+
+  // Finished items per account.
+  const seen = new Map<string, Set<string>>();
+  const mark = (account: string, key?: string) => {
+    if (!key) return;
+    const set = seen.get(account) ?? new Set<string>();
+    set.add(key);
+    seen.set(account, set);
+  };
+  for (const h of history) if (h.accountID) mark(String(h.accountID), h.ratingKey);
+  for (const i of [...movies, ...episodes]) if (i.viewCount) mark('1', i.ratingKey);
+
+  const episodesOf = new Map<string, string[]>();
+  for (const e of episodes) {
+    if (!e.grandparentRatingKey) continue;
+    const list = episodesOf.get(e.grandparentRatingKey) ?? [];
+    list.push(e.ratingKey);
+    episodesOf.set(e.grandparentRatingKey, list);
+  }
+
+  return accounts.map((a) => {
+    const done = seen.get(a.id) ?? new Set<string>();
+    const keys = new Set<string>();
+    let count = 0;
+    for (const m of movies) {
+      if (!done.has(m.ratingKey)) continue;
+      count++;
+      for (const k of guidKeys('movie', m)) keys.add(k);
+    }
+    for (const s of shows) {
+      const eps = episodesOf.get(s.ratingKey);
+      if (!eps?.length || !eps.every((e) => done.has(e))) continue;
+      count++;
+      for (const k of guidKeys('series', s)) keys.add(k);
+    }
+    return { id: a.id, name: a.name, admin: a.id === '1', keys, count };
   });
 }
+
+/** Each user of the media server and the movies and series they've finished. */
+async function usersWatched(ctx: JfCtx) {
+  const m = mainExtra();
+  return cache.get(`reclaim:watchedbyuser:${m?.id ?? 'jellyfin'}`, 30 * 60_000, () => {
+    if (m?.type === 'plex') return plexUsersWatched(m);
+    if (m?.type === 'emby') {
+      const srv = m;
+      // Emby reads each user's items under the user.
+      return jfUsersWatched((path, query) => remote(srv, path, query), (id) => `/Users/${id}/Items`, false);
+    }
+    const token = serverToken(ctx);
+    return jfUsersWatched((path, query) => jf(path, token, ctx.deviceId, query), () => '/Items', true);
+  });
+}
+
+/** True when the media server shares each user's watched state (Jellyfin, Emby, Plex). */
+export const watchedStateSupported = () => mainExtra()?.type !== 'silo';
 
 export function excludedUsers() {
   return new Set(readPref<string[]>(EXCLUDED, []));
@@ -307,7 +425,7 @@ export function setExcludedUsers(ids: string[]) {
 }
 
 export async function watchedByEveryone(ctx: JfCtx) {
-  if (notJellyfinMain()) return { supported: false as const, users: [], total: 0, reclaimable: 0, kept: 0, items: [] as Suggestion[], checkedAt: new Date().toISOString() };
+  if (!watchedStateSupported()) return { supported: false as const, users: [], total: 0, reclaimable: 0, kept: 0, items: [] as Suggestion[], checkedAt: new Date().toISOString() };
   return cache.get('reclaim:everyone', 10 * 60_000, async () => {
     const all = await usersWatched(ctx);
     const excluded = excludedUsers();

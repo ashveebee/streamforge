@@ -129,7 +129,7 @@ const admin: Messages['admin'] = {
     highest: 'Höchster Wert',
     yourUpload: 'Dein Upload',
     realTime: 'Echtzeit',
-    speedHint: 'Eine Umwandlungsgeschwindigkeit unter 100 % bedeutet, dass Jellyfin das Video langsamer erzeugt hat, als es geschaut wurde.',
+    speedHint: 'Eine Umwandlungsgeschwindigkeit unter 100 % bedeutet, dass {server} das Video langsamer erzeugt hat, als es geschaut wurde.',
     noMeasure: 'Keine Servermessungen für diesen Zeitraum. Aktiviere Host-Metriken und verbinde deine Download-Clients für einen Zeitverlauf.',
   },
   setup: {

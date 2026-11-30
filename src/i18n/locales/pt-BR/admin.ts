@@ -129,7 +129,7 @@ const admin: Messages['admin'] = {
     highest: 'Maior visto',
     yourUpload: 'Seu upload',
     realTime: 'Tempo real',
-    speedHint: 'Velocidade de conversão abaixo de 100% significa que o Jellyfin gerou o vídeo mais devagar do que ele era assistido.',
+    speedHint: 'Velocidade de conversão abaixo de 100% significa que o {server} gerou o vídeo mais devagar do que ele era assistido.',
     noMeasure: 'Sem medições do servidor para este momento. Ative as métricas do host e conecte seus clientes de download para ver uma linha do tempo.',
   },
   setup: {

@@ -232,6 +232,7 @@ interface JfSession {
     PlayMethod?: 'DirectPlay' | 'DirectStream' | 'Transcode';
     AudioStreamIndex?: number;
     SubtitleStreamIndex?: number;
+    MediaSourceId?: string;
     RepeatMode?: string;
   };
   TranscodingInfo?: {
@@ -355,6 +356,8 @@ function normaliseSession(s: JfSession) {
     },
     /** The file and tracks being played, for learning what each device can play. */
     media: {
+      /** Which version of the item is playing, when the server says. */
+      sourceId: s.PlayState?.MediaSourceId,
       container: item.Container,
       bitrate: item.Bitrate,
       video: video && { codec: video.Codec, range: rangeOf(video), bitDepth: video.BitDepth, width: video.Width, height: video.Height },
@@ -375,12 +378,16 @@ function normaliseSession(s: JfSession) {
           container: t.Container,
           bitrate: t.Bitrate,
           resolution: resolutionLabel(t.Width, t.Height),
+          /** Height of the converted picture. */
+          height: t.Height,
           framerate: t.Framerate,
           isVideoDirect: !!t.IsVideoDirect,
           isAudioDirect: !!t.IsAudioDirect,
           completion: t.CompletionPercentage,
           hwAccel: t.HardwareAccelerationType,
           reasons: t.TranscodeReasons ?? [],
+          /** Subtitles drawn into the picture (Plex says so; Jellyfin gives a reason instead). */
+          subtitleBurn: undefined as boolean | undefined,
         }
       : undefined,
   };

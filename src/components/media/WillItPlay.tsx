@@ -1,5 +1,6 @@
 import { MonitorPlay } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useMainServer } from '@/hooks/queries';
 import { useTitlePlayability, VERDICT } from '@/hooks/usePlayability';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Status';
@@ -12,13 +13,14 @@ import { t } from '@/i18n';
  */
 export function WillItPlay({ itemId }: { itemId: string }) {
   const { user } = useAuth();
+  const main = useMainServer();
   const q = useTitlePlayability(itemId, !!user?.isAdmin);
   if (!user?.isAdmin || q.isError) return null;
   if (q.data && (!q.data.devices.length || !q.data.files)) return null;
   const series = (q.data?.files ?? 0) > 1;
   return (
     <Card>
-      <CardHeader icon={MonitorPlay} accent="var(--color-jellyfin)" title={t('ui.willPlay.title')} subtitle={t('ui.willPlay.subtitle')} />
+      <CardHeader icon={MonitorPlay} accent={`var(--color-${main.type})`} title={t('ui.willPlay.title')} subtitle={t('ui.willPlay.subtitle')} />
       {!q.data ? (
         <SkeletonRows rows={3} className="px-5 pb-5" />
       ) : (
@@ -40,7 +42,7 @@ export function WillItPlay({ itemId }: { itemId: string }) {
                     {d.client && <div className="truncate text-[11px] text-ink-4">{d.client}</div>}
                   </div>
                   <Pill tone={v.tone} className="shrink-0">
-                    <span title={v.hint}>{v.label}</span>
+                    <span title={v.hint(main.name)}>{v.label}</span>
                   </Pill>
                 </div>
                 {notes.length > 0 && (

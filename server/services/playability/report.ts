@@ -13,6 +13,8 @@ export interface LibraryFile {
   kind: 'movie' | 'series';
   year?: number;
   versions: { name?: string; features: FileFeatures }[];
+  /** For servers whose items open by TMDB id rather than their own title page (Plex, Emby). */
+  tmdbId?: string;
 }
 
 const SEVERITY: Record<Verdict, number> = { direct: 0, remux: 1, audio: 2, video: 3 };
@@ -36,7 +38,7 @@ export function libraryReport(profile: DeviceProfile, files: LibraryFile[], scan
   const counts: Record<Verdict, number> = { direct: 0, remux: 0, audio: 0, video: 0 };
   const causes = new Map<string, { text: string; verdict: Verdict; files: number }>();
   const untested = new Map<string, { text: string; files: number }>();
-  const titles = new Map<string, { id: string; title: string; kind: 'movie' | 'series'; year?: number; files: number; counts: Record<Verdict, number>; problems: Set<string>; worst: Verdict }>();
+  const titles = new Map<string, { id: string; tmdbId?: string; title: string; kind: 'movie' | 'series'; year?: number; files: number; counts: Record<Verdict, number>; problems: Set<string>; worst: Verdict }>();
   for (const f of files) {
     const { p } = bestOf(profile, f);
     counts[p.verdict]++;
@@ -51,7 +53,7 @@ export function libraryReport(profile: DeviceProfile, files: LibraryFile[], scan
       c.files++;
       untested.set(u.text, c);
     }
-    const t = titles.get(f.titleId) ?? { id: f.titleId, title: f.title, kind: f.kind, year: f.year, files: 0, counts: { direct: 0, remux: 0, audio: 0, video: 0 }, problems: new Set<string>(), worst: 'direct' as Verdict };
+    const t = titles.get(f.titleId) ?? { id: f.titleId, tmdbId: f.tmdbId, title: f.title, kind: f.kind, year: f.year, files: 0, counts: { direct: 0, remux: 0, audio: 0, video: 0 }, problems: new Set<string>(), worst: 'direct' as Verdict };
     t.files++;
     t.counts[p.verdict]++;
     for (const x of p.problems) t.problems.add(x.text);

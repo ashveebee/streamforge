@@ -5,8 +5,8 @@ import { downloadSnapshot, healthSnapshot } from '../../health.js';
 import { hostSnapshot } from '../../host.js';
 import { clientTotals } from '../clients/index.js';
 import type * as jellyfin from '../jellyfin.js';
-import { canWatchInBackground, mainNowPlaying } from '../mainServer.js';
-import { observeStreams, prunePlays } from '../playability/index.js';
+import { canWatchInBackground, mainExtra, mainName, mainNowPlaying, mainType } from '../mainServer.js';
+import { observe, prunePlays } from '../playability/index.js';
 import { analyse, findIncidents, type Incident, type PlayMethod, type StreamPoint, type Tick } from './analyse.js';
 
 /*
@@ -15,7 +15,8 @@ import { analyse, findIncidents, type Incident, type PlayMethod, type StreamPoin
  * Every 15 seconds this writes one sample of everything that can make a
  * stream buffer: each stream's position, method, bitrate and transcode
  * speed; the host's CPU and network; the download clients' speeds; and how
- * Jellyfin answered its last health check. Samples are kept for three days.
+ * the media server (Jellyfin, Plex or Emby) answered its last health check.
+ * Samples are kept for three days.
  *
  * Stalls are found afterwards by looking for streams whose position moved
  * slower than real time while not paused (see analyse.ts).
@@ -71,7 +72,7 @@ export async function recordTick() {
   }
   if (streams === undefined) return;
   // The same sample teaches StreamForge what each device can play.
-  observeStreams(streams);
+  await observe(streams).catch(() => undefined);
   const t = Date.now();
   const points: StreamPoint[] = streams
     .filter((s) => s.item.mediaType !== 'Audio')
@@ -101,7 +102,9 @@ export async function recordTick() {
   const host = config.hostMetrics ? hostSnapshot().current : undefined;
   const clients = clientTotals();
   const arrDown = clients ? undefined : downloadSnapshot();
-  const jf = healthSnapshot().services.find((s) => s.id === 'jellyfin');
+  // The media server's own health check: Jellyfin's row, or the Plex or Emby server's.
+  const mainId = mainExtra()?.id ?? 'jellyfin';
+  const jf = healthSnapshot().services.find((s) => s.id === mainId);
   const tick: Tick = {
     t,
     streams: points,
@@ -177,7 +180,7 @@ export class DiagnosisError extends Error {}
 /** Explains an incident, or a moment in one stream (or the whole server). */
 export function explain(q: { incident?: string; session?: string; at?: number }) {
   const { ticks, incidents } = load();
-  const opts = { uploadBps: prefs.uploadMbps ? prefs.uploadMbps * 1e6 : undefined, history: ticks };
+  const opts = { uploadBps: prefs.uploadMbps ? prefs.uploadMbps * 1e6 : undefined, history: ticks, server: { name: mainName(), type: mainType() } };
   if (q.incident) {
     const inc = incidents.find((i) => i.id === q.incident);
     if (!inc) throw new DiagnosisError('That stall is no longer on record');

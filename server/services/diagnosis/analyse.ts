@@ -2,7 +2,7 @@
  * Buffering diagnosis: the pure part.
  *
  * Given a timeline of samples (streams, host CPU and network, download
- * client speeds, Jellyfin's responsiveness), this finds moments where a
+ * client speeds, the media server's responsiveness), this finds moments where a
  * stream stopped moving forward and works out the most likely cause.
  *
  * Nothing here touches the database or the network, so the demo server can
@@ -13,7 +13,7 @@ export type PlayMethod = 'DirectPlay' | 'DirectStream' | 'Transcode';
 
 /** One stream as seen in one sample. Bitrates are bits per second. */
 export interface StreamPoint {
-  /** Jellyfin session id. */
+  /** The media server's session id. */
   id: string;
   item: string;
   user: string;
@@ -29,12 +29,12 @@ export interface StreamPoint {
   runtime: number;
   /** Source video bitrate. */
   src?: number;
-  /** Bitrate Jellyfin sends when converting. */
+  /** Bitrate the server sends when converting. */
   out?: number;
-  /** Frames per second Jellyfin is converting at, and the video's own rate. */
+  /** Frames per second the server is converting at, and the video's own rate. */
   fps?: number;
   vfps?: number;
-  /** How much of the file Jellyfin has converted so far, in percent. */
+  /** How much of the file the server has converted so far, in percent. */
   done?: number;
   hw?: string;
   reasons?: string[];
@@ -54,7 +54,7 @@ export interface Tick {
   /** Download clients' combined download / upload speed. */
   down?: number;
   up?: number;
-  /** Jellyfin's last health check. */
+  /** The media server's last health check (kept as `jf` so older samples still read). */
   jf?: { ok: boolean; ms?: number };
 }
 
@@ -236,7 +236,7 @@ const median = (xs: number[]) => {
 const mbps = (bps: number) => (bps >= 10e6 ? `${Math.round(bps / 1e6)} Mbps` : `${(bps / 1e6).toFixed(1)} Mbps`);
 const secs = (ms: number) => (ms >= 60_000 ? `${Math.round(ms / 60_000)} min` : `${Math.max(0, Math.round(ms / 1000))} s`);
 
-/** How far ahead of the viewer Jellyfin has converted, when known. */
+/** How far ahead of the viewer the server has converted, when known. */
 function aheadMs(p: StreamPoint) {
   if (p.done === undefined || !p.runtime) return undefined;
   return (p.done / 100) * p.runtime - p.pos;
@@ -244,7 +244,7 @@ function aheadMs(p: StreamPoint) {
 
 const bitrateOf = (p: StreamPoint) => (p.method === 'Transcode' ? (p.out ?? p.src) : p.src);
 
-/** Jellyfin's transcode reasons in plain words. */
+/** Transcode reasons (Jellyfin's names, which Emby shares) in plain words. */
 const REASONS: Record<string, string> = {
   ContainerNotSupported: 'the device can’t open this file type',
   VideoCodecNotSupported: 'the device can’t play this video format',
@@ -267,19 +267,31 @@ const REASONS: Record<string, string> = {
   ContainerBitrateExceedsLimit: 'the file is above the bitrate limit set for this device or user',
   VideoBitrateNotSupported: 'the video bitrate is above what the device accepts',
   AudioBitrateNotSupported: 'the audio bitrate is above what the device accepts',
-  UnknownVideoStreamInfo: 'Jellyfin couldn’t read the video details',
-  UnknownAudioStreamInfo: 'Jellyfin couldn’t read the audio details',
+  UnknownVideoStreamInfo: 'the server couldn’t read the video details',
+  UnknownAudioStreamInfo: 'the server couldn’t read the audio details',
   DirectPlayError: 'direct play failed on the device',
   VideoRangeTypeNotSupported: 'the device can’t display this HDR format',
 };
 export const reasonText = (r: string) => REASONS[r] ?? r.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 
+export type ServerKind = 'jellyfin' | 'plex' | 'emby' | 'silo';
+
 export interface AnalyseOptions {
   /** Internet upload speed in bits per second, when the admin set it. */
   uploadBps?: number;
-  /** Every tick on record, for estimating upload capacity and normal Jellyfin latency. */
+  /** Every tick on record, for estimating upload capacity and normal server latency. */
   history?: Tick[];
+  /** The media server, for naming it and pointing at its settings. Jellyfin when left out. */
+  server?: { name: string; type: ServerKind };
 }
+
+/** Where each server keeps the settings the fixes mention. */
+const WHERE: Record<ServerKind, { hw?: string; remote?: string; logs?: string }> = {
+  jellyfin: { hw: 'Dashboard → Playback → Transcoding', remote: 'Dashboard → Playback → Streaming', logs: 'Dashboard → Logs' },
+  emby: { hw: 'Settings → Transcoding; needs Emby Premiere', remote: 'Settings → Network', logs: 'Settings → Logs' },
+  plex: { hw: 'Settings → Transcoder; needs Plex Pass', remote: 'Settings → Remote Access', logs: 'Settings → Troubleshooting' },
+  silo: {},
+};
 
 /**
  * Explains a moment. `focus` is the stretch to explain (an incident, or a
@@ -293,6 +305,11 @@ export function analyse(ticks: Tick[], focus: { from: number; to: number; sessio
   const inFocus = window.filter((t) => t.t >= focus.from - 30_000 && t.t <= focus.to);
   const near = inFocus.length ? inFocus : window.filter((t) => Math.abs(t.t - focus.from) <= 60_000);
   const history = opts.history ?? ticks;
+  const server = opts.server ?? { name: 'Jellyfin', type: 'jellyfin' as const };
+  const name = server.name;
+  const where = (k: keyof (typeof WHERE)[ServerKind]) => (WHERE[server.type][k] ? ` (${WHERE[server.type][k]})` : '');
+  const hwFix = `Turn on hardware acceleration in ${name}`;
+  const remoteFix = `Set a remote streaming bitrate limit in ${name}`;
 
   const points = focus.session ? near.flatMap((t) => t.streams.filter((s) => s.id === focus.session)) : [];
   const last = points.at(-1) ?? (focus.session ? window.flatMap((t) => t.streams.filter((s) => s.id === focus.session)).at(-1) : undefined);
@@ -301,7 +318,7 @@ export function analyse(ticks: Tick[], focus: { from: number; to: number; sessio
 
   const findings: Finding[] = [];
 
-  /* --- Jellyfin couldn't convert fast enough --- */
+  /* --- The server couldn't convert fast enough --- */
   const transcoding = points.filter((p) => p.method === 'Transcode');
   if (last && transcoding.length) {
     const ratios = transcoding.filter((p) => p.fps && p.vfps).map((p) => p.fps! / p.vfps!);
@@ -324,16 +341,15 @@ export function analyse(ticks: Tick[], focus: { from: number; to: number; sessio
       evidence.push(p.hw ? `Hardware acceleration: ${p.hw}` : 'No hardware acceleration: the CPU does all the work');
       if (otherTranscodes) evidence.push(`${otherTranscodes} other stream${otherTranscodes === 1 ? ' was' : 's were'} converting at the same time`);
       const fixes: string[] = [];
-      if (!p.hw) fixes.push('Turn on hardware acceleration in Jellyfin (Dashboard → Playback → Transcoding)');
+      if (!p.hw) fixes.push(`${hwFix}${where('hw')}`);
       if (reasons.some((r) => r.startsWith('Subtitle'))) fixes.push('Pick a text subtitle (SRT) or turn subtitles off: image subtitles force the picture to be converted');
       if (reasons.some((r) => /Codec|Profile|Level|BitDepth|RangeType/.test(r))) fixes.push('Get a version this device can play directly (often H.264 or SDR)');
       if (reasons.includes('ContainerBitrateExceedsLimit')) fixes.push('Raise the bitrate limit for this user or device, if the connection allows');
       if (otherTranscodes) fixes.push('Limit how many streams can convert at once');
       findings.push({
         id: 'transcode',
-        title: 'Jellyfin couldn’t convert the video fast enough',
-        detail:
-          'This stream was being converted (transcoded) for the device, and Jellyfin was producing video slower than it was being watched, so the player ran out.',
+        title: `${name} couldn’t convert the video fast enough`,
+        detail: `This stream was being converted (transcoded) for the device, and ${name} was producing video slower than it was being watched, so the player ran out.`,
         confidence: slow && starved ? 0.92 : slow ? (ratio! < 0.8 ? 0.85 : 0.7) : 0.6,
         evidence,
         fixes,
@@ -349,16 +365,16 @@ export function analyse(ticks: Tick[], focus: { from: number; to: number; sessio
       id: 'cpu',
       title: `The server’s CPU was maxed out (${Math.round(cpu)}%)`,
       detail: transcodes
-        ? 'Converting video is heavy work. With the CPU this busy, Jellyfin can fall behind.'
-        : 'Something on the server was using almost all of the CPU, which slows Jellyfin down.',
+        ? `Converting video is heavy work. With the CPU this busy, ${name} can fall behind.`
+        : `Something on the server was using almost all of the CPU, which slows ${name} down.`,
       confidence: transcodes ? (cpu >= 95 ? 0.8 : 0.65) : 0.5,
       evidence: [
         `Average CPU use around the stall: ${Math.round(cpu)}%`,
         transcodes ? `${transcodes} stream${transcodes === 1 ? '' : 's'} being converted` : 'No streams were being converted, so something else was busy',
-        'Measured on the machine running StreamForge; if Jellyfin runs elsewhere this may not be Jellyfin’s CPU',
+        `Measured on the machine running StreamForge; if ${name} runs elsewhere this may not be ${name}’s CPU`,
       ],
       fixes: transcodes
-        ? ['Turn on hardware acceleration in Jellyfin', 'Limit how many streams can convert at once']
+        ? [hwFix, 'Limit how many streams can convert at once']
         : ['Check what else runs on the server at this time (scheduled tasks, unpacking downloads, backups)'],
     });
   }
@@ -380,7 +396,7 @@ export function analyse(ticks: Tick[], focus: { from: number; to: number; sessio
       if (streamsOut) evidence.push(`Streams: ${mbps(streamsOut)} across ${remoteStreams} remote viewer${remoteStreams === 1 ? '' : 's'}`);
       const fixes: string[] = [];
       if (seeding && seeding > 0.2 * used) fixes.push('Cap the download clients’ upload speed while people are watching (Downloads → speed limits)');
-      fixes.push('Set a remote streaming bitrate limit in Jellyfin (Dashboard → Playback → Streaming)');
+      fixes.push(`${remoteFix}${where('remote')}`);
       findings.push({
         id: 'upload',
         title: 'Your internet upload was full',
@@ -410,7 +426,7 @@ export function analyse(ticks: Tick[], focus: { from: number; to: number; sessio
             last.remote ? 'The viewer is outside your network' : 'The viewer is on your own network',
           ],
           fixes: last.remote
-            ? ['Set a remote streaming bitrate limit in Jellyfin', 'Ask the viewer to lower the quality in their player']
+            ? [remoteFix, 'Ask the viewer to lower the quality in their player']
             : ['Use a wired connection for this device, or move it closer to the router', 'Lower the quality in the player'],
         });
       }
@@ -423,14 +439,14 @@ export function analyse(ticks: Tick[], focus: { from: number; to: number; sessio
     findings.push({
       id: 'downloads',
       title: `Downloads were running flat out (${mbps(down)})`,
-      detail: 'Heavy downloading and unpacking compete with Jellyfin for disk reads and your connection.',
+      detail: `Heavy downloading and unpacking compete with ${name} for disk reads and your connection.`,
       confidence: last && last.method !== 'Transcode' && !last.remote ? 0.5 : 0.35,
       evidence: [`Download clients: ${mbps(down)} down`, ...(last?.remote ? [] : ['A busy disk shows up first on high-bitrate files played directly'])],
       fixes: ['Add a rule that slows downloads while someone is watching', 'Keep downloads on a different disk from your library'],
     });
   }
 
-  /* --- Jellyfin itself slow or down --- */
+  /* --- The media server itself slow or down --- */
   {
     const jf = near.map((t) => t.jf).filter((x): x is NonNullable<Tick['jf']> => !!x);
     const normal = median(history.flatMap((t) => (t.jf?.ok && t.jf.ms !== undefined ? [t.jf.ms] : [])));
@@ -438,20 +454,20 @@ export function analyse(ticks: Tick[], focus: { from: number; to: number; sessio
     if (jf.some((j) => !j.ok)) {
       findings.push({
         id: 'jellyfin',
-        title: 'Jellyfin stopped responding',
-        detail: 'StreamForge’s health check couldn’t reach Jellyfin at this time, so the player couldn’t either.',
+        title: `${name} stopped responding`,
+        detail: `StreamForge’s health check couldn’t reach ${name} at this time, so the player couldn’t either.`,
         confidence: 0.75,
         evidence: [`${jf.filter((j) => !j.ok).length} of ${jf.length} health checks failed`],
-        fixes: ['Check Jellyfin’s logs for this time (Dashboard → Logs)', 'Look for a library scan or scheduled task running then'],
+        fixes: [`Check ${name}’s logs for this time${where('logs')}`, 'Look for a library scan or scheduled task running then'],
       });
     } else if (worst !== undefined && worst > Math.max(1_000, (normal ?? 250) * 4)) {
       findings.push({
         id: 'jellyfin',
-        title: `Jellyfin was slow to respond (${(worst / 1000).toFixed(1)} s)`,
-        detail: 'Jellyfin took much longer than usual to answer, which usually means it, or its disk, was busy.',
+        title: `${name} was slow to respond (${(worst / 1000).toFixed(1)} s)`,
+        detail: `${name} took much longer than usual to answer, which usually means it, or its disk, was busy.`,
         confidence: 0.5,
         evidence: [`Slowest health check: ${(worst / 1000).toFixed(1)} s`, ...(normal ? [`Usually: ${Math.round(normal)} ms`] : [])],
-        fixes: ['Check for a library scan or scheduled task at this time', 'Check the disk holding Jellyfin’s data and transcode folder'],
+        fixes: ['Check for a library scan or scheduled task at this time', `Check the disk holding ${name}’s data and transcode folder`],
       });
     }
   }
@@ -461,7 +477,7 @@ export function analyse(ticks: Tick[], focus: { from: number; to: number; sessio
   /* --- Nothing on the server --- */
   if (!findings.some((f) => (f.confidence ?? 0) >= 0.45)) {
     const evidence: string[] = [];
-    if (last) evidence.push(last.method === 'Transcode' ? 'Jellyfin was converting this stream and keeping up' : `Played without converting (${last.method === 'DirectPlay' ? 'direct play' : 'direct stream'})`);
+    if (last) evidence.push(last.method === 'Transcode' ? `${name} was converting this stream and keeping up` : `Played without converting (${last.method === 'DirectPlay' ? 'direct play' : 'direct stream'})`);
     if (cpu !== undefined) evidence.push(`Server CPU: ${Math.round(cpu)}%`);
     const used = avg(near.map(internetUp));
     if (used !== undefined && upload) evidence.push(`Upload in use: ${mbps(used)} of ${upload.estimated ? 'about ' : ''}${mbps(upload.capacity)}`);
@@ -476,7 +492,7 @@ export function analyse(ticks: Tick[], focus: { from: number; to: number; sessio
       confidence: null,
       evidence,
       fixes: last?.remote
-        ? ['Ask the viewer to lower the quality in their player', 'Set a remote streaming bitrate limit in Jellyfin']
+        ? ['Ask the viewer to lower the quality in their player', remoteFix]
         : ['Try the device on a wired connection', 'Lower the quality in the player to see if it stops'],
     });
   }

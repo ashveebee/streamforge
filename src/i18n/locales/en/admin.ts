@@ -128,7 +128,7 @@ export default {
     highest: 'Highest seen',
     yourUpload: 'Your upload',
     realTime: 'Real time',
-    speedHint: 'Conversion speed below 100% means Jellyfin made video slower than it was watched.',
+    speedHint: 'Conversion speed below 100% means {server} made video slower than it was watched.',
     noMeasure: 'No server measurements for this time. Turn on host metrics and connect your download clients for a timeline.',
   },
   setup: {

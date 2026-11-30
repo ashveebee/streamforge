@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BookmarkCheck, Check, EyeOff, LoaderCircle, Trash2, Users } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useMainServer } from '@/hooks/queries';
 import { useCountUser, useReclaimAction, useWatchedByEveryone, type ReclaimItem } from '@/hooks/useServices';
 import { api } from '@/lib/api';
 import { bytes, relative } from '@/lib/format';
@@ -20,6 +21,7 @@ type Outcome = 'done' | 'failed';
 export function WatchedByEveryoneCard() {
   const { user } = useAuth();
   const admin = !!user?.isAdmin;
+  const main = useMainServer();
   const q = useWatchedByEveryone();
   const count = useCountUser();
   const keep = useReclaimAction();
@@ -72,7 +74,7 @@ export function WatchedByEveryoneCard() {
         ) : !d ? (
           <SkeletonRows rows={5} />
         ) : !d.supported ? (
-          <EmptyState icon={Users} title={t('widgets.everyone.needsJellyfin')} description={t('widgets.everyone.needsJellyfinHint')} />
+          <EmptyState icon={Users} title={t('widgets.everyone.unsupported', { server: main.name })} description={t('widgets.everyone.unsupportedHint', { server: main.name })} />
         ) : (
           <>
             <div className="mb-3">
@@ -151,7 +153,7 @@ export function WatchedByEveryoneCard() {
               </ul>
             )}
             <p className="mt-2 text-[11px] text-ink-4">
-              {t('widgets.everyone.note')}
+              {t(main.plex ? 'widgets.everyone.notePlex' : 'widgets.everyone.note', { server: main.name })}
               {d.kept ? ` ${t('widgets.reclaim.kept', { count: d.kept })}` : ''}
             </p>
             <Pill className="mt-2">{t('widgets.reclaim.checked', { when: relative(d.checkedAt) })}</Pill>

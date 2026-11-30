@@ -37,7 +37,7 @@ export interface DeviceReport {
   counts: Record<Verdict, number>;
   causes: { text: string; verdict: Verdict; files: number }[];
   untested: { text: string; files: number }[];
-  titles: { id: string; title: string; kind: 'movie' | 'series'; year?: number; files: number; counts: Record<Verdict, number>; problems: string[]; worst: Verdict }[];
+  titles: { id: string; tmdbId?: string; title: string; kind: 'movie' | 'series'; year?: number; files: number; counts: Record<Verdict, number>; problems: string[]; worst: Verdict }[];
   moreTitles: number;
 }
 
@@ -53,11 +53,12 @@ export interface TitlePlayability {
   })[];
 }
 
-export const VERDICT: Record<Verdict, { label: string; tone: 'ok' | 'neutral' | 'warn' | 'bad'; hint: string }> = {
-  direct: { get label() { return t('widgets.verdict.direct'); }, tone: 'ok', get hint() { return t('widgets.verdict.directHint'); } },
-  remux: { get label() { return t('widgets.verdict.remux'); }, tone: 'neutral', get hint() { return t('widgets.verdict.remuxHint'); } },
-  audio: { get label() { return t('widgets.verdict.audio'); }, tone: 'warn', get hint() { return t('widgets.verdict.audioHint'); } },
-  video: { get label() { return t('widgets.verdict.video'); }, tone: 'bad', get hint() { return t('widgets.verdict.videoHint'); } },
+/** Each verdict's label and colour; `hint` takes the media server's name ("Plex converts the sound…"). */
+export const VERDICT: Record<Verdict, { label: string; tone: 'ok' | 'neutral' | 'warn' | 'bad'; hint: (server: string) => string }> = {
+  direct: { get label() { return t('widgets.verdict.direct'); }, tone: 'ok', hint: () => t('widgets.verdict.directHint') },
+  remux: { get label() { return t('widgets.verdict.remux'); }, tone: 'neutral', hint: (server) => t('widgets.verdict.remuxHint', { server }) },
+  audio: { get label() { return t('widgets.verdict.audio'); }, tone: 'warn', hint: (server) => t('widgets.verdict.audioHint', { server }) },
+  video: { get label() { return t('widgets.verdict.video'); }, tone: 'bad', hint: (server) => t('widgets.verdict.videoHint', { server }) },
 };
 
 export function usePlayability(enabled = true) {

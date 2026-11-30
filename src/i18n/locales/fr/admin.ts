@@ -129,7 +129,7 @@ const admin: Messages['admin'] = {
     highest: 'Maximum observé',
     yourUpload: 'Votre débit montant',
     realTime: 'Temps réel',
-    speedHint: 'Une vitesse de conversion inférieure à 100 % signifie que Jellyfin produisait la vidéo plus lentement qu’elle n’était regardée.',
+    speedHint: 'Une vitesse de conversion inférieure à 100 % signifie que {server} produisait la vidéo plus lentement qu’elle n’était regardée.',
     noMeasure: 'Aucune mesure du serveur pour ce moment. Activez les métriques de l’hôte et connectez vos clients de téléchargement pour obtenir une chronologie.',
   },
   setup: {

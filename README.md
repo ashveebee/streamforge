@@ -267,8 +267,10 @@ server.
   watched. Admins can send it every week through the notification channels.
 - **Will it play on your devices?** Every play teaches StreamForge what
   that device can handle: which file types, video and audio formats, HDR
-  and subtitles it plays directly, and which make Jellyfin convert (from
-  Jellyfin's own transcode reasons). From that it predicts, for any file,
+  and subtitles it plays directly, and which make the media server convert
+  (from Jellyfin's and Emby's own transcode reasons; Plex doesn't give
+  reasons, so StreamForge works them out from what Plex changed, and only
+  blames the device when the cause is clear). From that it predicts, for any file,
   whether a device plays it directly, needs it repackaged, converts the
   audio, or converts the video (the heavy one).
   - Title pages show **Will it play?** for each device people watch on,
@@ -278,38 +280,41 @@ server.
     much plays directly, what makes the rest convert ("Dolby TrueHD audio:
     21 files") and which titles are affected.
   Profiles build up from new plays (a few plays per device is enough to
-  start). Admins only; needs a Jellyfin API key.
+  start). Admins only. Works with Jellyfin (needs its API key), Plex and
+  Emby.
 - **Cleanup suggestions.** Library health lists big movies and series nobody
   has watched in 3–24 months, with the space each would free. Keep, stop
   monitoring, or delete them from there.
 - **Watched by everyone.** Library health also lists the movies and series
-  every Jellyfin user has finished, biggest first, so you can free space
+  every user has finished, biggest first, so you can free space
   without removing something someone still means to watch. Choose who counts
   (leave out an admin or test account that never watches anything), tick
   titles, and delete them or stop monitoring them through Sonarr or Radarr in
   one go, so they aren't downloaded again. A series counts once every episode
-  is watched. This needs Jellyfin as your media server, because it uses
-  Jellyfin's watched state for each user.
+  is watched. Jellyfin and Emby give each user's watched state. Plex only
+  shares the owner's, so other accounts count from Plex's watch history
+  (plays Plex has cleared from it don't count).
 - **Transcode and bandwidth alerts.** Get alerted when too many streams
   transcode at once, total bandwidth passes a limit, or a 4K file is being
   transcoded (optionally messaging the viewer).
 - **Buffering diagnosis.** StreamForge records every stream, the host's CPU
-  and network, download client speeds and Jellyfin's response time every 15
+  and network, download client speeds and the media server's response time every 15
   seconds, and keeps three days. It spots streams that fell behind real time
   while not paused and explains the likely cause, with evidence and what to
   try:
-  - Jellyfin converting slower than real time (with its transcode reasons
-    and whether hardware acceleration is on);
+  - the media server converting slower than real time (with Jellyfin's and
+    Emby's transcode reasons, Plex's transcoder speed, and whether hardware
+    acceleration is on);
   - a maxed-out CPU;
   - a full internet upload for viewers away from home, split into streams
     and torrent seeding;
   - a video bitrate the connection can't carry;
-  - downloads running flat out, or Jellyfin slow or not responding.
+  - downloads running flat out, or the media server slow or not responding.
   When nothing on the server stands out, it says so: the cause is then the
   viewer's Wi-Fi, connection or device. When someone reports buffering, pick
   their stream and roughly when, and StreamForge finds the nearest stall.
   Open it from **Why did it buffer?** on the Now Playing page (admins only;
-  needs a Jellyfin API key). Set your upload speed on the page for
+  works with Jellyfin (needs its API key), Plex, Emby and Silo). Set your upload speed on the page for
   sharper results (otherwise the highest upload seen is used).
 - **Rules.** Simple automations: if a disk is nearly full, pause the download
   clients; if downloads stall, run the cleanup; if a service stays down,
@@ -472,8 +477,9 @@ notes below are mostly about **Plex**.
   sees anyone's Plex password; plex.tv handles the sign-in.
 - **Works the same:** dashboard, Now Playing (with stop), the Plex page with
   libraries, users, recently added and scans, Stats, your page (On Deck from
-  Plex), ⌘K search, Library health, cleanup suggestions, the weekly digest,
-  rules, playback alerts and the buffering diagnosis. Seerr requests are
+  Plex), ⌘K search, Library health, cleanup suggestions,
+  Watched by everyone, Will it play?, the weekly digest, rules, playback
+  alerts and the buffering diagnosis. Seerr requests are
   matched to Plex accounts.
 - **Plex differences:** Plex streams can be stopped (with a reason, needs Plex
   Pass) but not paused or messaged, so the 4K alert only notifies you. Stats

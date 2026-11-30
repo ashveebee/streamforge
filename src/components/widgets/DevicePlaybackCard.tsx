@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { CircleAlert, FlaskConical, MonitorPlay } from 'lucide-react';
+import { useMainServer } from '@/hooks/queries';
 import { useDeviceReport, usePlayability, VERDICT, type Capability, type DeviceReport, type Verdict } from '@/hooks/usePlayability';
 import { cn } from '@/lib/cn';
 import { num, relative } from '@/lib/format';
@@ -28,14 +29,15 @@ export function DevicePlaybackCard() {
     if (!key && devices.length) setKey((household[0] ?? devices[0])!.key);
   }, [key, devices, household]);
   const report = useDeviceReport(key);
+  const main = useMainServer();
 
   return (
     <Card>
       <CardHeader
         icon={MonitorPlay}
-        accent="var(--color-jellyfin)"
+        accent={`var(--color-${main.type})`}
         title={t('widgets.devices.title')}
-        subtitle={t('widgets.devices.subtitle')}
+        subtitle={t('widgets.devices.subtitle', { server: main.name })}
       />
       {status.isError ? (
         <ErrorState error={status.error} onRetry={() => void status.refetch()} />
@@ -88,6 +90,10 @@ export function DevicePlaybackCard() {
 }
 
 function Report({ r }: { r: DeviceReport }) {
+  const main = useMainServer();
+  // Jellyfin items have their own title page; Plex and Emby ones open by TMDB id.
+  const titlePath = (x: DeviceReport['titles'][number]) =>
+    x.tmdbId ? `/media/${x.kind === 'series' ? 'tv' : 'movie'}/${x.tmdbId}` : main.type === 'jellyfin' ? `/media/jellyfin/${x.id}` : undefined;
   const [all, setAll] = useState(false);
   const titles = all ? r.titles : r.titles.slice(0, 12);
   return (
@@ -104,7 +110,7 @@ function Report({ r }: { r: DeviceReport }) {
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {ORDER.map((v) => (
-            <div key={v} title={VERDICT[v].hint}>
+            <div key={v} title={VERDICT[v].hint(main.name)}>
               <div className="flex items-center gap-1.5 text-[11.5px] text-ink-3">
                 <span className={cn('size-2 rounded-full', BAR[v])} />
                 {VERDICT[v].label}
@@ -146,7 +152,7 @@ function Report({ r }: { r: DeviceReport }) {
             <p className="mt-2 flex gap-1.5 text-[12px] text-ink-3">
               <CircleAlert className="mt-0.5 size-3.5 shrink-0 text-ink-4" />
               <span>
-                {t('widgets.devices.bitrate', { count: r.bitrateLimited })}
+                {t('widgets.devices.bitrate', { count: r.bitrateLimited, server: main.name })}
               </span>
             </p>
           )}
@@ -160,21 +166,29 @@ function Report({ r }: { r: DeviceReport }) {
           <ul className="divide-y divide-line rounded-xl border border-line">
             {titles.map((x) => {
               const bad = x.files - x.counts.direct;
+              const to = titlePath(x);
+              const inner = (
+                <>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] text-ink">
+                      {x.title}
+                      {x.year ? <span className="text-ink-4"> ({x.year})</span> : null}
+                    </span>
+                    <span className="block truncate text-[11.5px] text-ink-3">
+                      {x.kind === 'series' ? `${t('widgets.devices.episodesOf', { bad, count: x.files })} · ` : ''}
+                      {x.problems.join(', ')}
+                    </span>
+                  </span>
+                  <Pill tone={VERDICT[x.worst].tone} className="shrink-0">{VERDICT[x.worst].label}</Pill>
+                </>
+              );
               return (
                 <li key={x.id}>
-                  <Link to={`/media/jellyfin/${x.id}`} className="flex items-center gap-3 px-3.5 py-2.5 transition hover:bg-white/[0.03]">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-ink">
-                        {x.title}
-                        {x.year ? <span className="text-ink-4"> ({x.year})</span> : null}
-                      </span>
-                      <span className="block truncate text-[11.5px] text-ink-3">
-                        {x.kind === 'series' ? `${t('widgets.devices.episodesOf', { bad, count: x.files })} · ` : ''}
-                        {x.problems.join(', ')}
-                      </span>
-                    </span>
-                    <Pill tone={VERDICT[x.worst].tone} className="shrink-0">{VERDICT[x.worst].label}</Pill>
-                  </Link>
+                  {to ? (
+                    <Link to={to} className="flex items-center gap-3 px-3.5 py-2.5 transition hover:bg-white/[0.03]">{inner}</Link>
+                  ) : (
+                    <div className="flex items-center gap-3 px-3.5 py-2.5">{inner}</div>
+                  )}
                 </li>
               );
             })}
@@ -198,6 +212,7 @@ function Report({ r }: { r: DeviceReport }) {
 
 
 function Capabilities({ caps }: { caps: Capability[] }) {
+  const main = useMainServer();
   const groups = new Map<Capability['kind'], Capability[]>();
   for (const c of caps) groups.set(c.kind, [...(groups.get(c.kind) ?? []), c]);
   return (
@@ -224,7 +239,7 @@ function Capabilities({ caps }: { caps: Capability[] }) {
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-[11px] text-ink-4">{t('widgets.devices.legend')}</p>
+      <p className="mt-2 text-[11px] text-ink-4">{t('widgets.devices.legend', { server: main.name })}</p>
     </div>
   );
 }

@@ -99,8 +99,10 @@ has finished, biggest first. A series counts once every episode is watched.
 
 On both cards, the bookmark button on a row means **Keep**: the title is
 never suggested again. Removing always goes through Sonarr or Radarr, so
-nothing gets downloaded again. **Watched by everyone** needs Jellyfin as your
-media server, because it uses Jellyfin's watched status for each user.
+nothing gets downloaded again. **Watched by everyone** works with Jellyfin,
+Emby and Plex. Jellyfin and Emby give each user's watched status. Plex only
+shares the owner's, so other accounts count from Plex's watch history: plays
+Plex has cleared from its history don't count.
 
 ## Stuck downloads and auto-import
 
