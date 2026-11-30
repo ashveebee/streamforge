@@ -92,6 +92,14 @@ export function mainLibraryItems(ctx: jellyfin.JfCtx) {
   return m.type === 'plex' ? plex.libraryItems(m) : m.type === 'silo' ? silo.libraryItems(m) : jellyfin.remoteLibraryItems(m);
 }
 
+/** Drops the cached library list, so the next `mainLibraryItems` reads the server again. */
+export function forgetMainLibraryItems() {
+  const m = mainExtra();
+  if (!m) cache.delete('jf:libitems:');
+  else if (m.type === 'silo') cache.delete(`silo:${m.id}:catalog:`);
+  else cache.delete(`${m.type === 'emby' ? 'jfx' : 'plex'}:${m.id}:libitems`);
+}
+
 /* ------------------------------ the library ------------------------------ */
 
 export interface LibraryServer {

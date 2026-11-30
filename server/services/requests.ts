@@ -6,7 +6,7 @@ import { isConfigured, serviceSettings, setEnabled } from '../settings.js';
 import { arrInstance, arrInstances, type ArrInstance, type ArrKind } from './instances.js';
 import { addOptions } from './arrAdd.js';
 import { arrQueue } from './arr.js';
-import { mainLibraryItems, mediaReady } from './mainServer.js';
+import { forgetMainLibraryItems, idKeys, mainLibraryItems, mediaReady } from './mainServer.js';
 import { serverApiKey } from './jellyfin.js';
 import { emit } from './notify.js';
 import { notifyUser } from './personal.js';
@@ -335,12 +335,14 @@ const image = (l: Lookup, type: string) => l.images?.find((i) => i.coverType ===
 interface ArrMovie {
   id: number;
   tmdbId: number;
+  imdbId?: string;
   hasFile?: boolean;
   monitored?: boolean;
 }
 interface ArrSeries {
   id: number;
   tvdbId?: number;
+  imdbId?: string;
   tmdbId?: number;
   monitored?: boolean;
   seasons: { seasonNumber: number; monitored: boolean; statistics?: { episodeFileCount: number; episodeCount: number; totalEpisodeCount: number } }[];
@@ -626,16 +628,27 @@ let progress = new Map<number, Progress>();
  * Follows approved requests: whether the files are there yet (available),
  * and how the download is going. Tells the requester when it's ready.
  */
-/** What's on the media server, by `movie:123` / `tv:456`, for "available once it's in the library". Undefined when it can't be read. */
+/**
+ * What's on the media server, by `movie:tmdb:123` / `tv:tvdb:456` / `movie:imdb:tt…`,
+ * for "available once it's in the library". Read fresh (not from the
+ * 10-minute library cache) so a title shows as ready soon after the server adds it.
+ * Undefined when it can't be read.
+ */
 async function libraryKeys(): Promise<Set<string> | undefined> {
-  if (requestSettings().availableWhen !== 'library' || !mediaReady()) return undefined;
   try {
+    forgetMainLibraryItems();
     const items = await mainLibraryItems({ token: serverApiKey() ?? '', deviceId: 'streamforge-server', userId: '' });
-    return new Set(items.filter((i) => i.tmdb).map((i) => `${i.type === 'Movie' ? 'movie' : 'tv'}:${i.tmdb}`));
+    const keys = new Set<string>();
+    for (const i of items) for (const k of idKeys(i)) keys.add(`${i.type === 'Movie' ? 'movie' : 'tv'}:${k}`);
+    return keys;
   } catch {
     return undefined;
   }
 }
+
+/** Whether a request's title is in the library, by any id the media server and the *arr app share. */
+const inLibrary = (library: Set<string>, type: RequestType, ids: { tmdb?: number; tvdb?: number | null; imdb?: string }) =>
+  idKeys({ tmdb: ids.tmdb, tvdb: ids.tvdb ?? undefined, imdb: ids.imdb }).some((k) => library.has(`${type}:${k}`));
 
 export async function track() {
   const open = select("WHERE status = 'approved'");
@@ -643,7 +656,9 @@ export async function track() {
     progress = new Map();
     return;
   }
-  const library = await libraryKeys();
+  // Only read when a request is waiting on it, and at most once a pass.
+  const waitForLibrary = requestSettings().availableWhen === 'library' && mediaReady();
+  let library: Promise<Set<string> | undefined> | undefined;
   const next = new Map<number, Progress>();
   const byInst = new Map<string, Row[]>();
   for (const r of open) if (r.instance) byInst.set(r.instance, [...(byInst.get(r.instance) ?? []), r]);
@@ -654,11 +669,16 @@ export async function track() {
     const queue = await arrQueue(inst).catch(() => ({ total: 0, items: [] }));
     for (const r of rows) {
       let done = false;
+      let imdb: string | undefined;
+      let tvdb: number | undefined = r.tvdb_id ?? undefined;
       if (r.type === 'movie') {
         const m = r.arr_id ? await inst.client.get<ArrMovie>(`/api/v3/movie/${r.arr_id}`).catch(() => undefined) : await findMovie(inst, r.tmdb_id);
         done = !!m?.hasFile;
+        imdb = m?.imdbId || undefined;
       } else {
         const sr = r.arr_id ? await inst.client.get<ArrSeries>(`/api/v3/series/${r.arr_id}`).catch(() => undefined) : await findSeries(inst, r.tmdb_id, r.tvdb_id ?? undefined);
+        imdb = sr?.imdbId || undefined;
+        tvdb = tvdb ?? sr?.tvdbId;
         const wanted = seasonsOf(r);
         const st = (sr?.seasons ?? []).filter((x) => wanted.includes(x.seasonNumber));
         // Every requested season has all its aired episodes.
@@ -668,7 +688,8 @@ export async function track() {
         if (!done && have > 0) next.set(r.id, { phase: 'partial', percent: of ? Math.round((have / of) * 100) : undefined, message: `${have} of ${of} episodes` });
       }
       // Files are there; with "once it's in the library", wait for the media server to show it.
-      if (done && library && !library.has(`${r.type}:${r.tmdb_id}`)) {
+      const lib = done && waitForLibrary ? await (library ??= libraryKeys()) : undefined;
+      if (lib && !inLibrary(lib, r.type, { tmdb: r.tmdb_id, tvdb, imdb })) {
         next.set(r.id, { phase: 'importing', percent: 100, message: 'Waiting for the media server to add it' });
         continue;
       }
