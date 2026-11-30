@@ -1,5 +1,54 @@
 # Changelog
 
+## [2.3.0](https://github.com/ashveebee/streamforge/compare/v2.2.2...v2.3.0) (2026-11-30)
+
+
+### Features
+
+* **accounts:** invite page, sign-in form and account management ([9d60b8f](https://github.com/ashveebee/streamforge/commit/9d60b8ff522dac4f1ba88e2ad2524be35c97b5b0))
+* **accounts:** let StreamForge accounts browse studios and networks on Discover ([ad8b716](https://github.com/ashveebee/streamforge/commit/ad8b7169eb949340b13afca9186f44173b365d25))
+* **accounts:** StreamForge accounts for people without a media server account (server) ([e9e7acb](https://github.com/ashveebee/streamforge/commit/e9e7acbdf21c6345c321bcfb94b04a50cdb79be3))
+* app settings live in Settings; setup asks how requests work; request fixes ([16f3acb](https://github.com/ashveebee/streamforge/commit/16f3acb4bf86db5532d3d57f897f4d1c40d549a5))
+* **configure:** Configure apps page ([823bb07](https://github.com/ashveebee/streamforge/commit/823bb07ae729d90072e291c1ee2749581ef5a1ec))
+* **configure:** engine and adapters for changing apps' settings ([09fffef](https://github.com/ashveebee/streamforge/commit/09fffeffcbc60e5afe4aa8e2f4676324a115aa6d))
+* **discover:** a tip to turn on StreamForge requests when requests are off ([d5a9afb](https://github.com/ashveebee/streamforge/commit/d5a9afbd09a4ca7f67f885c012faf886731c7d35))
+* **discover:** Discover page with TMDB or Seerr ([e815724](https://github.com/ashveebee/streamforge/commit/e8157240bc8a3bf45458f00f3d1924ce41232fea))
+* **discover:** studios, TV networks and a movies/series switch ([2559ff1](https://github.com/ashveebee/streamforge/commit/2559ff1bc274bb59b3321cc182174670f922ab9c))
+* **me:** split your page into Activity and Account tabs ([2e00ebc](https://github.com/ashveebee/streamforge/commit/2e00ebc379005672116f44e5f36a07de04c26f6e))
+* **nav:** a shorter, grouped menu ([614758e](https://github.com/ashveebee/streamforge/commit/614758e19bf5b26245d50969d967cf9b954a1812))
+* problem reports, routing rules, watchlists and more for requests ([1f47aca](https://github.com/ashveebee/streamforge/commit/1f47aca7d1526920f6b12170e7e4b3105ec04557))
+* requests API for apps (works with Moonfin) ([caaa6d9](https://github.com/ashveebee/streamforge/commit/caaa6d9930c7b99187929110c906b1353c73b879))
+* **requests:** a TMDB key built into release images, like Seerr ([e224634](https://github.com/ashveebee/streamforge/commit/e224634325413c46de705dd31e624c8c79faf416))
+* **requests:** choose the instance, quality profile and root folder ([7329be5](https://github.com/ashveebee/streamforge/commit/7329be5a5000594156ea3079b2220f32930cf2bb))
+* **requests:** only one request system is on at a time ([5278ca3](https://github.com/ashveebee/streamforge/commit/5278ca38d140bbb5b033d8a532ebb1c5e1525f8d))
+* **requests:** request screens, settings, personal alerts and guide ([396f947](https://github.com/ashveebee/streamforge/commit/396f94764af0645061258e0ad70ee6017e511147))
+* **requests:** StreamForge requests switch on and off like a service ([6c7564f](https://github.com/ashveebee/streamforge/commit/6c7564fe4fc8dc6804ddbf9bcd6343e52ff47f65))
+* **requests:** StreamForge's own request system (server) ([45d6fc0](https://github.com/ashveebee/streamforge/commit/45d6fc0d380b85a138efc1dda669b89a53ddf619))
+* **requests:** the same Requests and Problems pages for Seerr ([7de904c](https://github.com/ashveebee/streamforge/commit/7de904ca39ed0f38f5bc356dfd99cda1bca7e861))
+* **resources:** show GPU load and VRAM in System resources ([84458a7](https://github.com/ashveebee/streamforge/commit/84458a79c97daf031741e3e476f20c25006a77b6)), closes [#50](https://github.com/ashveebee/streamforge/issues/50)
+* **settings:** StreamForge requests first, as one card with TMDB and the apps API ([e501238](https://github.com/ashveebee/streamforge/commit/e5012381c3215eaee5f2ba3ec1fdba9d9b66fe18))
+* **storage:** show the disks behind your media libraries ([173efd2](https://github.com/ashveebee/streamforge/commit/173efd232ff7536227982d14b9d4e3420143bed5)), closes [#52](https://github.com/ashveebee/streamforge/issues/52)
+
+
+### Bug Fixes
+
+* **backup:** include StreamForge accounts, requests and settings-change history ([398ad8c](https://github.com/ashveebee/streamforge/commit/398ad8cf726efb4f70295766017e2440e72b4fea))
+* **issues:** Problems only with StreamForge requests ([9a89311](https://github.com/ashveebee/streamforge/commit/9a89311d684dcbb3197e29a748b17c382ab45962))
+* **media:** episode lists from TMDB for shows you don't have ([a5d3dca](https://github.com/ashveebee/streamforge/commit/a5d3dca2b610aef09136c3efff4cb46025116a03))
+* **requests:** "Always" uses StreamForge's own requests even over Silo's ([fba2a32](https://github.com/ashveebee/streamforge/commit/fba2a325dd5952ddbcf84767bff469bbf7bd6e52))
+* **requests:** Save reflects real changes, and says when all is saved ([0acca4c](https://github.com/ashveebee/streamforge/commit/0acca4cdd12a3575815a3711104eb45d708c62b5))
+* **settings:** request settings and TMDB key save again; split Settings into pages ([0594ce5](https://github.com/ashveebee/streamforge/commit/0594ce5d9a70cbb8c1ae0fe8a367fd33da1d1f9b))
+
+
+### Documentation
+
+* **readme:** add logo and release, CI and license badges ([45f71d4](https://github.com/ashveebee/streamforge/commit/45f71d42d86e7d5cb4143321436ca0e4279e9fef))
+* **readme:** add release, pre-release, Docker pulls, CI and license badges ([1100a8c](https://github.com/ashveebee/streamforge/commit/1100a8ce4f4fe2c2177261c2d9318fb8ed667103))
+* **readme:** add the StreamForge logo to the header ([55c58df](https://github.com/ashveebee/streamforge/commit/55c58dfcdd07115433d3fae7a546abec94565729))
+* **readme:** label the pulls badge as Docker pulls ([5892962](https://github.com/ashveebee/streamforge/commit/589296222fcb070b67167ccb7dccc9e7b85dd83d))
+* **readme:** label the pulls badge as GitHub container (GHCR) pulls ([8811b21](https://github.com/ashveebee/streamforge/commit/8811b214d15ca4de974c46df56e203f96dce9a94))
+* **readme:** remove the Docker pulls badge until a pull count source is available ([610a265](https://github.com/ashveebee/streamforge/commit/610a265ea704e9ca2f6e3677ecf4ba7a09f6f21e))
+
 ## [2.2.2](https://github.com/ashveebee/streamforge/compare/v2.2.1...v2.2.2) (2026-11-28)
 
 
