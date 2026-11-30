@@ -15,7 +15,7 @@ import { requestSource, siloRequests } from './requestSource.js';
 import * as own from './requests.js';
 import * as tmdb from './tmdb.js';
 import { inWatchlist } from './watchlist.js';
-import { tmdbReady } from './tmdb.js';
+import { seasonDetails as tmdbSeason, tmdbReady } from './tmdb.js';
 
 /*
  * Title details: everything StreamForge knows about one movie or series,
@@ -298,6 +298,8 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
   if ((jfItem || availableOn.length) && availability === 'none') availability = 'available';
   if (type === 'movie' && arr.some((a) => a.movie?.hasFile)) availability = 'available';
   if (type === 'movie' && availability === 'none' && arr.some((a) => a.movie?.monitored && !a.movie.hasFile)) availability = 'missing';
+  // StreamForge's own requests: a movie someone already asked for is requested, not requestable again.
+  if (source === 'streamforge' && type === 'movie' && (availability === 'none' || availability === 'missing') && own.hasOpenRequest('movie', tmdbId)) availability = 'requested';
   if (type === 'tv' && seasons?.length) {
     const have = seasons.filter((x) => x.status === 'available').length;
     if (have === seasons.length) availability = 'available';
@@ -375,7 +377,7 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
     })),
     requests,
     can: {
-      request: canRequestArea && !!source && !(source === 'streamforge' && own.isBlocked(type, tmdbId)) && (type === 'movie' ? availability === 'none' || availability === 'missing' : missingSeasons > 0 || availability === 'none'),
+      request: canRequestArea && !!source && !(source === 'streamforge' && own.isBlocked(type, tmdbId)) && (type === 'movie' ? availability === 'none' || (availability === 'missing' && source !== 'streamforge') : missingSeasons > 0 || availability === 'none'),
       add: opts.isAdmin && arr.length === 0 && arrInstances(type === 'movie' ? 'radarr' : 'sonarr').length > 0,
       search: opts.isAdmin && arr.length > 0,
       approve: opts.isAdmin && !!source,
@@ -743,7 +745,7 @@ export type EpisodeStatus = 'available' | 'missing' | 'unaired' | 'unmonitored';
 
 /**
  * Every episode of one season, including the ones you don't have: titles and
- * stills from Seerr (TMDB), files and monitoring from Sonarr, watch state and
+ * stills from Seerr or TMDB, files and monitoring from Sonarr, watch state and
  * playback from Jellyfin, merged by episode number.
  */
 export async function seasonEpisodes(ctx: JfCtx, tmdbId: number, season: number, opts: { isAdmin: boolean; can: (area: string) => boolean; me?: Me }) {
@@ -753,9 +755,12 @@ export async function seasonEpisodes(ctx: JfCtx, tmdbId: number, season: number,
   const sonarr = arr.find((a) => a.series);
   const tvdb = s?.externalIds?.tvdbId ?? sonarr?.series?.tvdbId;
   const [tmdb, son, jfe, watch] = await Promise.all([
+    // Episode titles and stills: from Seerr when it's on, otherwise from TMDB directly.
     isConfigured('seerr')
       ? cache.get(`seerr:season:${tmdbId}:${season}`, 10 * 60_000, () => seerr()!.get<SeerrSeason>(`/api/v1/tv/${tmdbId}/season/${season}`)).catch(() => undefined)
-      : undefined,
+      : tmdbReady()
+        ? (tmdbSeason(tmdbId, season).catch(() => undefined) as Promise<SeerrSeason | undefined>)
+        : undefined,
     sonarr
       ? cache
           .get(`${sonarr.inst.id}:episodes:${sonarr.series!.id}:${season}`, 30_000, () =>

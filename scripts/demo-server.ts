@@ -1077,6 +1077,7 @@ app.get('/api/config', json(() => ({
   // With Silo, requests go through Silo's own request system.
   requests: SILO ? 'silo' : OWN_REQUESTS ? 'streamforge' : 'seerr',
   discover: true,
+  issues: !SILO,
   openIssues: demoIssues.filter((i) => i.status === 'open').length,
   kometa: true,
   access: null,
@@ -1364,8 +1365,9 @@ app.get('/api/requests/options', (req, res) => {
 });
 const ownView = () => ({
   settings: ownSettings,
-  source: OWN_REQUESTS ? 'streamforge' : 'seerr',
-  seerr: true,
+  source: OWN_REQUESTS || ownSettings.mode === 'on' ? 'streamforge' : 'seerr',
+  seerr: ownSettings.mode !== 'on',
+  seerrSaved: true,
   instances: [
     { id: 'sonarr', kind: 'sonarr', name: 'Sonarr', primary: true },
     { id: 'radarr', kind: 'radarr', name: 'Radarr', primary: true },
@@ -1426,7 +1428,7 @@ app.get('/api/discover', (req, res, next) => {
   const only = demoType(req.query.type);
   if (!only) return next();
   const rows = Object.entries(DEMO_ROWS).map(([id, list]) => ({ id, page: 1, totalPages: 2, items: list.filter((t) => t.kind === only).map(demoItem) })).filter((r) => r.items.length);
-  res.json({ source: 'tmdb', rows, genres: { movie: demoGenres('movie'), tv: demoGenres('series') }, studios: DEMO_STUDIOS, canRequest: true });
+  res.json({ source: 'tmdb', rows, genres: { movie: demoGenres('movie'), tv: demoGenres('series') }, studios: DEMO_STUDIOS, canRequest: process.env.DEMO_REQUESTS !== 'off' });
 });
 app.get('/api/discover', json(() => ({
   source: 'tmdb',
@@ -1436,7 +1438,7 @@ app.get('/api/discover', json(() => ({
   studios: DEMO_STUDIOS,
   custom: demoRows.rows.map((c) => ({ ...c, items: rotate(MOVIES, 4).slice(0, 10).map(demoItem) })),
   recent: rotate(ALL, 5).slice(0, 10).map((t, i) => ({ ...demoItem(t, i), status: 'available' })),
-  canRequest: true,
+  canRequest: process.env.DEMO_REQUESTS !== 'off',
 })));
 app.get('/api/discover/row/:id', (req, res) => {
   const list = DEMO_ROWS[req.params.id] ?? [];
@@ -1594,7 +1596,15 @@ app.post('/api/auth/invite/:token', json(() => ({ user: demoUser })));
 app.post('/api/auth/local/login', json(() => ({ user: demoUser })));
 app.post('/api/auth/password', json(() => ({ ok: true })));
 
-const demoTmdb = { keySet: true, keyHint: '••••9f3a', language: 'en-US', region: 'GB' as string | undefined };
+const demoTmdb = { keySet: false, builtIn: true, language: 'en-US', region: 'GB' as string | undefined };
+app.get('/api/requests/tmdb/options', json(() => ({
+  languages: ['de-DE', 'en-AU', 'en-GB', 'en-US', 'es-ES', 'es-MX', 'fr-CA', 'fr-FR', 'it-IT', 'ja-JP', 'nl-NL', 'pt-BR', 'pt-PT', 'sv-SE'],
+  countries: [['AU', 'Australia'], ['BR', 'Brazil'], ['CA', 'Canada'], ['DE', 'Germany'], ['ES', 'Spain'], ['FR', 'France'], ['GB', 'United Kingdom'], ['IE', 'Ireland'], ['JP', 'Japan'], ['NL', 'Netherlands'], ['NZ', 'New Zealand'], ['US', 'United States of America'], ['ZA', 'South Africa']].map(([code, name]) => ({ code, name })),
+})));
+app.put('/api/requests/system', (req, res) => {
+  ownSettings.mode = req.body?.system === 'streamforge' ? 'on' : 'off';
+  res.json(ownView());
+});
 app.get('/api/requests/tmdb', json(() => demoTmdb));
 app.put('/api/requests/tmdb', (req, res) => {
   if (req.body?.key === null) demoTmdb.keySet = false;

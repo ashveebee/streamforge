@@ -47,6 +47,10 @@ export interface RequestSettingsView {
   settings: RequestSettings;
   source?: 'seerr' | 'silo' | 'streamforge';
   seerr: boolean;
+  /** Seerr's details are saved, so it can be picked (or imported from) while switched off. */
+  seerrSaved?: boolean;
+  /** Silo is the media server, so Silo's own requests can be picked. */
+  silo?: boolean;
   instances: { id: string; kind: 'sonarr' | 'radarr'; name: string; primary: boolean }[];
   people: { id: string; name: string }[];
   count: number;
@@ -81,6 +85,22 @@ export function useSaveRequestSettings() {
       void qc.invalidateQueries({ queryKey: ['config'] });
       void qc.invalidateQueries({ queryKey: ['seerr'] });
       void qc.invalidateQueries({ queryKey: ['requests', 'me'] });
+      // "Always" switches Seerr off.
+      void qc.invalidateQueries({ queryKey: ['settings', 'services'] });
+    },
+  });
+}
+
+export type RequestSystem = 'streamforge' | 'seerr' | 'silo' | 'none';
+
+/** Picks the one request system in use; the server switches the others off. */
+export function useSetRequestSystem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (system: RequestSystem) => api<RequestSettingsView>('/requests/system', { method: 'PUT', body: { system } }),
+    onSuccess: (d) => {
+      qc.setQueryData(['requests', 'settings'], d);
+      for (const key of [['config'], ['seerr'], ['requests', 'me'], ['settings', 'services'], ['health']]) void qc.invalidateQueries({ queryKey: key });
     },
   });
 }
@@ -158,12 +178,18 @@ export function usePersonalPush() {
 
 export interface TmdbView {
   keySet: boolean;
+  /** No key of their own: StreamForge's built-in one is in use. */
+  builtIn?: boolean;
   keyHint?: string;
   language: string;
   region?: string;
 }
 
 export const useTmdbSettings = () => useQuery({ queryKey: ['requests', 'tmdb'], queryFn: () => api<TmdbView>('/requests/tmdb') });
+
+/** TMDB's languages (like en-US) and countries, for the Discovery dropdowns. */
+export const useTmdbOptions = () =>
+  useQuery({ queryKey: ['requests', 'tmdb', 'options'], queryFn: () => api<{ languages: string[]; countries: { code: string; name: string }[] }>('/requests/tmdb/options'), staleTime: 24 * 3600_000 });
 
 export function useSaveTmdb() {
   const qc = useQueryClient();
@@ -180,6 +206,8 @@ export function useSaveTmdb() {
 /* --------------------- instance, quality profile, folder -------------------- */
 
 export interface RequestChoiceOptions {
+  /** Not the person's to choose: what the request will use. */
+  readOnly?: boolean;
   instances: { id: string; name: string }[];
   instance: string;
   profiles: { id: number; name: string }[];

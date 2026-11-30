@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LayoutList, LoaderCircle, Plus, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { Part } from './Part';
 import { Input, Select } from '@/components/ui/Input';
 import { t } from '@/i18n';
 
@@ -18,7 +18,7 @@ interface CustomRow {
   keywordName?: string;
 }
 
-export function DiscoverRowsSection() {
+export function DiscoverRowsSection({ bare }: { bare?: boolean } = {}) {
   const qc = useQueryClient();
   const rows = useQuery({ queryKey: ['discover', 'rows'], queryFn: () => api<{ rows: CustomRow[] }>('/discover/rows') });
   const genres = useQuery({ queryKey: ['discover', 'home', 'all'], queryFn: () => api<{ source: string; genres: { movie: { id: number; name: string }[]; tv: { id: number; name: string }[] } }>('/discover'), staleTime: 5 * 60_000 });
@@ -41,8 +41,7 @@ export function DiscoverRowsSection() {
   const list = rows.data.rows;
   const g = genres.data.genres;
   return (
-    <li>
-      <Card>
+    <Part bare={bare}>
         <div className="flex items-start gap-3 border-b border-line px-5 py-4">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-white/[0.04]">
             <LayoutList className="size-4 text-brand" />
@@ -168,7 +167,6 @@ export function DiscoverRowsSection() {
           )}
           {save.isError && <p className="px-5 py-3 text-xs text-bad">{(save.error as Error).message}</p>}
         </div>
-      </Card>
-    </li>
+    </Part>
   );
 }

@@ -12,6 +12,12 @@ import {
   Database,
   Eye,
   EyeOff,
+  HardDrive,
+  Inbox,
+  Library,
+  Captions,
+  ScrollText,
+  Sparkles,
   KeyRound,
   LoaderCircle,
   PlugZap,
@@ -46,11 +52,13 @@ import { MoonfinSection } from '@/components/settings/MoonfinSection';
 import { KometaSection } from '@/components/settings/KometaSection';
 import { UpdatesSection } from '@/components/settings/UpdatesSection';
 import { RequestsSection } from '@/components/settings/RequestsSection';
-import { TmdbSection } from '@/components/settings/TmdbSection';
-import { DiscoverRowsSection } from '@/components/settings/DiscoverRowsSection';
-import { AppApiSection } from '@/components/settings/AppApiSection';
 import { PersonalChannelsSection } from '@/components/settings/PersonalChannelsSection';
 import { AccountsSection } from '@/components/settings/AccountsSection';
+import { ConfigureLink } from '@/components/settings/ConfigureLink';
+import { AppConfig, GROUP_TAB } from '@/pages/Configure';
+import { useConfigTargets } from '@/lib/configure';
+import RulesPage from '@/pages/Rules';
+import AuditPage from '@/pages/Audit';
 import { EmptyState, ErrorState } from '@/components/ui/States';
 import { PageLoader } from '@/components/ui/Loader';
 import { useT, type MessageKey } from '@/i18n';
@@ -252,6 +260,7 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
               <SourceBadge s={s} />
               {!s.enabled ? <Pill>{t('settings.service.disabled')}</Pill> : status && <StatusBadge status={status} />}
             </div>
+            {s.enabled && <ConfigureLink id={s.id === 'jellyfin' ? 'media' : s.id} name={meta.name} />}
             {s.canDisable && (
               <Switch
                 checked={s.enabled}
@@ -465,19 +474,41 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
 /* --------------------------------- page --------------------------------- */
 
 /** Settings is split into pages; each has its own address so links land on it. */
+/** Services, grouped by what each app does. */
+const GROUPS = [
+  { id: 'media', services: ['jellyfin'] },
+  { id: 'library', services: ['sonarr', 'radarr', 'lidarr', 'readarr'] },
+  { id: 'indexers', services: ['prowlarr'] },
+  { id: 'requests', services: ['seerr'] },
+  { id: 'metadata', services: ['bazarr'] },
+  { id: 'storage', services: ['infinidisk'] },
+] as const satisfies readonly { id: string; services: readonly ServiceId[] }[];
+
+type GroupId = (typeof GROUPS)[number]['id'];
+
+/** Settings is split into pages; the first six hold services, grouped by what each does. */
 const TABS = [
-  { path: '', key: 'services', icon: Server },
+  { path: '', key: 'media', icon: Server, groups: ['media'] },
+  { path: 'library', key: 'library', icon: Library, groups: ['library', 'indexers'] },
   { path: 'downloads', key: 'downloads', icon: Download },
+  { path: 'requests', key: 'requests', icon: Inbox, groups: ['requests'] },
+  { path: 'metadata', key: 'metadata', icon: Captions, groups: ['metadata'] },
+  { path: 'storage', key: 'storage', icon: HardDrive, groups: ['storage'] },
   { path: 'notifications', key: 'notifications', icon: Bell },
   { path: 'access', key: 'access', icon: Users },
+  { path: 'rules', key: 'rules', icon: Sparkles },
+  { path: 'audit', key: 'audit', icon: ScrollText },
   { path: 'system', key: 'system', icon: ArchiveRestore },
-] as const;
+] as const satisfies readonly { path: string; key: string; icon: unknown; groups?: readonly GroupId[] }[];
 
-function SettingsTabs({ update }: { update?: string }) {
+/** Old addresses of the single Services page, from links and bookmarks. */
+const MOVED: Record<string, string> = { services: '' };
+
+function SettingsTabs({ update, active }: { update?: string; active?: string }) {
   const t = useT();
   return (
-    <nav aria-label={t('settings.sections')} className="no-scrollbar -mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-      <ul className="flex w-max gap-1 rounded-2xl border border-line bg-white/[0.02] p-1">
+    <nav aria-label={t('settings.sections')} className="no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:sticky lg:top-6 lg:overflow-visible">
+      <ul className="flex w-max gap-1 rounded-2xl border border-line bg-white/[0.02] p-1 lg:w-full lg:flex-col">
         {TABS.map((tab) => (
           <li key={tab.path}>
             <NavLink
@@ -485,8 +516,8 @@ function SettingsTabs({ update }: { update?: string }) {
               end
               className={({ isActive }) =>
                 cn(
-                  'relative flex h-9 items-center gap-2 rounded-xl px-3 text-[13px] font-medium whitespace-nowrap transition-colors',
-                  isActive ? 'bg-white/[0.08] text-ink' : 'text-ink-3 hover:bg-white/[0.04] hover:text-ink-2',
+                  'relative flex h-9 items-center gap-2 rounded-xl px-3 text-[13px] font-medium whitespace-nowrap transition-colors lg:h-10',
+                  (active === undefined ? isActive : active === tab.path) ? 'bg-white/[0.08] text-ink' : 'text-ink-3 hover:bg-white/[0.04] hover:text-ink-2',
                 )
               }
             >
@@ -501,31 +532,23 @@ function SettingsTabs({ update }: { update?: string }) {
   );
 }
 
-/** The Services tab, grouped by what each app does. */
-const GROUPS = [
-  { id: 'media', services: ['jellyfin'] },
-  { id: 'library', services: ['sonarr', 'radarr', 'lidarr', 'readarr'] },
-  { id: 'indexers', services: ['prowlarr'] },
-  { id: 'requests', services: ['seerr'] },
-  { id: 'metadata', services: ['bazarr'] },
-  { id: 'storage', services: ['infinidisk'] },
-] as const satisfies readonly { id: string; services: readonly ServiceId[] }[];
+
 
 function Group({ id, title, description, children }: { id: string; title: string; description: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={`group-${id}`} className="space-y-3">
-      <div className="px-1">
+    <section aria-labelledby={title ? `group-${id}` : undefined} className="space-y-3">
+      {title && <div className="px-1">
         <h2 id={`group-${id}`} className="text-[11px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
           {title}
         </h2>
         <p className="mt-0.5 text-xs text-ink-4">{description}</p>
-      </div>
+      </div>}
       {children}
     </section>
   );
 }
 
-function ServicesTab() {
+function ServicesTab({ groups }: { groups: readonly GroupId[] }) {
   const q = useServiceSettings();
   const main = useMainServer();
   const config = useServiceConfig();
@@ -534,11 +557,15 @@ function ServicesTab() {
   if (q.isError) return <Card><ErrorState error={q.error} onRetry={() => void q.refetch()} /></Card>;
   if (!q.data) return <PageLoader label={t('settings.loading')} />;
   let n = 0;
+  const shown = GROUPS.filter((g) => groups.includes(g.id));
   return (
     <div className="space-y-9">
-      {GROUPS.map((g) => (
-        <Group key={g.id} id={g.id} title={t(`settings.groups.${g.id}.title`)} description={t(`settings.groups.${g.id}.description`)}>
+      {shown.map((g) => (
+        // A page with one group already says what it is in its header.
+        <Group key={g.id} id={g.id} title={shown.length > 1 ? t(`settings.groups.${g.id}.title`) : ''} description={shown.length > 1 ? t(`settings.groups.${g.id}.description`) : ''}>
           <ul className="space-y-4">
+            {/* StreamForge's own requests come first, before Seerr. */}
+            {g.id === 'requests' && <RequestsSection />}
             {g.services.map((id) => {
               const s = byId.get(id);
               if (!s) return null;
@@ -562,10 +589,6 @@ function ServicesTab() {
                 </Fragment>
               );
             })}
-            {g.id === 'requests' && <RequestsSection />}
-            {g.id === 'requests' && <TmdbSection />}
-            {g.id === 'requests' && <DiscoverRowsSection />}
-            {g.id === 'requests' && <AppApiSection />}
             {g.id === 'requests' && config.data?.requests === 'silo' && (
               <li className="px-1 text-[11px] leading-relaxed text-ink-4">
                 {t('settings.siloRequests')}
@@ -598,11 +621,31 @@ function ServicesTab() {
   );
 }
 
+/** Every change made to an app's settings from StreamForge, with undo. */
+function AppHistoryLink() {
+  const t = useT();
+  return (
+    <section className="mt-9">
+      <Card className="transition hover:bg-white/[0.02]">
+        <Link to="/settings/app/history" className="flex items-center gap-3 px-5 py-4 text-left">
+          <RotateCcw className="size-5 shrink-0 text-ink-3" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-medium">{t('cfg.history.title')}</span>
+            <span className="block text-[11px] text-ink-4">{t('settings.appHistoryHint')}</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-ink-4" />
+        </Link>
+      </Card>
+    </section>
+  );
+}
+
 export default function SettingsPage() {
   const { user } = useAuth();
   const t = useT();
   const main = useMainServer();
-  const { section = '' } = useParams();
+  const { section = '', item } = useParams();
+  const targets = useConfigTargets();
   const updates = useUpdates(!!user?.isAdmin);
 
   if (!user?.isAdmin) {
@@ -612,16 +655,35 @@ export default function SettingsPage() {
       </Card>
     );
   }
+  // An app's own settings: /settings/app/<id>, shown under the page that app belongs to.
+  if (section === 'app' && item) {
+    const target = targets.data?.find((x) => x.id === item);
+    const active = target ? GROUP_TAB[target.group] : item === 'history' ? 'system' : undefined;
+    return (
+      <>
+        <PageHeader eyebrow={t('settings.eyebrow')} title={t('settings.title')} />
+        <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+          <SettingsTabs update={updates.data?.available} active={active} />
+          <div className="min-w-0">
+            <AppConfig id={item} />
+          </div>
+        </div>
+      </>
+    );
+  }
+  if (item) return <Navigate to={section ? `/settings/${section}` : '/settings'} replace />;
+  if (section in MOVED) return <Navigate to={MOVED[section] ? `/settings/${MOVED[section]}` : '/settings'} replace />;
   const tab = TABS.find((t) => t.path === section);
   if (!tab) return <Navigate to="/settings" replace />;
 
   return (
     <>
       <PageHeader eyebrow={t('settings.eyebrow')} title={t('settings.title')} description={t(`settings.tabs.${tab.key}.description`)} />
+      <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-8">
       <SettingsTabs update={updates.data?.available} />
       {/* Each section brings its own heading; the first needs no gap above it. */}
-      <div className="[&>section:first-child]:mt-0">
-        {tab.path === '' && <ServicesTab />}
+      <div className="min-w-0 [&>section:first-child]:mt-0">
+        {'groups' in tab && <ServicesTab groups={tab.groups} />}
         {tab.path === 'downloads' && <ClientsSection />}
         {tab.path === 'notifications' && <NotificationsSection />}
         {tab.path === 'notifications' && <PersonalChannelsSection />}
@@ -632,12 +694,16 @@ export default function SettingsPage() {
             {!main.other && <SsoSection />}
           </>
         )}
+        {tab.path === 'rules' && <RulesPage embedded />}
+        {tab.path === 'audit' && <AuditPage embedded />}
         {tab.path === 'system' && (
           <>
             <UpdatesSection />
             <BackupSection />
+            <AppHistoryLink />
           </>
         )}
+      </div>
       </div>
     </>
   );

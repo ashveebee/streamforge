@@ -8,17 +8,20 @@ with Silo's own requests, if you prefer those.
 
 ## Turn it on
 
-Go to **Settings → Services → Requests → StreamForge requests**. **Use
-StreamForge's own requests** has three choices:
+Go to **Settings → Requests** and switch on **StreamForge requests**, like
+any other service. Only one request system is on at a time:
 
-| Choice | What happens |
-| --- | --- |
-| **When Seerr isn't connected** (default) | On when there's no Seerr, as long as Sonarr or Radarr is connected |
-| **Always, instead of Seerr** | On even with Seerr connected. Seerr keeps working on its own, but StreamForge's Request buttons, Requests page and approvals use StreamForge |
-| **Never** | Off. Requests go to Seerr when it's connected |
+- Switching **StreamForge requests** on switches **Seerr** off (its details
+  are kept, so you can still import from it). The **requests API for apps**
+  is switched on with it, and off again when StreamForge requests are off.
+- Switching **Seerr** on (its switch, or saving its details) switches
+  StreamForge requests off.
+- When Silo is your media server and both are off, Silo's own requests are
+  used.
 
-When Silo is your media server and its own requests are on, Silo's requests
-come first.
+Change anything in the card, then click its one **Save** button at the
+bottom (it stays in view while there are unsaved changes). New installs
+choose at setup, in **Set up your apps**.
 
 Once it's on, **Requests** moves into the main menu, with a count of requests
 waiting for approval.
@@ -63,7 +66,9 @@ Like Seerr, a request can say where it goes and in what quality:
   you have more than one), the **quality profile** (for example HD-1080p or
   Ultra-HD) and the **root folder**, starting on that instance's defaults.
   Who can choose is set under **Who can choose the quality profile**: admins
-  only (default), admins and trusted people, or everyone.
+  only, admins and trusted people, or everyone (the default on new installs).
+  People who can't choose still see the instance, profile and folder their
+  request will use.
 - **When approving**, admins can click **Change** on a waiting request to pick
   a different instance, profile or folder, then approve.
 
@@ -151,7 +156,7 @@ for**, since a series usually takes much more space than a movie.
 ## 4K
 
 To take 4K requests, add your 4K Radarr or Sonarr as an extra instance
-(**Settings → Services**, under Radarr or Sonarr), then:
+(**Settings → Library apps**, under Radarr or Sonarr), then:
 
 1. Under **Where requests go**, pick it for **4K movies** or **4K series**.
 2. Under **Who can ask for 4K**, choose who gets the **Request in 4K** switch.
@@ -202,6 +207,13 @@ or something else, for the whole title or one season or episode. Admins get
 the **Problem reported** notification (pick it for a channel in Settings →
 Notifications), and the menu shows how many are open.
 
+Problems works with whichever request system is on. With **Seerr**, reports,
+replies, resolving and reopening go to Seerr's own issues, in each person's
+linked Seerr account, so they show up in Seerr too. The same goes for the
+**Requests** page: it's in the main menu for StreamForge requests, Seerr and
+Silo alike. With no request system on, **Problems** and **Report a problem**
+are hidden.
+
 The **Problems** page has a short conversation for each report. Admins reply
 and **mark it resolved**; the person who reported it hears about replies and
 when it's fixed, and can close their own report. People only see their own
@@ -219,9 +231,10 @@ Seerr isn't changed, and running the import again skips requests already
 imported. A gentle way to switch:
 
 1. Import, so the history carries over.
-2. Set **Use StreamForge's own requests** to **Always, instead of Seerr**.
-3. Keep Seerr running for a while if people still use its link, then remove it
-   when you're ready.
+2. Set **Request system** to **StreamForge requests**. Seerr is switched off
+   in StreamForge, but its details are kept, so you can still import later.
+3. Keep Seerr itself running for a while if people still use its link, then
+   remove it when you're ready.
 
 ## StreamForge accounts
 
@@ -302,7 +315,7 @@ list, "because you asked for …", studios or networks, and genres.
 Also on Discover:
 
 - **Recently added**: what's arrived in Sonarr and Radarr lately.
-- **Your own rows** (TMDB): in **Settings → Services → Requests → Discover
+- **Your own rows** (TMDB): in **Settings → Requests → Discover
   rows**, add rows like "Christmas films" or "Anime" from a TMDB keyword,
   genre, years and order.
 - **Browse and filter** (TMDB): movies or series by genre, years, original
@@ -320,11 +333,13 @@ seasons or ask for 4K.
 
 Discover needs one of these:
 
-- **A TMDB API key** (free): **Settings → Services → Requests → Discovery**.
-  Create one at themoviedb.org under Settings → API; either the API key or the
-  read access token works. StreamForge checks it before saving. Choose a
-  **language** for titles and overviews, and a **country** for release dates
-  and what's coming soon. With a key, title pages also get full details, cast,
+- **TMDB.** StreamForge has a TMDB key built in, like Seerr, so Discover
+  works straight away; there's no key to add. In **Settings → Requests →
+  StreamForge requests → Discovery**, choose a **language** for titles and
+  overviews and a **country** for release dates and what's coming soon,
+  both from TMDB's own lists. Building the image yourself? Set
+  `TMDB_API_KEY`, or pass `--secret id=tmdb_key,src=<file>` to
+  `docker build`. With TMDB, title pages also get full details, cast,
   trailers and **More like this** without Seerr.
 - **Seerr**, connected: Discover uses Seerr's lists (without the top rated
   rows or "because you asked for …").

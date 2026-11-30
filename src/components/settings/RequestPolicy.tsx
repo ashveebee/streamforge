@@ -263,9 +263,14 @@ export function PeopleOverrides({ d, set, busy }: { d: RequestSettingsView; set:
 }
 
 function QuotaFields({ value, onChange, busy }: { value?: { movies: number; seasons: number }; onChange: (q?: { movies: number; seasons: number }) => void; busy: boolean }) {
-  const [own, setOwn] = useState(!!value);
+  // Changes go into the card's draft; the card's Save button saves them.
   const [q, setQ] = useState(value ?? { movies: 0, seasons: 0 });
-  const dirty = own ? JSON.stringify(q) !== JSON.stringify(value) : !!value;
+  const own = !!value;
+  const setOwn = (v: boolean) => onChange(v ? q : undefined);
+  const change = (next: { movies: number; seasons: number }) => {
+    setQ(next);
+    onChange(next);
+  };
   return (
     <div className="flex items-end gap-2">
       <label className="block">
@@ -276,18 +281,13 @@ function QuotaFields({ value, onChange, busy }: { value?: { movies: number; seas
         <>
           <label className="block w-20">
             <span className="mb-1 block text-[10.5px] text-ink-4">{t('req.settings.quotaMovies')}</span>
-            <Input type="number" min={0} value={q.movies} onChange={(e) => setQ({ ...q, movies: Math.max(0, Math.round(Number(e.target.value) || 0)) })} />
+            <Input type="number" min={0} value={q.movies} onChange={(e) => change({ ...q, movies: Math.max(0, Math.round(Number(e.target.value) || 0)) })} />
           </label>
           <label className="block w-20">
             <span className="mb-1 block text-[10.5px] text-ink-4">{t('req.settings.quotaSeasons')}</span>
-            <Input type="number" min={0} value={q.seasons} onChange={(e) => setQ({ ...q, seasons: Math.max(0, Math.round(Number(e.target.value) || 0)) })} />
+            <Input type="number" min={0} value={q.seasons} onChange={(e) => change({ ...q, seasons: Math.max(0, Math.round(Number(e.target.value) || 0)) })} />
           </label>
         </>
-      )}
-      {dirty && (
-        <Button size="sm" variant="primary" disabled={busy} onClick={() => onChange(own ? q : undefined)}>
-          {t('req.settings.save')}
-        </Button>
       )}
     </div>
   );

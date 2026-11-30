@@ -9,7 +9,7 @@ import { clientRouter } from './clientRoutes.js';
 import { ctxOf, requireAdmin, requireAuth } from './auth.js';
 import { allowedAreas, canSee, requireArea } from './access.js';
 import { downloadSnapshot, healthSnapshot, recheck } from './health.js';
-import { isConfigured, isEnabled, SERVICE_IDS } from './settings.js';
+import { isConfigured, isEnabled, SERVICE_IDS, serviceSettings, setEnabled } from './settings.js';
 import { hasClients } from './services/clients/index.js';
 import { settingsRouter } from './settingsRoutes.js';
 import { configureRouter } from './configureRoutes.js';
@@ -47,12 +47,14 @@ import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
 import { appApiSettings, claimOwner, newKey as newAppKey, peopleCount as appApiPeople, saveAppApi } from './appapi/base.js';
 import { browse, collection as discoverCollection, customRows, discoverHome, discoverySource, genrePage, person as discoverPerson, row as discoverRow, ROWS as DISCOVER_ROWS, saveCustomRows, searchKeywords, searchStudios, studioPage } from './services/discover.js';
-import { describeTmdb, testTmdbKey, tmdbReady, updateTmdb } from './services/tmdb.js';
-import { comment as issueComment, createIssue, getIssue, ISSUE_KINDS, listIssues, removeIssue, setStatus as setIssueStatus, openIssueCount } from './services/issues.js';
+import { describeTmdb, testTmdbKey, tmdbOptions, tmdbReady, updateTmdb } from './services/tmdb.js';
+import * as ownIssues from './services/issues.js';
+import { ISSUE_KINDS } from './services/issues.js';
+import * as seerrIssues from './services/seerrIssues.js';
 import { addToWatchlist, describePrefs as describeWatchlistPrefs, listWatchlist, removeFromWatchlist, syncPlexWatchlist, updateWatchlistPrefs } from './services/watchlist.js';
 import { describeShared, personalView, testPersonal, updatePersonal, updateShared } from './services/personal.js';
 import { account as localAccountOf, accountSettings, createInvite, listAccounts, listInvites, removeAccount, rename as renameAccount, revokeInvite, setDisabled as setAccountDisabled, updateAccountSettings } from './services/accounts.js';
-import { editRequest, requestMany, setBlocked, canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, ownRequestsOn, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
+import { editRequest, requestMany, setBlocked, canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, ownRequestsOn, quotaFor, requestCount, requestSettings, setRequestSystem, updateRequestSettings } from './services/requests.js';
 import { addUserPushSubscription, hasUserPushSubscription, pushPublicKey, removeUserPushSubscription, userPushDevices } from './services/notify.js';
 import { infinidiskOverview } from './services/infinidisk.js';
 import { bazarrOverview, bazarrSearch } from './services/bazarr.js';
@@ -96,8 +98,10 @@ api.get('/config', async (req, res) => {
     requests: knownRequestSource(),
     /** Discovery pages: a TMDB key or Seerr, and the person can request. */
     discover: (!!req.session?.isAdmin || canSee(req, 'requests')) && (await discoverySource()) !== undefined,
+    /** Problem reports: StreamForge's own, or Seerr's issues when Seerr is the request system. */
+    issues: knownRequestSource() === 'streamforge' || knownRequestSource() === 'seerr',
     /** Admins: problem reports waiting for an answer. */
-    openIssues: req.session?.isAdmin ? openIssueCount() : undefined,
+    openIssues: req.session?.isAdmin ? await (knownRequestSource() === 'seerr' ? seerrIssues.openIssueCount() : Promise.resolve(ownIssues.openIssueCount())) : undefined,
   });
 });
 api.get('/health', (req, res) => res.set('Cache-Control', 'no-store').json(healthSnapshot((kind) => canSee(req, kind))));
@@ -795,13 +799,24 @@ api.get(
   }),
 );
 
-/** The instances, quality profiles and root folders someone allowed to choose can pick from. */
+/** The instances, quality profiles and root folders someone allowed to choose can pick from; for everyone else, what their request will use. */
 api.get(
   '/requests/options',
   handle(null, async (req) => {
     if ((await requestSource()) !== 'streamforge') throw new HttpError(404, 'StreamForge’s own requests aren’t in use', 'not_configured');
-    if (!canChoose(who(req))) throw new HttpError(403, 'You can’t choose the quality profile here.', 'forbidden');
     const type = req.query.type === 'tv' ? 'tv' : 'movie';
+    if (!canChoose(who(req))) {
+      // Not theirs to choose: show what the request will use, read-only.
+      const o = await requestOptions(type, req.query.is4k === 'true');
+      return {
+        readOnly: true,
+        instance: o.instance,
+        instances: o.instances.filter((i) => i.id === o.instance),
+        profiles: o.profiles.filter((p) => p.id === o.defaults.profileId),
+        roots: o.roots.filter((r) => r.path === o.defaults.rootFolder).map(({ path }) => ({ path, accessible: true })),
+        defaults: o.defaults,
+      };
+    }
     const instance = typeof req.query.instance === 'string' && req.query.instance.length <= 64 ? req.query.instance : undefined;
     return requestOptions(type, req.query.is4k === 'true', instance);
   }),
@@ -810,6 +825,8 @@ api.get(
 const editBody = z.object({ seasons: z.array(z.number().int().min(1).max(500)).min(1).max(100) }).strict();
 api.put(
   '/requests/:id',
+  // Only numeric ids: /requests/settings and /requests/tmdb are their own routes, registered later.
+  (req, _res, next) => (/^\d{1,12}$/.test(String(req.params.id)) ? next() : next('route')),
   handle(null, async (req) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid request');
@@ -936,12 +953,32 @@ const requestSettingsView = async () => ({
   settings: requestSettings(),
   source: await requestSource(),
   seerr: isConfigured('seerr'),
+  /** Seerr's details are saved (it can be picked, or imported from, even while switched off). */
+  seerrSaved: !!serviceSettings('seerr'),
+  silo: !!mainSilo(),
   instances: arrInstances().map((i) => ({ id: i.id, kind: i.kind, name: i.name, primary: i.primary })),
   people: knownPeople(),
   count: requestCount(),
 });
 
 api.get('/requests/settings', requireAdmin, handle(null, requestSettingsView));
+
+/** Picks the one request system in use; the others are switched off. */
+api.put(
+  '/requests/system',
+  requireAdmin,
+  handle(null, async (req) => {
+    const b = z.object({ system: z.enum(['streamforge', 'seerr', 'silo', 'none']) }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Pick StreamForge, Seerr, Silo or none.');
+    if (b.data.system === 'silo' && !mainSilo()) throw new HttpError(400, 'Silo isn’t your media server.');
+    setRequestSystem(b.data.system);
+    // The requests API for apps (and its key) follows StreamForge's own requests.
+    saveAppApi({ enabled: b.data.system === 'streamforge' });
+    if (b.data.system === 'streamforge') claimOwner(req.session!);
+    audit(req, `[requests] request system: ${b.data.system}`);
+    return requestSettingsView();
+  }),
+);
 
 /* ------------------------------ issue reports ----------------------------- */
 
@@ -964,32 +1001,43 @@ const issueBody = z
   })
   .strict();
 
+/** Problem reports go to StreamForge's own list, or to Seerr's issues when Seerr is the request system. */
+async function issuesBackend() {
+  const source = await requestSource();
+  if (source === 'seerr') return seerrIssues;
+  if (source === 'streamforge') return ownIssues;
+  throw new HttpError(409, 'Problem reports need a request system: switch on StreamForge requests or Seerr.', 'conflict');
+}
+
 api.get(
   '/issues',
   handle(null, async (req) => {
     const status = req.query.status === 'open' || req.query.status === 'resolved' ? req.query.status : undefined;
     const type = req.query.type === 'movie' || req.query.type === 'tv' ? req.query.type : undefined;
     const tmdbId = Number(req.query.tmdbId) || undefined;
-    return listIssues(reporter(req), { status, type, tmdbId });
+    const source = await requestSource();
+    // Earlier reports stay readable after switching request systems off.
+    return source === 'seerr' ? seerrIssues.listIssues(reporter(req), { status, type, tmdbId }) : ownIssues.listIssues(reporter(req), { status, type, tmdbId });
   }),
 );
 api.post(
   '/issues',
   handle(null, async (req) => {
+    const backend = await issuesBackend();
     const b = issueBody.safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid report');
-    const issue = createIssue(reporter(req), b.data);
+    const issue = await backend.createIssue(reporter(req), b.data);
     audit(req, `[issues] reported a ${b.data.kind} problem with ${b.data.title}`);
     return issue;
   }),
 );
-api.get('/issues/:id', handle(null, async (req) => getIssue(issueId(req), reporter(req))));
+api.get('/issues/:id', handle(null, async (req) => ((await requestSource()) === 'seerr' ? seerrIssues : ownIssues).getIssue(issueId(req), reporter(req))));
 api.post(
   '/issues/:id/comments',
   handle(null, async (req) => {
     const b = z.object({ message: z.string().max(2000) }).strict().safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, 'Write something first.');
-    return issueComment(issueId(req), reporter(req), b.data.message);
+    return (await issuesBackend()).comment(issueId(req), reporter(req), b.data.message);
   }),
 );
 api.post(
@@ -997,7 +1045,7 @@ api.post(
   handle(null, async (req) => {
     const b = z.object({ status: z.enum(['open', 'resolved']) }).strict().safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, 'Invalid status');
-    const r = setIssueStatus(issueId(req), reporter(req), b.data.status);
+    const r = await (await issuesBackend()).setStatus(issueId(req), reporter(req), b.data.status);
     audit(req, `[issues] ${r.title}: ${b.data.status === 'resolved' ? 'resolved' : 'reopened'}`);
     return r;
   }),
@@ -1006,7 +1054,7 @@ api.delete(
   '/issues/:id',
   requireAdmin,
   handle(null, async (req) => {
-    removeIssue(issueId(req));
+    await ((await requestSource()) === 'seerr' ? seerrIssues : ownIssues).removeIssue(issueId(req));
     audit(req, `[issues] report #${req.params.id} deleted`);
     return { ok: true };
   }),
@@ -1229,6 +1277,7 @@ const tmdbBody = z
 api.get('/requests/tmdb', requireAdmin, (_req, res) => {
   res.json(describeTmdb());
 });
+api.get('/requests/tmdb/options', requireAdmin, handle(null, async () => tmdbOptions()));
 api.put(
   '/requests/tmdb',
   requireAdmin,
@@ -1372,6 +1421,8 @@ api.put(
     for (const id of Object.values(b.data.routing ?? {})) if (id && !arrInstances().some((i) => i.id === id)) throw new HttpError(400, `Unknown instance “${id}”`);
     const { autoApproveSeries, ...rest } = b.data;
     updateRequestSettings({ ...rest, ...(autoApproveSeries !== undefined ? { autoApproveSeries: autoApproveSeries ?? undefined } : {}) });
+    // Only one request system is on: StreamForge's own switches Seerr off.
+    if (b.data.mode === 'on') setEnabled('seerr', false);
     audit(req, `[requests] settings changed: ${JSON.stringify(b.data).slice(0, 300)}`);
     return requestSettingsView();
   }),

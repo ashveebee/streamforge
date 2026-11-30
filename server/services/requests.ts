@@ -2,7 +2,7 @@ import { db, readPref, writePref } from '../lib/db.js';
 import { cache } from '../lib/cache.js';
 import { HttpError } from '../lib/handle.js';
 import { audit } from '../lib/audit.js';
-import { isConfigured } from '../settings.js';
+import { isConfigured, serviceSettings, setEnabled } from '../settings.js';
 import { arrInstance, arrInstances, type ArrInstance, type ArrKind } from './instances.js';
 import { addOptions } from './arrAdd.js';
 import { arrQueue } from './arr.js';
@@ -10,7 +10,7 @@ import { mainLibraryItems, mediaReady } from './mainServer.js';
 import { serverApiKey } from './jellyfin.js';
 import { emit } from './notify.js';
 import { notifyUser } from './personal.js';
-import { seerr } from './seerr.js';
+import { seerr, seerrClient } from './seerr.js';
 import { tmdb, tmdbReady } from './tmdb.js';
 
 /*
@@ -134,7 +134,7 @@ const DEFAULTS: RequestSettings = {
   trusted: [],
   quota: { movies: 0, seasons: 0, days: 7 },
   routing: {},
-  chooseOptions: 'admins',
+  chooseOptions: 'everyone',
   rules: [],
   people: {},
   blocklist: [],
@@ -150,6 +150,25 @@ export function updateRequestSettings(patch: Partial<RequestSettings>) {
   const next = { ...requestSettings(), ...patch };
   writePref(PREF, next);
   return next;
+}
+
+/**
+ * Only one request system is on at a time. StreamForge's own: "Always" mode,
+ * with Seerr switched off. Seerr: switched on, with StreamForge's own off.
+ * Silo's own (on Silo) or none: both off.
+ */
+export type RequestSystem = 'streamforge' | 'seerr' | 'silo' | 'none';
+export function setRequestSystem(system: RequestSystem) {
+  if (system === 'seerr') {
+    if (!serviceSettings('seerr')) throw new HttpError(400, 'Connect Seerr first: add its address and API key under Settings → Requests → Seerr.');
+    setEnabled('seerr', true);
+  } else setEnabled('seerr', false);
+  updateRequestSettings({ mode: system === 'streamforge' ? 'on' : 'off' });
+}
+
+/** Seerr was switched on (or its details saved): it becomes the request system. */
+export function seerrTurnedOn() {
+  if (requestSettings().mode !== 'off') updateRequestSettings({ mode: 'off' });
 }
 
 /** Whether StreamForge's own requests are in use (the request source decides between this, Silo and Seerr). */
@@ -773,6 +792,9 @@ export function recentRequestsOf(userId: string, take = 5) {
   return select('WHERE user_id = ? ORDER BY id DESC LIMIT ?', userId, take).map((r) => ({ type: r.type, tmdbId: r.tmdb_id, title: r.title, status: r.status }));
 }
 
+/** Whether a title has an open (pending or approved) request. */
+export const hasOpenRequest = (type: RequestType, tmdbId: number, is4k = false) => openFor(type, tmdbId, is4k).length > 0;
+
 /** Seasons with an open request, for a series page. */
 export function requestedSeasons(tmdbId: number) {
   const out = new Set<number>();
@@ -820,7 +842,9 @@ interface SeerrReq {
  * Seerr itself isn't changed.
  */
 export async function importFromSeerr(actor: Parameters<typeof audit>[0]) {
-  const c = seerr();
+  // Seerr is usually switched off by now (only one request system is on), but its details are kept.
+  const saved = serviceSettings('seerr');
+  const c = seerr() ?? (saved?.url && saved.apiKey ? seerrClient(saved.url, saved.apiKey) : undefined);
   if (!c) throw new HttpError(404, 'Seerr isn’t connected', 'not_configured');
   const all: SeerrReq[] = [];
   for (let skip = 0; skip < 5000; skip += 100) {

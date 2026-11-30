@@ -89,7 +89,7 @@ const svc: Messages['svc'] = {
   },
   server: {
     none: 'Pas encore de serveur {server}',
-    noneHint: 'Ajoutez un serveur {server} dans Paramètres → Services → {server} pour voir ici ses lectures, ses bibliothèques et son état.',
+    noneHint: 'Ajoutez un serveur {server} dans Paramètres → Serveur multimédia pour voir ici ses lectures, ses bibliothèques et son état.',
     add: 'Ajouter un serveur {server}',
     loading: 'Chargement de {server}',
     loadingHint: 'Récupération des bibliothèques, des utilisateurs et des détails du serveur…',

@@ -44,7 +44,7 @@ that one is saved.
 | **StreamForge update available** | A new release is out |
 | **Kometa errors** | A Kometa run hit an error (needs [Kometa webhooks](kometa.md#part-1-run-reports-webhooks)) |
 | **Kometa run finished** | A Kometa run ended, with what changed |
-| **Rule alerts** | A rule you made under **Rules** fired with a "notify" action |
+| **Rule alerts** | A rule you made under **Settings → Rules** fired with a "notify" action |
 
 ## People's own notifications
 

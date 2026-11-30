@@ -56,6 +56,7 @@ const ptBR: Core = {
     back: 'Voltar para a visão geral',
   },
   nav: {
+    groups: { watching: 'Reprodução', library: 'Biblioteca', apps: 'Apps', showApps: 'Mostrar apps', hideApps: 'Ocultar apps' },
     main: 'Principal',
     overview: 'Visão geral',
     nowPlaying: 'Reproduzindo',
@@ -253,16 +254,19 @@ const ptBR: Core = {
     adminsOnlyDescription: 'Peça a um administrador para alterar as configurações do StreamForge.',
     loading: 'Carregando configurações',
     tabs: {
-      services: {
-        label: 'Serviços',
-        description: 'Conecte seus serviços ou desative os que você não usa. As alterações valem na hora, sem reiniciar.',
-      },
+      media: { label: 'Servidor de mídia', description: 'O servidor que esta instalação acompanha e com o qual todos entram.' },
+      library: { label: 'Apps da biblioteca', description: 'Sonarr, Radarr, Lidarr, Readarr e Prowlarr: encontrar, baixar e organizar sua biblioteca.' },
+      requests: { label: 'Pedidos', description: 'Como as pessoas pedem filmes e séries novos: os pedidos do próprio StreamForge, Seerr, Descobrir e a API de pedidos para apps.' },
+      metadata: { label: 'Metadados', description: 'Legendas do Bazarr e as coleções, sobreposições e playlists do Kometa.' },
+      storage: { label: 'Armazenamento', description: 'Saúde e capacidade dos discos.' },
       downloads: {
         label: 'Clientes de download',
         description: 'qBittorrent, Transmission, SABnzbd e NZBGet, para velocidades reais e a página de Downloads.',
       },
       notifications: { label: 'Notificações', description: 'Para onde vão os alertas e quais eventos cada canal recebe.' },
       access: { label: 'Acesso', description: 'Quem pode entrar, o que os membros veem e login único.' },
+      rules: { label: 'Regras', description: 'Se algo acontecer, o StreamForge faz alguma coisa a respeito. As regras nunca excluem nada.' },
+      audit: { label: 'Registro de auditoria', description: 'Cada mudança feita pelo StreamForge e quem a fez. Guardado por 180 dias.' },
       system: { label: 'Atualizações e backup', description: 'Novas versões do StreamForge e um backup de todas as configurações.' },
     },
     groups: {
@@ -276,6 +280,10 @@ const ptBR: Core = {
     siloRequests:
       'Os pedidos próprios do Silo estão ativados, então o StreamForge os usa para a página de Pedidos, os botões Pedir e as aprovações em vez do Seerr. Cada pedido é feito em nome da própria pessoa. O Silo envia os aprovados aos servidores de pedidos configurados nele (Admin → Requests → Settings → Servers), como os plugins da comunidade para Sonarr e Radarr ou Seerr.',
     downloadClientsHint: 'qBittorrent, Transmission, SABnzbd e NZBGet têm uma aba própria.',
+    configure: 'Configurar',
+    configureApp: 'Configurar {name}',
+    back: 'Voltar',
+    appHistoryHint: 'Cada mudança feita nas configurações dos seus apps pelo StreamForge, com desfazer.',
     keysNote: 'As chaves de API ficam armazenadas no servidor do StreamForge e nunca são enviadas ao seu navegador.',
     findApps: 'Encontrar apps na sua rede',
     keyHelp: {

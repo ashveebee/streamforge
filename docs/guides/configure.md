@@ -1,9 +1,11 @@
 # Configure apps
 
-**Configure apps** (in the sidebar, admins only) changes your apps’ settings
-from StreamForge: Sonarr and Radarr quality profiles and custom formats,
+Every app in Settings has a **Configure** button (admins only), for example
+Settings → Library apps → Sonarr → **Configure**. It opens that app's own
+settings in StreamForge: Sonarr and Radarr quality profiles and custom formats,
 Prowlarr indexers, Bazarr language profiles, download client limits, and your
-media server’s tasks, users and libraries.
+media server’s tasks, users and libraries. Every change made this way is listed
+under Settings → Updates & backup → **Change history**.
 
 It works like a careful version of each app’s own settings page:
 

@@ -25,7 +25,7 @@ r.use(['/request', '/issue', '/watchlist', '/media', '/service', '/user'], signe
 
 const mine = (req: AppReq) => req.who!.person.sf_id;
 const asked = (req: AppReq) => {
-  if (!ownRequestsOn()) throw new HttpError(503, 'StreamForge’s own requests are off (Settings → Services → Requests).');
+  if (!ownRequestsOn()) throw new HttpError(503, 'StreamForge’s own requests are off (Settings → Requests).');
 };
 
 /** A title's name for reports: TMDB if there's a key, otherwise Sonarr/Radarr. */

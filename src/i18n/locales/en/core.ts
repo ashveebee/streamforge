@@ -59,6 +59,7 @@ const en = {
     back: 'Back to overview',
   },
   nav: {
+    groups: { watching: 'Watching', library: 'Library', apps: 'Apps', showApps: 'Show apps', hideApps: 'Hide apps' },
     main: 'Main',
     overview: 'Overview',
     nowPlaying: 'Now Playing',
@@ -250,10 +251,16 @@ const en = {
     adminsOnlyDescription: 'Ask an administrator to change StreamForge’s settings.',
     loading: 'Loading settings',
     tabs: {
-      services: { label: 'Services', description: 'Connect your services, or switch off the ones you don’t use. Changes apply immediately — no restart needed.' },
+      media: { label: 'Media server', description: 'The server this install watches and people sign in with.' },
+      library: { label: 'Library apps', description: 'Sonarr, Radarr, Lidarr, Readarr and Prowlarr: finding, downloading and organising your library.' },
+      requests: { label: 'Requests', description: 'How people ask for new movies and shows: StreamForge’s own requests, Seerr, Discover and the requests API for apps.' },
+      metadata: { label: 'Metadata', description: 'Subtitles from Bazarr, and Kometa’s collections, overlays and playlists.' },
+      storage: { label: 'Storage', description: 'Drive health and capacity.' },
       downloads: { label: 'Download clients', description: 'qBittorrent, Transmission, SABnzbd and NZBGet, for real speeds and the Downloads page.' },
       notifications: { label: 'Notifications', description: 'Where alerts go, and which events each channel hears about.' },
       access: { label: 'Access', description: 'Who can sign in, what members see, and single sign-on.' },
+      rules: { label: 'Rules', description: 'If something happens, StreamForge does something about it. Rules never delete anything.' },
+      audit: { label: 'Audit log', description: 'Every change made through StreamForge and who made it. Kept for 180 days.' },
       system: { label: 'Updates & backup', description: 'New StreamForge releases, and a backup of every setting.' },
     },
     groups: {
@@ -267,6 +274,10 @@ const en = {
     siloRequests:
       'Silo’s own requests are on, so StreamForge uses them for the Requests page, Request buttons and approvals instead of Seerr. Requests are made in each person’s own name. Silo sends approved ones to the request servers set up in Silo (Admin → Requests → Settings → Servers), such as the community Sonarr & Radarr or Seerr plugins.',
     downloadClientsHint: 'qBittorrent, Transmission, SABnzbd and NZBGet have their own tab.',
+    configure: 'Configure',
+    configureApp: 'Configure {name}',
+    back: 'Back',
+    appHistoryHint: 'Every change made to your apps’ settings from StreamForge, with undo.',
     keysNote: 'API keys are stored on the StreamForge server and never sent to your browser.',
     findApps: 'Find apps on your network',
     keyHelp: {

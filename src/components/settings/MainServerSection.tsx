@@ -7,6 +7,7 @@ import type { MediaServerType, MediaServerView } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Status';
+import { ConfigureLink } from './ConfigureLink';
 import { ServiceIcon } from '@/components/ui/ServiceIcon';
 import { inputCls } from '@/components/ui/Input';
 import { t } from '@/i18n';
@@ -158,6 +159,7 @@ export function MainServerSection({ type }: { type: 'plex' | 'emby' | 'silo' }) 
             <p className="text-[11px] text-ink-4">{TYPE_HELP[type].intro}</p>
           </div>
           <Pill tone="brand">{t('sec.main.yours')}</Pill>
+          <ConfigureLink id="media" name={SERVER_TYPE_NAMES[type]} />
         </header>
         {srv ? <ServerForm srv={srv} /> : <p className="border-t border-line px-5 py-4 text-xs text-ink-4">{q.isError ? t('sec.main.loadError') : `${t('common.loading')}…`}</p>}
       </Card>

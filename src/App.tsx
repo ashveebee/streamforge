@@ -30,7 +30,6 @@ const System = lazyPage(() => import('@/pages/System'));
 const Stats = lazyPage(() => import('@/pages/Stats'));
 const LibraryHealth = lazyPage(() => import('@/pages/LibraryHealth'));
 const History = lazyPage(() => import('@/pages/History'));
-const Rules = lazyPage(() => import('@/pages/Rules'));
 const Configure = lazyPage(() => import('@/pages/Configure'));
 const Discover = lazyPage(() => import('@/pages/Discover'));
 const Invite = lazyPage(() => import('@/pages/Invite'));
@@ -42,7 +41,6 @@ const Media = lazyPage(() => import('@/pages/MediaDetails').then((m) => ({ defau
 const JellyfinMedia = lazyPage(() => import('@/pages/MediaDetails').then((m) => ({ default: m.JellyfinMediaPage })));
 const Me = lazyPage(() => import('@/pages/Me'));
 const Downloads = lazyPage(() => import('@/pages/Downloads'));
-const Audit = lazyPage(() => import('@/pages/Audit'));
 const Diagnose = lazyPage(() => import('@/pages/Diagnose'));
 const Settings = lazyPage(() => import('@/pages/Settings'));
 const SetupApps = lazyPage(() => import('@/pages/SetupApps'));
@@ -157,13 +155,14 @@ const router = createBrowserRouter([
       { path: '/library', element: page(<LibraryHealth />, 'library') },
       { path: '/settings', element: page(<Settings />) },
       { path: '/settings/:section', element: page(<Settings />) },
-      { path: '/audit', element: page(<Audit />) },
+      { path: '/settings/:section/:item', element: page(<Settings />) },
+      { path: '/audit', element: <Navigate to="/settings/audit" replace /> },
       { path: '/now-playing/buffering', element: page(<Diagnose />) },
       { path: '/me', element: page(<Me />) },
       { path: '/media/jellyfin/:id', element: page(<JellyfinMedia />) },
       { path: '/media/:type/:id', element: page(<Media />) },
       { path: '/digest', element: page(<Digest />) },
-      { path: '/rules', element: page(<Rules />) },
+      { path: '/rules', element: <Navigate to="/settings/rules" replace /> },
       { path: '/configure', element: page(<Configure />) },
       { path: '/discover', element: page(<Discover />) },
       { path: '/issues', element: page(<Issues />) },

@@ -89,7 +89,7 @@ const svc: Messages['svc'] = {
   },
   server: {
     none: 'Noch keine {server}-Server',
-    noneHint: 'Füge unter Einstellungen → Dienste → {server} einen {server}-Server hinzu, um hier seine Streams, Bibliotheken und seinen Zustand zu sehen.',
+    noneHint: 'Füge unter Einstellungen → Medienserver einen {server}-Server hinzu, um hier seine Streams, Bibliotheken und seinen Zustand zu sehen.',
     add: '{server}-Server hinzufügen',
     loading: '{server} wird geladen',
     loadingHint: 'Bibliotheken, Benutzer und Serverdetails werden abgerufen…',

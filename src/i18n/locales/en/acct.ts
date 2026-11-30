@@ -33,7 +33,7 @@ export default {
   admin: {
     title: 'StreamForge accounts',
     intro: 'Invite people who don’t have an account on your media server, so they can request movies and series. They sign in with a username and password you never see, can turn on two-factor sign-in, and can only use Discover, title pages, requests and their own page.',
-    needsOwn: 'StreamForge accounts can only make requests while StreamForge’s own requests are in use (Settings → Services → Requests).',
+    needsOwn: 'StreamForge accounts can only make requests while StreamForge’s own requests are in use (Settings → Requests).',
     signIn: 'StreamForge accounts can sign in',
     signInHint: 'Turning this off signs every StreamForge account out.',
     invite: 'Invite someone',

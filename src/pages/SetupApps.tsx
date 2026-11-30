@@ -14,6 +14,7 @@ import {
   type SetupAppId,
 } from '@/hooks/queries';
 import { cn } from '@/lib/cn';
+import { useSetRequestSystem } from '@/lib/requests';
 import type { ServiceSettingsView } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -276,6 +277,44 @@ function ImportBanner({ items, onDone }: { items: ImportableApp[]; onDone: () =>
   );
 }
 
+type RequestChoice = 'streamforge' | 'seerr' | 'silo';
+
+/** How people will request titles: StreamForge's own requests, Seerr, or Silo's. */
+function RequestsChoice({ value, onChange, silo, hasArr, hasSeerr }: { value: RequestChoice; onChange: (v: RequestChoice) => void; silo: boolean; hasArr: boolean; hasSeerr: boolean }) {
+  const options: { id: RequestChoice; label: string; hint: string }[] = [
+    { id: 'streamforge', label: t('admin.setup.reqOwn'), hint: t('admin.setup.reqOwnHint') },
+    { id: 'seerr', label: t('admin.setup.reqSeerr'), hint: t('admin.setup.reqSeerrHint') },
+    ...(silo ? [{ id: 'silo' as const, label: t('admin.setup.reqSilo'), hint: t('admin.setup.reqSiloHint') }] : []),
+  ];
+  const warn = value === 'streamforge' && !hasArr ? t('admin.setup.reqNeedsArr') : value === 'seerr' && !hasSeerr ? t('admin.setup.reqNeedsSeerr') : undefined;
+  return (
+    <section aria-labelledby="setup-requests" className="space-y-3">
+      <h2 id="setup-requests" className="text-[15px] font-semibold">{t('admin.setup.reqTitle')}</h2>
+      <div role="radiogroup" aria-labelledby="setup-requests" className={cn('grid gap-2', silo ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={value === o.id}
+            onClick={() => onChange(o.id)}
+            className={cn('flex items-start gap-3 rounded-2xl border p-4 text-left transition', value === o.id ? 'border-brand/50 bg-brand/[0.08]' : 'border-line hover:bg-white/[0.03]')}
+          >
+            <span className={cn('mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border', value === o.id ? 'border-brand' : 'border-line-strong')}>
+              {value === o.id && <span className="size-2 rounded-full bg-brand" />}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[14px] font-medium">{o.label}</span>
+              <span className="mt-0.5 block text-xs text-ink-3">{o.hint}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="text-[11px] text-ink-4">{warn ? <span className="text-warn">{warn}</span> : t('admin.setup.reqLater')}</p>
+    </section>
+  );
+}
+
 export default function SetupAppsPage() {
   const navigate = useNavigate();
   const main = useMainServer();
@@ -287,13 +326,25 @@ export default function SetupAppsPage() {
   // Apps connected since the scan drop out of the import offer.
   const importable = (discover.data?.importable ?? []).filter((i) => !byId.get(i.service)?.configured);
   const connected = APPS.filter((id) => byId.get(id)?.configured).length;
+  const saveRequests = useSetRequestSystem();
+  const hasSeerr = !!byId.get('seerr')?.configured;
+  const hasArr = !!byId.get('sonarr')?.configured || !!byId.get('radarr')?.configured;
+  const silo = main.type === 'silo';
+  // Until someone picks: Seerr once it's connected, otherwise StreamForge's own (Silo's on Silo).
+  const [picked, setPicked] = useState<RequestChoice>();
+  const requests: RequestChoice = picked ?? (hasSeerr ? 'seerr' : silo ? 'silo' : 'streamforge');
 
   // Look as soon as the page opens; it takes a few seconds.
   useEffect(() => {
     discover.mutate();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const done = () => finish.mutate(undefined, { onSuccess: () => navigate('/', { replace: true }) });
+  const done = () =>
+    // Only one request system is on; Seerr can only be picked once it's connected.
+    saveRequests.mutate(
+      requests === 'seerr' && !hasSeerr ? 'none' : requests,
+      { onSettled: () => finish.mutate(undefined, { onSuccess: () => navigate('/', { replace: true }) }) },
+    );
 
   return (
     <div className="min-h-dvh px-4 py-8 sm:py-12">
@@ -348,10 +399,12 @@ export default function SetupAppsPage() {
           </p>
         )}
 
+        <RequestsChoice value={requests} onChange={setPicked} silo={silo} hasArr={hasArr} hasSeerr={hasSeerr} />
+
         <footer className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
           <span className="mr-auto text-xs text-ink-4">{finish.error ? <span className="text-bad">{(finish.error as Error).message}</span> : t('admin.setup.switchedOff')}</span>
-          <Button variant={connected ? 'primary' : 'ghost'} disabled={finish.isPending} onClick={done}>
-            {finish.isPending ? <LoaderCircle className="size-4 animate-spin" /> : null}
+          <Button variant={connected ? 'primary' : 'ghost'} disabled={finish.isPending || saveRequests.isPending} onClick={done}>
+            {finish.isPending || saveRequests.isPending ? <LoaderCircle className="size-4 animate-spin" /> : null}
             {connected ? t('admin.setup.finish') : t('admin.setup.skip')} <ArrowRight className="size-4" />
           </Button>
         </footer>

@@ -88,7 +88,7 @@ export default {
   },
   server: {
     none: 'No {server} servers yet',
-    noneHint: 'Add a {server} server under Settings → Services → {server} to see its streams, libraries and health here.',
+    noneHint: 'Add a {server} server under Settings → Media server to see its streams, libraries and health here.',
     add: 'Add a {server} server',
     loading: 'Loading {server}',
     loadingHint: 'Fetching libraries, users and server details…',

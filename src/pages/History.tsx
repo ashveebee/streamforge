@@ -6,6 +6,7 @@ import { api, jfImage, jfUserImage } from '@/lib/api';
 import { dayLabel, duration, num, relative, timeOfDay } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { WatchTabs } from '@/components/layout/WatchTabs';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { Avatar, FadeImage } from '@/components/ui/Image';
 import { PageLoader } from '@/components/ui/Loader';
@@ -117,6 +118,7 @@ export default function HistoryPage() {
             : t('watch.history.description')
         }
       />
+      <WatchTabs />
       <QueryState query={query} skeleton={<PageLoader label={t('watch.history.loading')} />}>
         {(data) => (
           <div className="grid gap-5 lg:grid-cols-[260px_1fr]">

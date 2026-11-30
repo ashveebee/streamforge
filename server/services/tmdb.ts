@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { readPref, writePref } from '../lib/db.js';
 import { cache } from '../lib/cache.js';
 import { requestJson, buildUrl } from '../lib/http.js';
@@ -5,8 +7,10 @@ import { keyHint } from '../settings.js';
 
 /*
  * The Movie Database (TMDB), for discovery pages and richer title pages
- * when there's no Seerr. Needs a free TMDB API key (v3 key or v4 read access
- * token), set in Settings → Requests → Discovery. Results are cached.
+ * when there's no Seerr. Uses the admin's own TMDB API key (v3 key or v4 read
+ * access token) from Settings → Requests → Discovery; until there is one, the
+ * key built into release images (like Seerr's), or TMDB_API_KEY. Results are
+ * cached.
  */
 
 const API = 'https://api.themoviedb.org/3';
@@ -22,11 +26,27 @@ export interface TmdbSettings {
 
 const PREF = 'tmdb';
 export const tmdbSettings = (): TmdbSettings => ({ language: 'en-US', ...readPref<Partial<TmdbSettings>>(PREF, {}) });
-export const tmdbReady = () => !!tmdbSettings().key;
+/**
+ * The built-in key: TMDB_API_KEY, or the one release builds bake into
+ * dist-server/tmdb.key from a build secret (never in the source).
+ */
+const builtInKey: string | undefined = (() => {
+  const env = process.env.TMDB_API_KEY?.trim();
+  if (env) return env;
+  try {
+    return readFileSync(fileURLToPath(new URL('../tmdb.key', import.meta.url)), 'utf8').trim() || undefined;
+  } catch {
+    return undefined;
+  }
+})();
+
+/** The admin's own key, or the built-in one. */
+const activeKey = () => tmdbSettings().key ?? builtInKey;
+export const tmdbReady = () => !!activeKey();
 
 export function describeTmdb() {
   const s = tmdbSettings();
-  return { keySet: !!s.key, keyHint: s.key ? keyHint(s.key) : undefined, language: s.language, region: s.region };
+  return { keySet: !!s.key, keyHint: s.key ? keyHint(s.key) : undefined, builtIn: !s.key && !!builtInKey, language: s.language, region: s.region };
 }
 
 export function updateTmdb(patch: { key?: string | null; language?: string; region?: string | null }) {
@@ -47,7 +67,7 @@ function auth(key: string): { headers: Record<string, string>; query: Record<str
   return key.startsWith('eyJ') ? { headers: { Authorization: `Bearer ${key}` }, query: {} } : { headers: {}, query: { api_key: key } };
 }
 
-export function tmdb<T>(path: string, query: Record<string, string | number | undefined> = {}, key = tmdbSettings().key) {
+export function tmdb<T>(path: string, query: Record<string, string | number | undefined> = {}, key = activeKey()) {
   if (!key) throw new Error('No TMDB API key');
   const s = tmdbSettings();
   const a = auth(key);
@@ -86,11 +106,42 @@ export const img = (path: string | null | undefined, size: string) => (path ? `$
 
 export const cached = <T>(key: string, ttlMs: number, fn: () => Promise<T>) => cache.get(`tmdb:${tmdbSettings().language}:${key}`, ttlMs, fn);
 
+/** The languages TMDB has titles in (like en-US), and its countries, for Settings' dropdowns. */
+export async function tmdbOptions(): Promise<{ languages: string[]; countries: { code: string; name: string }[] }> {
+  if (!tmdbReady()) return { languages: [], countries: [] };
+  return cache.get('tmdb-options', 24 * 3600_000, async () => {
+    const [languages, countries] = await Promise.all([
+      tmdb<string[]>('/configuration/primary_translations'),
+      tmdb<{ iso_3166_1: string; english_name: string }[]>('/configuration/countries'),
+    ]);
+    return {
+      languages: [...new Set(languages.filter((l) => /^[a-z]{2}-[A-Z]{2}$/.test(l)))].sort(),
+      countries: countries.map((c) => ({ code: c.iso_3166_1, name: c.english_name })).sort((a, b) => a.name.localeCompare(b.name)),
+    };
+  });
+}
+
 export function genres(type: 'movie' | 'tv') {
   return cached(`genres:${type}`, 24 * 3600_000, async () => (await tmdb<{ genres: { id: number; name: string }[] }>(`/genre/${type}/list`)).genres);
 }
 
 /* ------------------------------ title details ------------------------------ */
+
+/** One season's episodes (titles, overviews, air dates, stills), shaped like Seerr's. */
+export async function seasonDetails(tvId: number, season: number) {
+  type E = { episode_number: number; name?: string; overview?: string; air_date?: string | null; still_path?: string | null; vote_average?: number };
+  const d = await cached(`season:${tvId}:${season}`, 6 * 3600_000, () => tmdb<{ episodes?: E[] }>(`/tv/${tvId}/season/${season}`));
+  return {
+    episodes: (d.episodes ?? []).map((e) => ({
+      episodeNumber: e.episode_number,
+      name: e.name,
+      overview: e.overview,
+      airDate: e.air_date ?? undefined,
+      stillPath: e.still_path ?? undefined,
+      voteAverage: e.vote_average,
+    })),
+  };
+}
 
 interface TmdbDetails {
   id: number;

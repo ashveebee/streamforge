@@ -282,7 +282,7 @@ const widgets: Messages['widgets'] = {
     running: 'En ejecución',
     errors: { one: '{count} error', other: '{count} errores' },
     nothing:
-      'Aún no hay nada de Kometa. Añade la dirección de StreamForge a la sección webhooks de la configuración de Kometa (Ajustes → Servicios → Kometa) y espera a su próxima ejecución.',
+      'Aún no hay nada de Kometa. Añade la dirección de StreamForge a la sección webhooks de la configuración de Kometa (Ajustes → Metadatos → Kometa) y espera a su próxima ejecución.',
     created: 'Creadas',
     updated: 'Actualizadas',
     removed: 'Eliminadas',

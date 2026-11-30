@@ -20,7 +20,7 @@ as someone browsing and left out.
 
 To record in the background, StreamForge needs:
 
-- **Jellyfin:** a Jellyfin API key under **Settings → Services → Jellyfin**
+- **Jellyfin:** a Jellyfin API key under **Settings → Media server**
   (Dashboard → API Keys in Jellyfin).
 - **Plex or Emby:** nothing extra; the key from setup is used.
 
@@ -39,7 +39,7 @@ before StreamForge's first play for that person.
 
 ## Watch history
 
-**Watch history** in the sidebar (admins only) shows every play by everyone.
+**Stats → Watch history** (admins only) shows every play by everyone.
 
 - **People:** pick **Everyone** or one person. Each shows how many plays they
   have in the range and when they last watched.
@@ -57,7 +57,7 @@ with another admin.
 
 ## Stats
 
-**Stats** in the sidebar shows:
+**Stats** in the menu (with **Watch history** and **This week** as tabs) shows:
 
 - Plays, watch time, viewers and share transcoded for 7 days, 30 days, 90
   days or a year.
