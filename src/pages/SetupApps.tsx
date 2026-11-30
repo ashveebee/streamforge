@@ -14,7 +14,7 @@ import {
   type SetupAppId,
 } from '@/hooks/queries';
 import { cn } from '@/lib/cn';
-import { useSaveRequestSettings } from '@/lib/requests';
+import { useSetRequestSystem } from '@/lib/requests';
 import type { ServiceSettingsView } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -326,7 +326,7 @@ export default function SetupAppsPage() {
   // Apps connected since the scan drop out of the import offer.
   const importable = (discover.data?.importable ?? []).filter((i) => !byId.get(i.service)?.configured);
   const connected = APPS.filter((id) => byId.get(id)?.configured).length;
-  const saveRequests = useSaveRequestSettings();
+  const saveRequests = useSetRequestSystem();
   const hasSeerr = !!byId.get('seerr')?.configured;
   const hasArr = !!byId.get('sonarr')?.configured || !!byId.get('radarr')?.configured;
   const silo = main.type === 'silo';
@@ -340,9 +340,9 @@ export default function SetupAppsPage() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const done = () =>
-    // "Always" uses StreamForge's own; "Never" leaves Seerr; "auto" leaves Silo's own in charge on Silo.
+    // Only one request system is on; Seerr can only be picked once it's connected.
     saveRequests.mutate(
-      { mode: requests === 'streamforge' ? 'on' : requests === 'seerr' ? 'off' : 'auto' },
+      requests === 'seerr' && !hasSeerr ? 'none' : requests,
       { onSettled: () => finish.mutate(undefined, { onSuccess: () => navigate('/', { replace: true }) }) },
     );
 

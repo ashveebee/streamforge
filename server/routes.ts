@@ -9,7 +9,7 @@ import { clientRouter } from './clientRoutes.js';
 import { ctxOf, requireAdmin, requireAuth } from './auth.js';
 import { allowedAreas, canSee, requireArea } from './access.js';
 import { downloadSnapshot, healthSnapshot, recheck } from './health.js';
-import { isConfigured, isEnabled, SERVICE_IDS } from './settings.js';
+import { isConfigured, isEnabled, SERVICE_IDS, serviceSettings, setEnabled } from './settings.js';
 import { hasClients } from './services/clients/index.js';
 import { settingsRouter } from './settingsRoutes.js';
 import { configureRouter } from './configureRoutes.js';
@@ -51,7 +51,7 @@ import { comment as issueComment, createIssue, getIssue, ISSUE_KINDS, listIssues
 import { addToWatchlist, describePrefs as describeWatchlistPrefs, listWatchlist, removeFromWatchlist, syncPlexWatchlist, updateWatchlistPrefs } from './services/watchlist.js';
 import { describeShared, personalView, testPersonal, updatePersonal, updateShared } from './services/personal.js';
 import { account as localAccountOf, accountSettings, createInvite, listAccounts, listInvites, removeAccount, rename as renameAccount, revokeInvite, setDisabled as setAccountDisabled, updateAccountSettings } from './services/accounts.js';
-import { editRequest, requestMany, setBlocked, canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, ownRequestsOn, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
+import { editRequest, requestMany, setBlocked, canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, ownRequestsOn, quotaFor, requestCount, requestSettings, setRequestSystem, updateRequestSettings } from './services/requests.js';
 import { addUserPushSubscription, hasUserPushSubscription, pushPublicKey, removeUserPushSubscription, userPushDevices } from './services/notify.js';
 import { infinidiskOverview } from './services/infinidisk.js';
 import { bazarrOverview, bazarrSearch } from './services/bazarr.js';
@@ -947,12 +947,29 @@ const requestSettingsView = async () => ({
   settings: requestSettings(),
   source: await requestSource(),
   seerr: isConfigured('seerr'),
+  /** Seerr's details are saved (it can be picked, or imported from, even while switched off). */
+  seerrSaved: !!serviceSettings('seerr'),
+  silo: !!mainSilo(),
   instances: arrInstances().map((i) => ({ id: i.id, kind: i.kind, name: i.name, primary: i.primary })),
   people: knownPeople(),
   count: requestCount(),
 });
 
 api.get('/requests/settings', requireAdmin, handle(null, requestSettingsView));
+
+/** Picks the one request system in use; the others are switched off. */
+api.put(
+  '/requests/system',
+  requireAdmin,
+  handle(null, async (req) => {
+    const b = z.object({ system: z.enum(['streamforge', 'seerr', 'silo', 'none']) }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Pick StreamForge, Seerr, Silo or none.');
+    if (b.data.system === 'silo' && !mainSilo()) throw new HttpError(400, 'Silo isn’t your media server.');
+    setRequestSystem(b.data.system);
+    audit(req, `[requests] request system: ${b.data.system}`);
+    return requestSettingsView();
+  }),
+);
 
 /* ------------------------------ issue reports ----------------------------- */
 
@@ -1383,6 +1400,8 @@ api.put(
     for (const id of Object.values(b.data.routing ?? {})) if (id && !arrInstances().some((i) => i.id === id)) throw new HttpError(400, `Unknown instance “${id}”`);
     const { autoApproveSeries, ...rest } = b.data;
     updateRequestSettings({ ...rest, ...(autoApproveSeries !== undefined ? { autoApproveSeries: autoApproveSeries ?? undefined } : {}) });
+    // Only one request system is on: StreamForge's own switches Seerr off.
+    if (b.data.mode === 'on') setEnabled('seerr', false);
     audit(req, `[requests] settings changed: ${JSON.stringify(b.data).slice(0, 300)}`);
     return requestSettingsView();
   }),

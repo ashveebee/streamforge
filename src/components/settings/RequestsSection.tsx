@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Download, Inbox, LoaderCircle } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { useImportSeerr, useRequestSettings, useSaveRequestSettings, type RequestSettings, type Who } from '@/lib/requests';
+import { useImportSeerr, useRequestSettings, useSaveRequestSettings, useSetRequestSystem, type RequestSettings, type RequestSystem, type Who } from '@/lib/requests';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input, Select } from '@/components/ui/Input';
@@ -31,6 +31,7 @@ export function RequestsSection() {
   const q = useRequestSettings();
   const save = useSaveRequestSettings();
   const imp = useImportSeerr();
+  const pick = useSetRequestSystem();
   const [quota, setQuota] = useState<RequestSettings['quota']>();
   const d = q.data;
   if (!d) return null;
@@ -82,10 +83,18 @@ export function RequestsSection() {
           {save.isSuccess && !save.isPending && <span className="text-[11px] text-ok">{t('req.settings.saved')}</span>}
         </div>
         <div className="divide-y divide-line">
-          <Row label={t('req.settings.mode')}>
-            <Select value={s.mode} disabled={save.isPending} onChange={(e) => set({ mode: e.target.value as RequestSettings['mode'] })}>
-              {(['auto', 'on', 'off'] as const).map((m) => <option key={m} value={m}>{t(`req.settings.modes.${m}`)}</option>)}
+          {/* Only one request system is on; picking one switches the others off. */}
+          <Row label={t('req.settings.system')} hint={t('req.settings.systemHint')}>
+            <Select value={d.source ?? 'none'} disabled={pick.isPending} onChange={(e) => pick.mutate(e.target.value as RequestSystem)}>
+              <option value="streamforge">{t('req.settings.systems.streamforge')}</option>
+              <option value="seerr" disabled={!d.seerrSaved}>
+                {t('req.settings.systems.seerr')}
+                {!d.seerrSaved ? ` (${t('req.settings.systems.connectFirst')})` : ''}
+              </option>
+              {d.silo && <option value="silo">{t('req.settings.systems.silo')}</option>}
+              <option value="none">{t('req.settings.systems.none')}</option>
             </Select>
+            {pick.isError && <p className="mt-1 text-[11px] text-bad">{(pick.error as Error).message}</p>}
           </Row>
           <div className={cn('divide-y divide-line', !on && 'opacity-60')}>
             <Row label={t('req.settings.autoApprove')}>
@@ -182,7 +191,7 @@ export function RequestsSection() {
           <TmdbSection bare />
           <DiscoverRowsSection bare />
           <AppApiSection bare />
-          {d.seerr && (
+          {d.seerrSaved && (
             <Row label={t('req.settings.import')} hint={t('req.settings.importHint')}>
               <div className="flex flex-col items-start gap-1 sm:items-end">
                 <Button size="sm" variant="subtle" disabled={imp.isPending} onClick={() => imp.mutate()}>

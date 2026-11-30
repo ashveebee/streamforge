@@ -8,17 +8,19 @@ with Silo's own requests, if you prefer those.
 
 ## Turn it on
 
-Go to **Settings → Requests → StreamForge requests**. **Use
-StreamForge's own requests** has three choices:
+Go to **Settings → Requests → StreamForge requests** and set **Request
+system**. Only one request system is on at a time; picking one switches the
+others off:
 
 | Choice | What happens |
 | --- | --- |
-| **When Seerr isn't connected** (default) | On when there's no Seerr, as long as Sonarr or Radarr is connected |
-| **Always, instead of Seerr** | On even with Seerr connected. Seerr keeps working on its own, but StreamForge's Request buttons, Requests page and approvals use StreamForge |
-| **Never** | Off. Requests go to Seerr when it's connected |
+| **StreamForge requests** | Requests are handled by StreamForge and sent to Sonarr and Radarr. Seerr is switched off (its details are kept). |
+| **Seerr** | Requests go to Seerr. StreamForge's own requests are off. Add Seerr's address and key first. |
+| **Silo's own requests** | Only when Silo is your media server: requests use Silo's request system. |
+| **None** | No requests. |
 
-When Silo is your media server and its own requests are on, Silo's requests
-come first.
+Switching Seerr back on (its switch, or saving its details) makes Seerr the
+request system again. New installs pick at setup, in **Set up your apps**.
 
 Once it's on, **Requests** moves into the main menu, with a count of requests
 waiting for approval.
@@ -221,9 +223,10 @@ Seerr isn't changed, and running the import again skips requests already
 imported. A gentle way to switch:
 
 1. Import, so the history carries over.
-2. Set **Use StreamForge's own requests** to **Always, instead of Seerr**.
-3. Keep Seerr running for a while if people still use its link, then remove it
-   when you're ready.
+2. Set **Request system** to **StreamForge requests**. Seerr is switched off
+   in StreamForge, but its details are kept, so you can still import later.
+3. Keep Seerr itself running for a while if people still use its link, then
+   remove it when you're ready.
 
 ## StreamForge accounts
 

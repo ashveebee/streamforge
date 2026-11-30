@@ -202,6 +202,8 @@ function useSettingsChanged() {
   return () => {
     void qc.invalidateQueries({ queryKey: ['settings'] });
     void qc.invalidateQueries({ queryKey: ['config'] });
+    // Switching Seerr on or off changes the request system.
+    void qc.invalidateQueries({ queryKey: ['requests'] });
     // Give the server's immediate re-check a moment before refreshing health.
     setTimeout(() => void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'settings' }), 1500);
   };

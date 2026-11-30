@@ -19,6 +19,8 @@ let last: RequestSource;
 export async function requestSource(): Promise<RequestSource> {
   // Switched on in Settings: StreamForge's own requests win, even over Silo's.
   if (requestSettings().mode === 'on' && ownRequestsOn()) return (last = 'streamforge');
+  // Seerr is only switched on when it's the chosen request system.
+  if (requestSettings().mode === 'off' && isConfigured('seerr')) return (last = 'seerr');
   const si = mainSilo();
   if (si && (await silo.requestsEnabled(si).catch(() => false))) return (last = 'silo');
   // StreamForge's own requests: switched on in Settings, or by default when there's no Seerr.

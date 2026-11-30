@@ -47,6 +47,10 @@ export interface RequestSettingsView {
   settings: RequestSettings;
   source?: 'seerr' | 'silo' | 'streamforge';
   seerr: boolean;
+  /** Seerr's details are saved, so it can be picked (or imported from) while switched off. */
+  seerrSaved?: boolean;
+  /** Silo is the media server, so Silo's own requests can be picked. */
+  silo?: boolean;
   instances: { id: string; kind: 'sonarr' | 'radarr'; name: string; primary: boolean }[];
   people: { id: string; name: string }[];
   count: number;
@@ -81,6 +85,22 @@ export function useSaveRequestSettings() {
       void qc.invalidateQueries({ queryKey: ['config'] });
       void qc.invalidateQueries({ queryKey: ['seerr'] });
       void qc.invalidateQueries({ queryKey: ['requests', 'me'] });
+      // "Always" switches Seerr off.
+      void qc.invalidateQueries({ queryKey: ['settings', 'services'] });
+    },
+  });
+}
+
+export type RequestSystem = 'streamforge' | 'seerr' | 'silo' | 'none';
+
+/** Picks the one request system in use; the server switches the others off. */
+export function useSetRequestSystem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (system: RequestSystem) => api<RequestSettingsView>('/requests/system', { method: 'PUT', body: { system } }),
+    onSuccess: (d) => {
+      qc.setQueryData(['requests', 'settings'], d);
+      for (const key of [['config'], ['seerr'], ['requests', 'me'], ['settings', 'services'], ['health']]) void qc.invalidateQueries({ queryKey: key });
     },
   });
 }
