@@ -121,6 +121,13 @@ function mailer(s: NonNullable<SharedChannels['smtp']>) {
   return transport.t;
 }
 
+/** One email through the shared mail server (also used by the admin email channel). */
+export async function sendMail(to: string, subject: string, text: string) {
+  const s = sharedChannels();
+  if (!s.smtp) throw new Error('Set up the mail server first (Settings → Notifications → People’s own notifications).');
+  await mailer(s.smtp).sendMail({ from: s.smtp.from, to, subject, text });
+}
+
 async function sendChannels(c: PersonalChannels, p: EventPayload) {
   const s = sharedChannels();
   const link = absolute(p.url);

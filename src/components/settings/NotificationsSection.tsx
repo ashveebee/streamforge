@@ -54,6 +54,36 @@ const TYPES: Record<Exclude<ChannelType, 'webpush'>, { label: string; fields: Fi
       { key: 'secret', get label() { return t('sec.notify.signing'); }, secret: true, optional: true, get help() { return t('sec.notify.signingHelp'); } },
     ],
   },
+  slack: {
+    label: 'Slack',
+    fields: [{ key: 'webhookUrl', get label() { return t('sec.notify.webhookUrl'); }, secret: true, placeholder: 'https://hooks.slack.com/services/…', get help() { return t('more.channels.slackHelp'); } }],
+  },
+  gotify: {
+    label: 'Gotify',
+    fields: [
+      { key: 'server', get label() { return t('svc.server.server'); }, placeholder: 'https://gotify.example.com' },
+      { key: 'token', get label() { return t('sec.notify.appToken'); }, secret: true, get help() { return t('more.channels.gotifyHelp'); } },
+    ],
+  },
+  pushbullet: {
+    label: 'Pushbullet',
+    fields: [
+      { key: 'accessToken', get label() { return t('sec.notify.token'); }, secret: true, get help() { return t('more.channels.pushbulletHelp'); } },
+      { key: 'channelTag', get label() { return t('more.channels.channelTag'); }, optional: true },
+    ],
+  },
+  telegram: {
+    label: 'Telegram',
+    fields: [
+      { key: 'botToken', get label() { return t('more.channels.botToken'); }, secret: true, get help() { return t('more.shared.telegramHint'); } },
+      { key: 'chatId', get label() { return t('more.channels.chatId'); }, placeholder: '-1001234567890' },
+      { key: 'threadId', get label() { return t('more.channels.threadId'); }, optional: true },
+    ],
+  },
+  email: {
+    label: 'Email',
+    fields: [{ key: 'to', get label() { return t('more.channels.to'); }, placeholder: 'you@example.com', get help() { return t('more.channels.emailHelp'); } }],
+  },
 };
 
 function EventPicker({ value, events, onChange }: { value: NotifyEvent[]; events: NotifyEvent[]; onChange: (v: NotifyEvent[]) => void }) {

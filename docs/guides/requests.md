@@ -170,6 +170,8 @@ Anime, Animation), **TMDB keywords** (needs a TMDB key) and **original
 languages** (e.g. Japanese), optionally only for 4K, and sets the
 **instance**, **quality profile**, **root folder** and **tags** to use.
 
+A rule can also be for some people only (pick them in the rule).
+
 For example: series in the Anime genre or in Japanese → Sonarr's
 `/media/anime` folder with the `anime` tag. The first rule that matches wins.
 Choices someone makes in the request dialog (if they're allowed to choose)
@@ -329,6 +331,11 @@ Discover needs one of these:
 
 People see Discover when they can make requests: admins, and members given
 the **Requests** page.
+
+## Request apps
+
+Request apps such as Moonfin can use StreamForge's requests: see the
+[requests API for apps](app-api.md).
 
 ## Good to know
 

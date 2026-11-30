@@ -221,6 +221,32 @@ const migrations = [
      source    TEXT NOT NULL DEFAULT 'streamforge',
      PRIMARY KEY (user_id, type, tmdb_id)
    );`,
+  // The requests API for apps (see server/appapi): numbers apps use for people, titles and instances.
+  `CREATE TABLE appapi_people (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     sf_id       TEXT NOT NULL UNIQUE,
+     kind        INTEGER NOT NULL,
+     name        TEXT NOT NULL,
+     login       TEXT,
+     admin       INTEGER NOT NULL DEFAULT 0,
+     created_at  INTEGER NOT NULL,
+     updated_at  INTEGER NOT NULL
+   );
+   CREATE TABLE appapi_titles (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     type        TEXT NOT NULL,
+     tmdb_id     INTEGER NOT NULL,
+     tvdb_id     INTEGER,
+     created_at  INTEGER NOT NULL,
+     arrived_at  INTEGER,
+     UNIQUE (type, tmdb_id)
+   );
+   CREATE TABLE appapi_numbers (
+     kind  TEXT NOT NULL,
+     key   TEXT NOT NULL,
+     n     INTEGER NOT NULL,
+     PRIMARY KEY (kind, key)
+   );`,
 ];
 
 /** Reads a JSON preference, or `fallback` when missing or unreadable. */
