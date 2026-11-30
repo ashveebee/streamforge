@@ -38,6 +38,12 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 type TmdbDraft = { language?: string; region?: string | null };
 
+/** Equal settings values: undefined and null alike, and lists of ids in any order. */
+function same(a: unknown, b: unknown) {
+  const norm = (v: unknown) => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? [...v].sort() : (v ?? null));
+  return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+}
+
 /** Names for TMDB's codes in the person's own language, like "English (United States)". */
 function useNames() {
   return useMemo(() => {
@@ -133,6 +139,7 @@ export function RequestsSection() {
   const [draft, setDraft] = useState<Partial<RequestSettings>>({});
   const [tmdbDraft, setTmdbDraft] = useState<TmdbDraft>({});
   const [saved, setSaved] = useState(false);
+  const tmdbNow = useTmdbSettings().data;
   const d = q.data;
   if (!d) return null;
 
@@ -143,7 +150,13 @@ export function RequestsSection() {
   };
   const on = d.source === 'streamforge' || d.settings.mode === 'on';
   const noArr = !d.instances.length;
-  const dirty = Object.keys(draft).length > 0 || Object.keys(tmdbDraft).length > 0;
+  // Only what really differs from what's saved (clicking a person twice changes nothing).
+  const changes = Object.fromEntries(Object.entries(draft).filter(([k, v]) => !same(v, d.settings[k as keyof RequestSettings]))) as Partial<RequestSettings>;
+  const tmdbChanges: TmdbDraft = {
+    ...(tmdbDraft.language !== undefined && tmdbDraft.language !== tmdbNow?.language ? { language: tmdbDraft.language } : {}),
+    ...(tmdbDraft.region !== undefined && (tmdbDraft.region ?? null) !== (tmdbNow?.region ?? null) ? { region: tmdbDraft.region } : {}),
+  };
+  const dirty = Object.keys(changes).length > 0 || Object.keys(tmdbChanges).length > 0;
   const busy = save.isPending || saveTmdb.isPending;
   const error = (save.error ?? saveTmdb.error ?? pick.error) as Error | null;
   const radarr = d.instances.filter((i) => i.kind === 'radarr');
@@ -152,8 +165,8 @@ export function RequestsSection() {
 
   async function saveAll() {
     try {
-      if (Object.keys(draft).length) await save.mutateAsync(draft);
-      if (Object.keys(tmdbDraft).length) await saveTmdb.mutateAsync(tmdbDraft);
+      if (Object.keys(changes).length) await save.mutateAsync(changes);
+      if (Object.keys(tmdbChanges).length) await saveTmdb.mutateAsync(tmdbChanges);
       setDraft({});
       setTmdbDraft({});
       setSaved(true);
@@ -312,7 +325,8 @@ export function RequestsSection() {
             {/* The one Save button for everything above; it stays in view while there are changes. */}
             <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-b-2xl bg-surface/95 px-5 py-3 backdrop-blur">
               <span className="mr-auto text-xs">
-                {error ? <span className="text-bad">{error.message}</span> : dirty ? <span className="text-warn">{t('req.settings.unsaved')}</span> : saved ? <span className="text-ok">{t('req.settings.saved')}</span> : null}
+                {/* The switch saves straight away; everything else waits for Save. */}
+                {error ? <span className="text-bad">{error.message}</span> : dirty ? <span className="text-warn">{t('req.settings.unsaved')}</span> : <span className="text-ok">{saved ? t('req.settings.saved') : t('req.settings.allSaved')}</span>}
               </span>
               {dirty && (
                 <Button

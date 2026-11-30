@@ -8,6 +8,7 @@ export default {
     mode: 'Use StreamForge’s own requests',
     modes: { auto: 'When Seerr isn’t connected', on: 'Always, instead of Seerr or Silo', off: 'Never' },
     unsaved: 'Unsaved changes',
+    allSaved: 'All changes saved',
     discard: 'Discard',
     system: 'Request system',
     systemHint: 'Only one is on at a time. Picking one switches the others off.',

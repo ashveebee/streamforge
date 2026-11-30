@@ -10,6 +10,7 @@ const req: Messages['req'] = {
     mode: 'Usar las solicitudes propias de StreamForge',
     modes: { auto: 'Cuando Seerr no esté conectado', on: 'Siempre, en lugar de Seerr o Silo', off: 'Nunca' },
     unsaved: 'Cambios sin guardar',
+    allSaved: 'Todos los cambios guardados',
     discard: 'Descartar',
     system: 'Sistema de solicitudes',
     systemHint: 'Solo hay uno activo. Elegir uno desactiva los demás.',
