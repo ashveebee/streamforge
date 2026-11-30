@@ -1072,6 +1072,7 @@ app.get('/api/config', json(() => ({
   mainServer: MAIN_KIND ?? 'jellyfin',
   // With Silo, requests go through Silo's own request system.
   requests: SILO ? 'silo' : OWN_REQUESTS ? 'streamforge' : 'seerr',
+  discover: true,
   kometa: true,
   access: null,
   downloadClients: true,
@@ -1368,6 +1369,79 @@ const ownView = () => ({
   count: 48,
 });
 app.get('/api/requests/settings', json(ownView));
+
+/* Discover: the demo catalogue in TMDB-like lists, marked with what's in the library or requested. */
+const demoStatus = (t: Title, i: number) => (['available', 'none', 'none', 'requested', 'none', 'partial', 'none'] as const)[(i + t.title.length) % 7]!;
+const demoItem = (t: Title, i: number) => ({
+  type: t.kind === 'movie' ? 'movie' : 'tv',
+  tmdbId: tmdbOf(t.title),
+  title: t.title,
+  year: t.year,
+  poster: poster(t.title),
+  backdrop: backdropUrl(t.title),
+  overview: t.overview,
+  rating: t.rating,
+  status: t.kind === 'movie' && demoStatus(t, i) === 'partial' ? 'none' : demoStatus(t, i),
+});
+const rotate = <T,>(list: T[], n: number) => [...list.slice(n % list.length), ...list.slice(0, n % list.length)];
+const DEMO_ROWS: Record<string, Title[]> = {
+  trending: rotate(ALL, 3),
+  'popular-movies': rotate(MOVIES, 2),
+  'popular-tv': rotate(SERIES, 1),
+  'upcoming-movies': MOVIES.filter((m) => m.year >= 2025),
+  'airing-tv': SERIES.filter((s) => s.year >= 2024),
+  'top-movies': [...MOVIES].sort((a, b) => b.rating - a.rating),
+  'top-tv': [...SERIES].sort((a, b) => b.rating - a.rating),
+};
+const demoGenres = (kind: 'movie' | 'series') => [...new Set((kind === 'movie' ? MOVIES : SERIES).flatMap((t) => t.genres))].sort().map((name) => ({ id: hash(name) % 10_000, name }));
+// Made-up studios and networks (the demo catalogue's networks, and invented movie studios).
+const DEMO_STUDIOS = {
+  movie: ['Lantern Pictures', 'Bluefin Studios', 'Paper Moon Films', 'Ironwood', 'Kessa Animation', 'Northstar Pictures', 'Harborlight', 'Velvet Reel'].map((name, i) => ({ kind: 'company', id: 9100 + i, name })),
+  tv: ['Northlight', 'Atlas+', 'Harbor TV', 'Frontier', 'Orbit Kids', 'Signal One'].map((name, i) => ({ kind: 'network', id: 9200 + i, name })),
+};
+const demoType = (q: unknown) => (q === 'movie' ? 'movie' : q === 'tv' ? 'series' : undefined);
+app.get('/api/discover/studio/:kind/:id', (req, res) => {
+  const kind = req.params.kind === 'network' ? 'series' : 'movie';
+  const list = ALL.filter((t) => t.kind === kind && (kind === 'movie' || t.network === DEMO_STUDIOS.tv[Number(req.params.id) - 9200]?.name || Number(req.params.id) % 2 === hash(t.title) % 2));
+  res.json({ page: 1, totalPages: 1, items: (list.length ? list : ALL.filter((t) => t.kind === kind)).map(demoItem) });
+});
+app.get('/api/discover/studios/search', (req, res) => {
+  const q = String(req.query.q ?? '').toLowerCase();
+  res.json({ studios: DEMO_STUDIOS.movie.filter((s) => s.name.toLowerCase().includes(q)) });
+});
+app.get('/api/discover', (req, res, next) => {
+  const only = demoType(req.query.type);
+  if (!only) return next();
+  const rows = Object.entries(DEMO_ROWS).map(([id, list]) => ({ id, page: 1, totalPages: 2, items: list.filter((t) => t.kind === only).map(demoItem) })).filter((r) => r.items.length);
+  res.json({ source: 'tmdb', rows, genres: { movie: demoGenres('movie'), tv: demoGenres('series') }, studios: DEMO_STUDIOS, canRequest: true });
+});
+app.get('/api/discover', json(() => ({
+  source: 'tmdb',
+  rows: Object.entries(DEMO_ROWS).map(([id, list]) => ({ id, page: 1, totalPages: 2, items: list.map(demoItem) })),
+  because: { title: 'Quiet Orbit', type: 'movie', tmdbId: tmdbOf('Quiet Orbit'), items: rotate(ALL, 7).slice(0, 10).map(demoItem) },
+  genres: { movie: demoGenres('movie'), tv: demoGenres('series') },
+  studios: DEMO_STUDIOS,
+  canRequest: true,
+})));
+app.get('/api/discover/row/:id', (req, res) => {
+  const list = DEMO_ROWS[req.params.id] ?? [];
+  const page = Number(req.query.page) || 1;
+  res.json({ id: req.params.id, page, totalPages: 2, items: rotate(list, page - 1).map((t, i) => demoItem(t, i + page)) });
+});
+app.get('/api/discover/genre/:type/:id', (req, res) => {
+  const kind = req.params.type === 'tv' ? 'series' : 'movie';
+  const name = demoGenres(kind).find((g) => String(g.id) === req.params.id)?.name;
+  res.json({ page: 1, totalPages: 1, items: ALL.filter((t) => t.kind === kind && (!name || t.genres.includes(name))).map(demoItem) });
+});
+const demoTmdb = { keySet: true, keyHint: '••••9f3a', language: 'en-US', region: 'GB' as string | undefined };
+app.get('/api/requests/tmdb', json(() => demoTmdb));
+app.put('/api/requests/tmdb', (req, res) => {
+  if (req.body?.key === null) demoTmdb.keySet = false;
+  else if (req.body?.key) demoTmdb.keySet = true;
+  if (req.body?.language) demoTmdb.language = req.body.language;
+  if (req.body?.region !== undefined) demoTmdb.region = req.body.region ?? undefined;
+  res.json(demoTmdb);
+});
 app.put('/api/requests/settings', (req, res) => {
   Object.assign(ownSettings, req.body);
   res.json(ownView());

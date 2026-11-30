@@ -13,6 +13,8 @@ import { seerr, seerrUserFor } from './seerr.js';
 import { seasonWatch, type Me } from './watchState.js';
 import { requestSource, siloRequests } from './requestSource.js';
 import * as own from './requests.js';
+import * as tmdb from './tmdb.js';
+import { tmdbReady } from './tmdb.js';
 
 /*
  * Title details: everything StreamForge knows about one movie or series,
@@ -113,13 +115,14 @@ async function seerrDetails(type: MediaType, tmdbId: number) {
   // Silo's own requests, when in use, give the same TMDb details and request state.
   const si = await siloRequests();
   if (si) return (await silo.titleDetail(si, type, tmdbId)) as SeerrDetails | undefined;
-  if (!isConfigured('seerr')) return undefined;
+  // Without Seerr, TMDB directly when a key is set.
+  if (!isConfigured('seerr')) return tmdbReady() ? ((await tmdb.titleDetails(type, tmdbId).catch(() => undefined)) as SeerrDetails | undefined) : undefined;
   return cache.get(`seerr:details:${type}:${tmdbId}`, 60_000, () => seerr()!.get<SeerrDetails>(`/api/v1/${type}/${tmdbId}`)).catch(() => undefined);
 }
 
 /** Titles like this one (TMDb recommendations) from Seerr, with whether each is in the library or requested. */
 async function seerrSimilar(type: MediaType, tmdbId: number) {
-  if (!isConfigured('seerr')) return [];
+  if (!isConfigured('seerr')) return tmdbSimilar(type, tmdbId);
   type R = { id: number; mediaType?: string; title?: string; name?: string; releaseDate?: string; firstAirDate?: string; posterPath?: string; mediaInfo?: { status?: number } };
   const res = await cache
     .get(`seerr:similar:${type}:${tmdbId}`, 30 * 60_000, () => seerr()!.get<{ results?: R[] }>(`/api/v1/${type}/${tmdbId}/recommendations`, { page: 1 }))
@@ -134,6 +137,25 @@ async function seerrSimilar(type: MediaType, tmdbId: number) {
       year: date ? Number(date.slice(0, 4)) || undefined : undefined,
       poster: r.posterPath ? `${TMDB}/w342${r.posterPath}` : undefined,
       status: (st === 5 ? 'available' : st === 4 ? 'partial' : st === 2 || st === 3 ? 'requested' : 'none') as 'available' | 'partial' | 'requested' | 'none',
+    };
+  });
+}
+
+/** TMDB recommendations, when there's no Seerr but a TMDB key. */
+async function tmdbSimilar(type: MediaType, tmdbId: number) {
+  if (!tmdbReady()) return [];
+  const d = await tmdb.titleDetails(type, tmdbId).catch(() => undefined);
+  const open = own.openRequestKeys();
+  return (d?.recommendations ?? []).slice(0, 20).map((r) => {
+    const t = (r.media_type === 'tv' ? 'tv' : r.media_type === 'movie' ? 'movie' : type) as MediaType;
+    const date = r.release_date ?? r.first_air_date;
+    return {
+      type: t,
+      tmdbId: r.id,
+      title: r.title ?? r.name ?? 'Untitled',
+      year: date ? Number(date.slice(0, 4)) || undefined : undefined,
+      poster: r.poster_path ? `${TMDB}/w342${r.poster_path}` : undefined,
+      status: (open.has(`${t}:${r.id}`) ? 'requested' : 'none') as 'available' | 'partial' | 'requested' | 'none',
     };
   });
 }
@@ -362,7 +384,7 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
     /** Which request system is in use, so the page can offer season and 4K choices with StreamForge's own. */
     requestSource: source,
     /** More like this: TMDb recommendations from Silo or Seerr. */
-    similar: source === 'silo' ? ((s as { similar?: unknown[] } | undefined)?.similar ?? []) : source === 'seerr' ? await seerrSimilar(type, tmdbId) : [],
+    similar: source === 'silo' ? ((s as { similar?: unknown[] } | undefined)?.similar ?? []) : source === 'seerr' || tmdbReady() ? await seerrSimilar(type, tmdbId) : [],
   };
 }
 

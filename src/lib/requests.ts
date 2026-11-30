@@ -127,6 +127,29 @@ export function usePersonalPush() {
   return { supported, on: !!status.data, toggle };
 }
 
+/* --------------------------------- TMDB ---------------------------------- */
+
+export interface TmdbView {
+  keySet: boolean;
+  keyHint?: string;
+  language: string;
+  region?: string;
+}
+
+export const useTmdbSettings = () => useQuery({ queryKey: ['requests', 'tmdb'], queryFn: () => api<TmdbView>('/requests/tmdb') });
+
+export function useSaveTmdb() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: { key?: string | null; language?: string; region?: string | null }) => api<TmdbView>('/requests/tmdb', { method: 'PUT', body: patch }),
+    onSuccess: (d) => {
+      qc.setQueryData(['requests', 'tmdb'], d);
+      void qc.invalidateQueries({ queryKey: ['config'] });
+      void qc.invalidateQueries({ queryKey: ['discover'] });
+      void qc.invalidateQueries({ queryKey: ['media'] });
+    },
+  });
+}
 /* --------------------- instance, quality profile, folder -------------------- */
 
 export interface RequestChoiceOptions {

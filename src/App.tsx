@@ -32,6 +32,7 @@ const LibraryHealth = lazyPage(() => import('@/pages/LibraryHealth'));
 const History = lazyPage(() => import('@/pages/History'));
 const Rules = lazyPage(() => import('@/pages/Rules'));
 const Configure = lazyPage(() => import('@/pages/Configure'));
+const Discover = lazyPage(() => import('@/pages/Discover'));
 const Digest = lazyPage(() => import('@/pages/Digest'));
 const Media = lazyPage(() => import('@/pages/MediaDetails').then((m) => ({ default: m.MediaPage })));
 const JellyfinMedia = lazyPage(() => import('@/pages/MediaDetails').then((m) => ({ default: m.JellyfinMediaPage })));
@@ -143,6 +144,7 @@ const router = createBrowserRouter([
       { path: '/digest', element: page(<Digest />) },
       { path: '/rules', element: page(<Rules />) },
       { path: '/configure', element: page(<Configure />) },
+      { path: '/discover', element: page(<Discover />) },
       { path: '/downloads', element: page(<Downloads />, 'downloads') },
       { path: '/jellyfin', element: page(<MediaServer type="jellyfin" />, 'jellyfin') },
       { path: '/emby', element: page(<MediaServer type="emby" />, 'jellyfin') },

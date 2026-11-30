@@ -141,11 +141,47 @@ imported. A gentle way to switch:
 3. Keep Seerr running for a while if people still use its link, then remove it
    when you're ready.
 
+## Discover
+
+The **Discover** page (in the main menu) is for finding something new:
+
+- a banner for what's trending this week,
+- **Because you asked for …**: titles like the last thing you requested,
+- **Trending**, **Popular movies** and **Popular series**, **Coming soon to
+  cinemas**, **Series on the air**, and the **top rated** of each, with
+  **See all** for the full list, and
+- **Studios** (Marvel Studios, Pixar, A24, Studio Ghibli, …) for movies and
+  **Networks** (Netflix, HBO, Disney+, Apple TV+, …) for series, with their
+  logos. With a TMDB key, **Find a studio** searches every studio on TMDB.
+- **Genres**, for movies or series.
+
+The **All / Movies / Series** switch at the top filters the whole page: every
+list, "because you asked for …", studios or networks, and genres.
+
+Every poster shows whether the title is **In library**, **Partly** there (some
+seasons), or **Requested**. Anything else has a **Request** button. A series
+requested from a poster gets every missing season; open its page to pick
+seasons or ask for 4K.
+
+Discover needs one of these:
+
+- **A TMDB API key** (free): **Settings → Services → Requests → Discovery**.
+  Create one at themoviedb.org under Settings → API; either the API key or the
+  read access token works. StreamForge checks it before saving. Choose a
+  **language** for titles and overviews, and a **country** for release dates
+  and what's coming soon. With a key, title pages also get full details, cast,
+  trailers and **More like this** without Seerr.
+- **Seerr**, connected: Discover uses Seerr's lists (without the top rated
+  rows or "because you asked for …").
+
+People see Discover when they can make requests: admins, and members given
+the **Requests** page.
+
 ## Good to know
 
 - **No TMDB key needed:** titles, posters and seasons come from Sonarr and
   Radarr's own lookup.
 - **Every approval, decline, cancellation, import and settings change** goes
   in the audit log.
-- **Not yet:** discovery pages (trending and popular), issue reports, and Plex
-  watchlist requests. Seerr still does those.
+- **Not yet:** issue reports and Plex watchlist requests. Seerr still does
+  those.
