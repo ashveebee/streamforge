@@ -149,7 +149,9 @@ const migrations = [
      imported_from  TEXT,
      profile_id     INTEGER,
      profile_name   TEXT,
-     root_folder    TEXT
+     root_folder    TEXT,
+     tags           TEXT,
+     route          TEXT
    );
    CREATE INDEX requests_status ON requests(status);
    CREATE INDEX requests_user ON requests(user_id, created_at);
@@ -175,6 +177,49 @@ const migrations = [
      created_by   TEXT,
      expires_at   INTEGER NOT NULL,
      used_at      INTEGER
+   );`,
+  // Problems people report with a title (see services/issues.ts).
+  `CREATE TABLE issues (
+     id           INTEGER PRIMARY KEY AUTOINCREMENT,
+     type         TEXT NOT NULL,
+     tmdb_id      INTEGER NOT NULL,
+     title        TEXT NOT NULL,
+     poster       TEXT,
+     season       INTEGER,
+     episode      INTEGER,
+     kind         TEXT NOT NULL,
+     message      TEXT NOT NULL,
+     user_id      TEXT NOT NULL,
+     user_name    TEXT NOT NULL,
+     status       TEXT NOT NULL,
+     created_at   INTEGER NOT NULL,
+     updated_at   INTEGER NOT NULL,
+     resolved_at  INTEGER,
+     resolved_by  TEXT
+   );
+   CREATE INDEX issues_status ON issues(status, updated_at);
+   CREATE INDEX issues_title ON issues(type, tmdb_id);
+   CREATE TABLE issue_comments (
+     id         INTEGER PRIMARY KEY AUTOINCREMENT,
+     issue_id   INTEGER NOT NULL,
+     user_id    TEXT NOT NULL,
+     user_name  TEXT NOT NULL,
+     is_admin   INTEGER NOT NULL DEFAULT 0,
+     message    TEXT NOT NULL,
+     at         INTEGER NOT NULL
+   );
+   CREATE INDEX issue_comments_issue ON issue_comments(issue_id, at);`,
+  // Everyone's own watchlist (see services/watchlist.ts).
+  `CREATE TABLE watchlist (
+     user_id   TEXT NOT NULL,
+     type      TEXT NOT NULL,
+     tmdb_id   INTEGER NOT NULL,
+     title     TEXT NOT NULL,
+     year      INTEGER,
+     poster    TEXT,
+     added_at  INTEGER NOT NULL,
+     source    TEXT NOT NULL DEFAULT 'streamforge',
+     PRIMARY KEY (user_id, type, tmdb_id)
    );`,
 ];
 

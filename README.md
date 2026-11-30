@@ -205,8 +205,14 @@ server.
   (a separate one for 4K, if you like), monitoring only the seasons asked for.
   It then follows the request through the download queue until the files are
   there, and tells the person who asked on their phone or browser. Quotas
-  limit how much each person can ask for in a period. Seerr's requests can be
-  imported in one click. It's on by default only when Seerr isn't connected,
+  limit how much each person can ask for in a period, with per-person
+  overrides (their own approval, 4K, quota, or no requests at all). Routing
+  rules send anime, kids' films or a language to their own instance, quality
+  profile, root folder and tags. People can watchlist titles (and bring in
+  their Plex watchlist) to request them automatically, change waiting
+  requests, report problems with a title and talk them through with admins,
+  and be told by email, ntfy, Pushover, Telegram or Discord as well as push.
+  Seerr's requests can be imported in one click. It's on by default only when Seerr isn't connected,
   and you choose in Settings → Services → Requests. See the
   [requests guide](docs/guides/requests.md).
 - **Accounts for people without a media server account.** Invite a friend
@@ -219,7 +225,10 @@ server.
   Access. See [StreamForge accounts](docs/guides/requests.md#streamforge-accounts).
 - **Discover.** Browse what's trending, popular, coming soon and top rated,
   by studio, TV network or genre, plus "because you asked for …", for
-  everything or just movies or series. Every title is marked as already
+  everything or just movies or series, recently added, your own keyword
+  rows, and filters by year, language and rating. Collections can be
+  requested whole, and cast link to each person's films and series. Every
+  title is marked as already
   in the library, partly there, or requested, and anything else can be
   requested straight from its poster. Titles come from TMDB with a free API
   key, or from Seerr when it's connected. With a TMDB key, title pages also get

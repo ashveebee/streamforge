@@ -45,10 +45,13 @@ import { storageVolumes } from './services/storageVolumes.js';
 import { prowlarrOverview } from './services/prowlarr.js';
 import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
-import { discoverHome, discoverySource, genrePage, row as discoverRow, ROWS as DISCOVER_ROWS, searchStudios, studioPage } from './services/discover.js';
+import { browse, collection as discoverCollection, customRows, discoverHome, discoverySource, genrePage, person as discoverPerson, row as discoverRow, ROWS as DISCOVER_ROWS, saveCustomRows, searchKeywords, searchStudios, studioPage } from './services/discover.js';
 import { describeTmdb, testTmdbKey, updateTmdb } from './services/tmdb.js';
+import { comment as issueComment, createIssue, getIssue, ISSUE_KINDS, listIssues, removeIssue, setStatus as setIssueStatus, openIssueCount } from './services/issues.js';
+import { addToWatchlist, describePrefs as describeWatchlistPrefs, listWatchlist, removeFromWatchlist, syncPlexWatchlist, updateWatchlistPrefs } from './services/watchlist.js';
+import { describeShared, personalView, testPersonal, updatePersonal, updateShared } from './services/personal.js';
 import { account as localAccountOf, accountSettings, createInvite, listAccounts, listInvites, removeAccount, rename as renameAccount, revokeInvite, setDisabled as setAccountDisabled, updateAccountSettings } from './services/accounts.js';
-import { canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
+import { editRequest, requestMany, setBlocked, canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, quotaFor, requestCount, requestSettings, updateRequestSettings } from './services/requests.js';
 import { addUserPushSubscription, hasUserPushSubscription, pushPublicKey, removeUserPushSubscription, userPushDevices } from './services/notify.js';
 import { infinidiskOverview } from './services/infinidisk.js';
 import { bazarrOverview, bazarrSearch } from './services/bazarr.js';
@@ -92,6 +95,8 @@ api.get('/config', async (req, res) => {
     requests: knownRequestSource(),
     /** Discovery pages: a TMDB key or Seerr, and the person can request. */
     discover: (!!req.session?.isAdmin || canSee(req, 'requests')) && (await discoverySource()) !== undefined,
+    /** Admins: problem reports waiting for an answer. */
+    openIssues: req.session?.isAdmin ? openIssueCount() : undefined,
   });
 });
 api.get('/health', (req, res) => res.set('Cache-Control', 'no-store').json(healthSnapshot((kind) => canSee(req, kind))));
@@ -801,6 +806,47 @@ api.get(
   }),
 );
 
+const editBody = z.object({ seasons: z.array(z.number().int().min(1).max(500)).min(1).max(100) }).strict();
+api.put(
+  '/requests/:id',
+  handle(null, async (req) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid request');
+    const b = editBody.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Pick at least one season');
+    const r = await editRequest(id, who(req), b.data);
+    audit(req, `[requests] request #${id} changed to season ${b.data.seasons.join(', ')}`);
+    return r;
+  }),
+);
+
+const bulkBody = z.object({ items: z.array(z.object({ type: z.enum(['movie', 'tv']), tmdbId: z.number().int().positive(), title: z.string().max(200).optional() }).strict()).min(1).max(50) }).strict();
+api.post(
+  '/requests/bulk',
+  handle(null, async (req) => {
+    if ((await requestSource()) !== 'streamforge') throw new HttpError(409, 'Requesting several titles at once needs StreamForge’s own requests.', 'conflict');
+    if (!req.session!.isAdmin && !canSee(req, 'requests')) throw new HttpError(403, 'Your account can’t make requests here.', 'forbidden');
+    const b = bulkBody.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid request');
+    const r = await requestMany(who(req), b.data.items);
+    audit(req, `[requests] requested ${r.requested} of ${b.data.items.length} titles at once`);
+    return r;
+  }),
+);
+
+const blockBody = z.object({ type: z.enum(['movie', 'tv']), tmdbId: z.number().int().positive(), title: z.string().max(200), blocked: z.boolean() }).strict();
+api.post(
+  '/requests/blocklist',
+  requireAdmin,
+  handle(null, async (req) => {
+    const b = blockBody.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid title');
+    const list = setBlocked(b.data, b.data.blocked);
+    audit(req, `[requests] ${b.data.title} ${b.data.blocked ? 'hidden from requests' : 'can be requested again'}`);
+    return { blocklist: list };
+  }),
+);
+
 api.post(
   '/requests/:id/cancel',
   handle(null, async (req) => {
@@ -840,6 +886,41 @@ const requestSettingsBody = z
     autoApprove: whoSchema.optional(),
     allow4k: z.union([whoSchema, z.literal('none')]).optional(),
     chooseOptions: whoSchema.optional(),
+    autoApproveSeries: whoSchema.nullable().optional(),
+    availableWhen: z.enum(['files', 'library']).optional(),
+    rules: z
+      .array(
+        z
+          .object({
+            id: z.string().max(40),
+            name: z.string().min(1).max(80),
+            type: z.enum(['movie', 'tv', 'any']),
+            genres: z.array(z.string().max(60)).max(30),
+            keywords: z.array(z.string().max(80)).max(30),
+            languages: z.array(z.string().max(60)).max(30),
+            is4k: z.boolean().optional(),
+            target: z
+              .object({ instance: z.string().max(64).optional(), profileId: z.number().int().positive().optional(), rootFolder: z.string().max(500).optional(), tags: z.array(z.string().max(40)).max(10).optional() })
+              .strict(),
+          })
+          .strict(),
+      )
+      .max(50)
+      .optional(),
+    people: z
+      .record(
+        z.string().max(100),
+        z
+          .object({
+            blocked: z.boolean().optional(),
+            autoApprove: z.enum(['none', 'movies', 'tv', 'both']).optional(),
+            allow4k: z.boolean().optional(),
+            choose: z.boolean().optional(),
+            quota: z.object({ movies: z.number().int().min(0).max(1000), seasons: z.number().int().min(0).max(1000) }).strict().optional(),
+          })
+          .strict(),
+      )
+      .optional(),
     trusted: z.array(z.string().min(1).max(100)).max(500).optional(),
     quota: z.object({ movies: z.number().int().min(0).max(1000), seasons: z.number().int().min(0).max(1000), days: z.number().int().min(1).max(365) }).strict().optional(),
     routing: z
@@ -859,6 +940,167 @@ const requestSettingsView = async () => ({
 });
 
 api.get('/requests/settings', requireAdmin, handle(null, requestSettingsView));
+
+/* ------------------------------ issue reports ----------------------------- */
+
+const reporter = (req: Request) => ({ id: req.session!.userId, name: req.session!.userName, isAdmin: !!req.session!.isAdmin });
+const issueId = (req: Request) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid report');
+  return id;
+};
+const issueBody = z
+  .object({
+    type: z.enum(['movie', 'tv']),
+    tmdbId: z.number().int().positive(),
+    title: z.string().min(1).max(200),
+    poster: z.string().url().max(500).optional(),
+    season: z.number().int().min(0).max(500).optional(),
+    episode: z.number().int().min(0).max(5000).optional(),
+    kind: z.enum(ISSUE_KINDS),
+    message: z.string().max(2000),
+  })
+  .strict();
+
+api.get(
+  '/issues',
+  handle(null, async (req) => {
+    const status = req.query.status === 'open' || req.query.status === 'resolved' ? req.query.status : undefined;
+    const type = req.query.type === 'movie' || req.query.type === 'tv' ? req.query.type : undefined;
+    const tmdbId = Number(req.query.tmdbId) || undefined;
+    return listIssues(reporter(req), { status, type, tmdbId });
+  }),
+);
+api.post(
+  '/issues',
+  handle(null, async (req) => {
+    const b = issueBody.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid report');
+    const issue = createIssue(reporter(req), b.data);
+    audit(req, `[issues] reported a ${b.data.kind} problem with ${b.data.title}`);
+    return issue;
+  }),
+);
+api.get('/issues/:id', handle(null, async (req) => getIssue(issueId(req), reporter(req))));
+api.post(
+  '/issues/:id/comments',
+  handle(null, async (req) => {
+    const b = z.object({ message: z.string().max(2000) }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Write something first.');
+    return issueComment(issueId(req), reporter(req), b.data.message);
+  }),
+);
+api.post(
+  '/issues/:id/status',
+  handle(null, async (req) => {
+    const b = z.object({ status: z.enum(['open', 'resolved']) }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid status');
+    const r = setIssueStatus(issueId(req), reporter(req), b.data.status);
+    audit(req, `[issues] ${r.title}: ${b.data.status === 'resolved' ? 'resolved' : 'reopened'}`);
+    return r;
+  }),
+);
+api.delete(
+  '/issues/:id',
+  requireAdmin,
+  handle(null, async (req) => {
+    removeIssue(issueId(req));
+    audit(req, `[issues] report #${req.params.id} deleted`);
+    return { ok: true };
+  }),
+);
+
+/* -------------------------------- watchlist ------------------------------- */
+
+const watchItem = z.object({ type: z.enum(['movie', 'tv']), tmdbId: z.number().int().positive(), title: z.string().min(1).max(200), year: z.number().int().optional(), poster: z.string().url().max(500).optional() }).strict();
+api.get('/watchlist', handle(null, async (req) => ({ items: listWatchlist(req.session!.userId), settings: describeWatchlistPrefs(req.session!.userId), plexAvailable: req.session!.method === 'plex' })));
+api.post(
+  '/watchlist',
+  handle(null, async (req) => {
+    const b = watchItem.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid title');
+    return addToWatchlist(who(req), b.data);
+  }),
+);
+api.delete(
+  '/watchlist/:type/:id',
+  handle(null, async (req) => {
+    const type = String(req.params.type);
+    const id = Number(req.params.id);
+    if ((type !== 'movie' && type !== 'tv') || !Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid title');
+    removeFromWatchlist(req.session!.userId, type, id);
+    return { ok: true };
+  }),
+);
+api.put(
+  '/watchlist/settings',
+  handle(null, async (req) => {
+    const b = z.object({ autoRequest: z.boolean().optional(), plex: z.object({ enabled: z.boolean() }).strict().optional() }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid settings');
+    const s = req.session!;
+    const out = updateWatchlistPrefs(s.userId, b.data, { method: s.method, token: s.token, name: s.userName, isAdmin: !!s.isAdmin });
+    if (b.data.plex?.enabled) void syncPlexWatchlist(s.userId).catch(() => undefined);
+    return out;
+  }),
+);
+api.post(
+  '/watchlist/sync',
+  handle(null, async (req) => {
+    try {
+      return await syncPlexWatchlist(req.session!.userId);
+    } catch (err) {
+      throw new HttpError(502, `Couldn’t read your Plex watchlist: ${(err as Error).message}`);
+    }
+  }),
+);
+
+/* -------------------------- personal notifications ------------------------- */
+
+const personalBody = z
+  .object({
+    email: z.string().max(320).optional(),
+    ntfyTopic: z.string().max(64).optional(),
+    pushoverUser: z.string().max(40).optional(),
+    telegramChatId: z.string().max(24).optional(),
+    discordWebhook: z.string().max(300).optional(),
+    events: z.object({ ready: z.boolean().optional(), declined: z.boolean().optional(), issues: z.boolean().optional() }).strict().optional(),
+  })
+  .strict();
+api.get('/me/notify', handle(null, async (req) => personalView(req.session!.userId)));
+api.put(
+  '/me/notify',
+  handle(null, async (req) => {
+    const b = personalBody.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid settings');
+    return updatePersonal(req.session!.userId, b.data as Parameters<typeof updatePersonal>[1]);
+  }),
+);
+api.post('/me/notify/test', handle(null, async (req) => testPersonal(req.session!.userId)));
+
+const sharedBody = z
+  .object({
+    smtp: z
+      .object({ host: z.string().min(1).max(255), port: z.number().int().min(1).max(65535), secure: z.boolean(), user: z.string().max(255).optional(), pass: z.string().max(500).optional(), from: z.string().min(3).max(320) })
+      .strict()
+      .nullable()
+      .optional(),
+    telegramBotToken: z.string().max(200).nullable().optional(),
+    pushoverAppToken: z.string().max(60).nullable().optional(),
+    ntfyServer: z.string().max(300).nullable().optional(),
+  })
+  .strict();
+api.get('/notify/personal', requireAdmin, handle(null, async () => describeShared()));
+api.put(
+  '/notify/personal',
+  requireAdmin,
+  handle(null, async (req) => {
+    const b = sharedBody.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid settings');
+    const out = updateShared(b.data);
+    audit(req, '[notify] personal notification settings changed');
+    return out;
+  }),
+);
 
 /* -------------------------- StreamForge accounts -------------------------- */
 
@@ -1020,6 +1262,73 @@ api.get(
     return genrePage(ctxOf(req.session!), type, id, pageOf(req));
   }),
 );
+const idParam = (req: Request) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid id');
+  return id;
+};
+api.get(
+  '/discover/collection/:id',
+  handle(null, async (req) => {
+    if (!canDiscover(req)) throw new HttpError(403, 'Discovery isn’t available to your account.', 'forbidden');
+    return discoverCollection(ctxOf(req.session!), idParam(req));
+  }),
+);
+api.get(
+  '/discover/person/:id',
+  handle(null, async (req) => {
+    if (!canDiscover(req)) throw new HttpError(403, 'Discovery isn’t available to your account.', 'forbidden');
+    return discoverPerson(ctxOf(req.session!), idParam(req));
+  }),
+);
+const browseFilters = z
+  .object({
+    genre: z.coerce.number().int().positive().optional(),
+    company: z.coerce.number().int().positive().optional(),
+    network: z.coerce.number().int().positive().optional(),
+    keyword: z.coerce.number().int().positive().optional(),
+    yearFrom: z.coerce.number().int().min(1870).max(2100).optional(),
+    yearTo: z.coerce.number().int().min(1870).max(2100).optional(),
+    language: z.string().regex(/^[a-z]{2}$/).optional(),
+    minRating: z.coerce.number().min(0).max(10).optional(),
+    sort: z.enum(['popular', 'rating', 'newest']).optional(),
+  })
+  .strict();
+api.get(
+  '/discover/browse/:type',
+  handle(null, async (req) => {
+    if (!canDiscover(req)) throw new HttpError(403, 'Discovery isn’t available to your account.', 'forbidden');
+    const type = String(req.params.type);
+    if (type !== 'movie' && type !== 'tv') throw new HttpError(400, 'Invalid type');
+    const { page: _page, ...q } = req.query as Record<string, string>;
+    const f = browseFilters.safeParse(Object.fromEntries(Object.entries(q).filter(([, v]) => v !== '')));
+    if (!f.success) throw new HttpError(400, f.error.issues[0]?.message ?? 'Invalid filters');
+    return browse(ctxOf(req.session!), type, f.data, pageOf(req));
+  }),
+);
+api.get(
+  '/discover/keywords',
+  requireAdmin,
+  handle(null, async (req) => ({ keywords: await searchKeywords(typeof req.query.q === 'string' ? req.query.q : '') })),
+);
+const customRowsBody = z.object({
+  rows: z
+    .array(z.object({ id: z.string().regex(/^[\w-]{1,40}$/), name: z.string().trim().min(1).max(60), type: z.enum(['movie', 'tv']), filters: browseFilters, keywordName: z.string().max(80).optional() }).strict())
+    .max(20),
+});
+api.get('/discover/rows', requireAdmin, (_req, res) => {
+  res.json({ rows: customRows() });
+});
+api.put(
+  '/discover/rows',
+  requireAdmin,
+  handle(null, async (req) => {
+    const b = customRowsBody.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid rows');
+    audit(req, `[requests] Discover rows: ${b.data.rows.map((r) => r.name).join(', ') || 'none'}`);
+    return { rows: saveCustomRows(b.data.rows) };
+  }),
+);
 api.put(
   '/requests/settings',
   requireAdmin,
@@ -1027,7 +1336,8 @@ api.put(
     const b = requestSettingsBody.safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid settings');
     for (const id of Object.values(b.data.routing ?? {})) if (id && !arrInstances().some((i) => i.id === id)) throw new HttpError(400, `Unknown instance “${id}”`);
-    updateRequestSettings(b.data);
+    const { autoApproveSeries, ...rest } = b.data;
+    updateRequestSettings({ ...rest, ...(autoApproveSeries !== undefined ? { autoApproveSeries: autoApproveSeries ?? undefined } : {}) });
     audit(req, `[requests] settings changed: ${JSON.stringify(b.data).slice(0, 300)}`);
     return requestSettingsView();
   }),

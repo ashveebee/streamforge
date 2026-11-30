@@ -34,6 +34,9 @@ const Rules = lazyPage(() => import('@/pages/Rules'));
 const Configure = lazyPage(() => import('@/pages/Configure'));
 const Discover = lazyPage(() => import('@/pages/Discover'));
 const Invite = lazyPage(() => import('@/pages/Invite'));
+const Issues = lazyPage(() => import('@/pages/Issues'));
+const Collection = lazyPage(() => import('@/pages/People').then((m) => ({ default: m.CollectionPage })));
+const Person = lazyPage(() => import('@/pages/People').then((m) => ({ default: m.PersonPage })));
 const Digest = lazyPage(() => import('@/pages/Digest'));
 const Media = lazyPage(() => import('@/pages/MediaDetails').then((m) => ({ default: m.MediaPage })));
 const JellyfinMedia = lazyPage(() => import('@/pages/MediaDetails').then((m) => ({ default: m.JellyfinMediaPage })));
@@ -55,7 +58,7 @@ function Splash() {
 }
 
 /** Pages a StreamForge account (requests only) can open. */
-const LOCAL_PAGES = /^\/(discover|me|media\/(movie|tv)\/\d+)\/?$/;
+const LOCAL_PAGES = /^\/(discover|me|issues|media\/(movie|tv)\/\d+|collection\/\d+|person\/\d+)\/?$/;
 
 function Protected() {
   const { status, user } = useAuth();
@@ -163,6 +166,9 @@ const router = createBrowserRouter([
       { path: '/rules', element: page(<Rules />) },
       { path: '/configure', element: page(<Configure />) },
       { path: '/discover', element: page(<Discover />) },
+      { path: '/issues', element: page(<Issues />) },
+      { path: '/collection/:id', element: page(<Collection />) },
+      { path: '/person/:id', element: page(<Person />) },
       { path: '/downloads', element: page(<Downloads />, 'downloads') },
       { path: '/jellyfin', element: page(<MediaServer type="jellyfin" />, 'jellyfin') },
       { path: '/emby', element: page(<MediaServer type="emby" />, 'jellyfin') },

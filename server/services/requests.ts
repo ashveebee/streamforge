@@ -6,8 +6,12 @@ import { isConfigured } from '../settings.js';
 import { arrInstance, arrInstances, type ArrInstance, type ArrKind } from './instances.js';
 import { addOptions } from './arrAdd.js';
 import { arrQueue } from './arr.js';
-import { emit, pushToUser } from './notify.js';
+import { mainLibraryItems, mediaReady } from './mainServer.js';
+import { serverApiKey } from './jellyfin.js';
+import { emit } from './notify.js';
+import { notifyUser } from './personal.js';
 import { seerr } from './seerr.js';
+import { tmdb, tmdbReady } from './tmdb.js';
 
 /*
  * StreamForge's own requests: people ask for a movie or series, an admin
@@ -51,6 +55,10 @@ interface Row {
   profile_id: number | null;
   profile_name: string | null;
   root_folder: string | null;
+  /** Tags added in Sonarr/Radarr (from a routing rule), as a JSON list of labels. */
+  tags: string | null;
+  /** The routing rule that sent it where it went. */
+  route: string | null;
 }
 
 export interface Requester {
@@ -78,6 +86,42 @@ export interface RequestSettings {
   routing: { radarr?: string; sonarr?: string; radarr4k?: string; sonarr4k?: string };
   /** Who may choose the instance, quality profile and root folder when requesting. Admins always can when approving. */
   chooseOptions: Who;
+  /** Series can be approved straight away for different people than movies; unset = same as `autoApprove`. */
+  autoApproveSeries?: Who;
+  /** Rules that send matching requests somewhere else (anime to the anime Sonarr, kids' films to /kids, …). First match wins. */
+  rules: RouteRule[];
+  /** Per-person overrides of the settings above. */
+  people: Record<string, PersonOverrides>;
+  /** Titles that can't be requested (and are hidden from Discover). */
+  blocklist: { type: RequestType; tmdbId: number; title: string }[];
+  /** When a request counts as available: once Sonarr/Radarr have the files, or once the media server shows it. */
+  availableWhen: 'files' | 'library';
+}
+
+export interface RouteRule {
+  id: string;
+  name: string;
+  type: RequestType | 'any';
+  /** Any of these genres (as Sonarr/Radarr name them). */
+  genres: string[];
+  /** Any of these TMDB keywords (needs a TMDB key). */
+  keywords: string[];
+  /** Any of these original languages (e.g. Japanese). */
+  languages: string[];
+  /** Only 4K requests, only normal ones, or both. */
+  is4k?: boolean;
+  target: { instance?: string; profileId?: number; rootFolder?: string; tags?: string[] };
+}
+
+export interface PersonOverrides {
+  /** Can't make requests at all. */
+  blocked?: boolean;
+  /** What's approved straight away for them. */
+  autoApprove?: 'none' | 'movies' | 'tv' | 'both';
+  allow4k?: boolean;
+  choose?: boolean;
+  /** Their own quota (0 = no limit), instead of everyone's. */
+  quota?: { movies: number; seasons: number };
 }
 
 const PREF = 'requestSettings';
@@ -89,11 +133,15 @@ const DEFAULTS: RequestSettings = {
   quota: { movies: 0, seasons: 0, days: 7 },
   routing: {},
   chooseOptions: 'admins',
+  rules: [],
+  people: {},
+  blocklist: [],
+  availableWhen: 'library',
 };
 
 export function requestSettings(): RequestSettings {
   const s = readPref<Partial<RequestSettings>>(PREF, {});
-  return { ...DEFAULTS, ...s, quota: { ...DEFAULTS.quota, ...s.quota }, routing: { ...DEFAULTS.routing, ...s.routing }, trusted: s.trusted ?? [] };
+  return { ...DEFAULTS, ...s, quota: { ...DEFAULTS.quota, ...s.quota }, routing: { ...DEFAULTS.routing, ...s.routing }, trusted: s.trusted ?? [], rules: s.rules ?? [], people: s.people ?? {}, blocklist: s.blocklist ?? [] };
 }
 
 export function updateRequestSettings(patch: Partial<RequestSettings>) {
@@ -120,10 +168,31 @@ function instanceFor(kind: ArrKind, is4k: boolean): ArrInstance | undefined {
   return arrInstance(kind, id || undefined) ?? (is4k ? undefined : arrInstance(kind));
 }
 
+const override = (u: Requester) => requestSettings().people[u.id] ?? {};
+
 export const canChoose = (u: Requester) => {
   const s = requestSettings();
-  return allowed(s.chooseOptions, u, s.trusted);
+  const o = override(u);
+  return u.isAdmin || (o.choose ?? allowed(s.chooseOptions, u, s.trusted));
 };
+
+/** Whether a request of this kind from this person is approved straight away. */
+export function autoApproves(u: Requester, type: RequestType) {
+  if (u.isAdmin) return true;
+  const s = requestSettings();
+  const o = override(u).autoApprove;
+  if (o) return o === 'both' || o === type || (o === 'movies' && type === 'movie');
+  return allowed(type === 'tv' ? (s.autoApproveSeries ?? s.autoApprove) : s.autoApprove, u, s.trusted);
+}
+
+export const isBlocked = (type: RequestType, tmdbId: number) => requestSettings().blocklist.some((b) => b.type === type && b.tmdbId === tmdbId);
+export const blockedKeys = () => new Set(requestSettings().blocklist.map((b) => `${b.type}:${b.tmdbId}`));
+
+export function setBlocked(item: { type: RequestType; tmdbId: number; title: string }, blocked: boolean) {
+  const s = requestSettings();
+  const rest = s.blocklist.filter((b) => !(b.type === item.type && b.tmdbId === item.tmdbId));
+  return updateRequestSettings({ blocklist: blocked ? [...rest, { type: item.type, tmdbId: item.tmdbId, title: item.title.slice(0, 200) }] : rest }).blocklist;
+}
 
 export interface Choices {
   instance?: string;
@@ -161,7 +230,8 @@ async function resolveChoices(type: RequestType, is4k: boolean, c: Choices) {
 
 export const can4k = (u: Requester, type: RequestType) => {
   const s = requestSettings();
-  return allowed(s.allow4k, u, s.trusted) && !!instanceFor(type === 'movie' ? 'radarr' : 'sonarr', true);
+  const o = override(u).allow4k;
+  return (u.isAdmin || (o ?? allowed(s.allow4k, u, s.trusted))) && !!instanceFor(type === 'movie' ? 'radarr' : 'sonarr', true);
 };
 
 /* ---------------------------------- rows ---------------------------------- */
@@ -187,6 +257,34 @@ interface Lookup {
   images?: { coverType: string; remoteUrl?: string }[];
   remotePoster?: string;
   seasons?: { seasonNumber: number; monitored?: boolean }[];
+  genres?: string[];
+  originalLanguage?: { name?: string };
+}
+
+/** TMDB keywords for a title (for routing rules), when a TMDB key is set. */
+async function keywordsOf(type: RequestType, tmdbId: number): Promise<string[]> {
+  if (!tmdbReady()) return [];
+  return cache
+    .get(`requests:keywords:${type}:${tmdbId}`, 24 * 3600_000, async () => {
+      const r = await tmdb<{ keywords?: { name: string }[]; results?: { name: string }[] }>(`/${type}/${tmdbId}/keywords`);
+      return (r.keywords ?? r.results ?? []).map((k) => k.name.toLowerCase());
+    })
+    .catch(() => []);
+}
+
+/** The first routing rule a title matches. */
+export async function matchRule(type: RequestType, tmdbId: number, meta: Lookup, is4k: boolean) {
+  const rules = requestSettings().rules.filter((r) => (r.type === 'any' || r.type === type) && (r.is4k === undefined || r.is4k === is4k));
+  if (!rules.length) return undefined;
+  const genres = new Set((meta.genres ?? []).map((g) => g.toLowerCase()));
+  const lang = meta.originalLanguage?.name?.toLowerCase();
+  const kw = rules.some((r) => r.keywords.length) ? new Set(await keywordsOf(type, tmdbId)) : new Set<string>();
+  return rules.find((r) => {
+    const g = !r.genres.length || r.genres.some((x) => genres.has(x.toLowerCase()));
+    const l = !r.languages.length || (!!lang && r.languages.some((x) => x.toLowerCase() === lang));
+    const k = !r.keywords.length || r.keywords.some((x) => kw.has(x.toLowerCase()));
+    return g && l && k && (r.genres.length || r.languages.length || r.keywords.length);
+  });
 }
 
 /** Title, artwork and seasons from Sonarr/Radarr's own lookup (no TMDB key needed). */
@@ -241,28 +339,33 @@ export function quotaFor(u: Requester) {
   const mine = select("WHERE user_id = ? AND created_at >= ? AND status NOT IN ('declined', 'failed')", u.id, since);
   const movies = mine.filter((r) => r.type === 'movie').length;
   const seasons = mine.filter((r) => r.type === 'tv').reduce((a, r) => a + Math.max(1, seasonsOf(r).length), 0);
-  const exempt = u.isAdmin || s.trusted.includes(u.id);
+  const own = override(u).quota;
+  // Someone's own quota wins; otherwise admins and trusted people have none.
+  const exempt = !own && (u.isAdmin || s.trusted.includes(u.id));
   return {
     exempt,
     days: s.quota.days,
-    movies: { used: movies, limit: exempt ? 0 : s.quota.movies },
-    seasons: { used: seasons, limit: exempt ? 0 : s.quota.seasons },
+    movies: { used: movies, limit: own ? own.movies : exempt ? 0 : s.quota.movies },
+    seasons: { used: seasons, limit: own ? own.seasons : exempt ? 0 : s.quota.seasons },
   };
 }
 
 /* --------------------------------- create --------------------------------- */
 
 export async function createRequest(u: Requester, input: { type: RequestType; tmdbId: number; tvdbId?: number; seasons?: number[]; is4k?: boolean; choices?: Choices }) {
-  const s = requestSettings();
   const kind: ArrKind = input.type === 'movie' ? 'radarr' : 'sonarr';
   const is4k = !!input.is4k;
   if (is4k && !can4k(u, input.type)) throw new HttpError(403, 'You can’t request 4K here.', 'forbidden');
+  if (override(u).blocked) throw new HttpError(403, 'Your account can’t make requests right now.', 'forbidden');
+  if (isBlocked(input.type, input.tmdbId)) throw new HttpError(403, 'This title can’t be requested.', 'blocked');
   const chosen = input.choices && (input.choices.instance || input.choices.profileId !== undefined || input.choices.rootFolder) ? input.choices : undefined;
   if (chosen && !canChoose(u)) throw new HttpError(403, 'You can’t choose the quality profile here.', 'forbidden');
-  const choice = chosen ? await resolveChoices(input.type, is4k, chosen) : undefined;
+  const meta = await lookup(input.type, input.tmdbId, input.tvdbId);
+  // A routing rule applies when nothing was chosen by hand.
+  const rule = chosen ? undefined : await matchRule(input.type, input.tmdbId, meta, is4k);
+  const choice = chosen ? await resolveChoices(input.type, is4k, chosen) : rule ? await resolveChoices(input.type, is4k, rule.target).catch(() => undefined) : undefined;
   const inst = choice?.inst ?? instanceFor(kind, is4k);
   if (!inst) throw new HttpError(404, `${kind === 'radarr' ? 'Radarr' : 'Sonarr'} isn’t connected`, 'not_configured');
-  const meta = await lookup(input.type, input.tmdbId, input.tvdbId);
   const tvdbId = input.tvdbId ?? meta.tvdbId;
 
   let seasons: number[] = [];
@@ -290,12 +393,32 @@ export async function createRequest(u: Requester, input: { type: RequestType; tm
     throw new HttpError(429, `That’s more than your ${q.seasons.limit} season${q.seasons.limit === 1 ? '' : 's'} for the last ${q.days} days (${q.seasons.used} used).`, 'quota');
 
   const r = db
-    .prepare('INSERT INTO requests (type, tmdb_id, tvdb_id, title, year, poster, backdrop, seasons, is4k, status, user_id, user_name, created_at, instance, profile_id, profile_name, root_folder) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(input.type, input.tmdbId, tvdbId ?? null, meta.title, meta.year ?? null, image(meta, 'poster') ?? null, image(meta, 'fanart') ?? null, JSON.stringify(seasons), is4k ? 1 : 0, 'pending', u.id, u.name, Date.now(), inst.id, choice?.profileId ?? null, choice?.profileName ?? null, choice?.rootFolder ?? null);
+    .prepare('INSERT INTO requests (type, tmdb_id, tvdb_id, title, year, poster, backdrop, seasons, is4k, status, user_id, user_name, created_at, instance, profile_id, profile_name, root_folder, tags, route) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(
+      input.type,
+      input.tmdbId,
+      tvdbId ?? null,
+      meta.title,
+      meta.year ?? null,
+      image(meta, 'poster') ?? null,
+      image(meta, 'fanart') ?? null,
+      JSON.stringify(seasons),
+      is4k ? 1 : 0,
+      'pending',
+      u.id,
+      u.name,
+      Date.now(),
+      inst.id,
+      choice?.profileId ?? null,
+      choice?.profileName ?? null,
+      choice?.rootFolder ?? null,
+      rule?.target.tags?.length ? JSON.stringify(rule.target.tags) : null,
+      rule?.name ?? null,
+    );
   const id = Number(r.lastInsertRowid);
   cache.delete('requests:');
 
-  if (allowed(s.autoApprove, u, s.trusted)) {
+  if (autoApproves(u, input.type)) {
     await approve(id, { name: u.name, auto: true });
   } else {
     emit('request_pending', {
@@ -310,6 +433,17 @@ export async function createRequest(u: Requester, input: { type: RequestType; tm
 
 /* ---------------------------- approve / decline ---------------------------- */
 
+/** Sonarr/Radarr tag ids for labels, creating any that don't exist yet. */
+async function tagIds(inst: ArrInstance, labels: string[]) {
+  const have = await inst.client.get<{ id: number; label: string }[]>('/api/v3/tag');
+  const out: number[] = [];
+  for (const label of labels.map((l) => l.trim().toLowerCase()).filter(Boolean)) {
+    const hit = have.find((t) => t.label.toLowerCase() === label);
+    out.push(hit ? hit.id : (await inst.client.post<{ id: number }>('/api/v3/tag', { label })).id);
+  }
+  return out;
+}
+
 /** Sends a request to Sonarr or Radarr: adds the title (or monitors it, if it's there) and searches. */
 async function send(r: Row): Promise<{ instance: string; arrId: number }> {
   const kind: ArrKind = r.type === 'movie' ? 'radarr' : 'sonarr';
@@ -320,6 +454,7 @@ async function send(r: Row): Promise<{ instance: string; arrId: number }> {
   // The profile and folder chosen for this request, else the ones last used for this instance.
   const d = { ...opts.defaults, qualityProfileId: r.profile_id ?? opts.defaults.qualityProfileId, rootFolderPath: r.root_folder ?? opts.defaults.rootFolderPath };
   if (!d.qualityProfileId || !d.rootFolderPath) throw new Error(`Set up a quality profile and root folder in ${inst.name} first`);
+  const tags = r.tags ? await tagIds(inst, JSON.parse(r.tags) as string[]) : [];
 
   if (r.type === 'movie') {
     const existing = await findMovie(inst, r.tmdb_id);
@@ -336,7 +471,7 @@ async function send(r: Row): Promise<{ instance: string; arrId: number }> {
       rootFolderPath: d.rootFolderPath,
       monitored: true,
       minimumAvailability: d.minimumAvailability ?? 'released',
-      tags: [],
+      tags,
       addOptions: { searchForMovie: true },
     });
     cache.delete(`${inst.id}:`);
@@ -359,7 +494,7 @@ async function send(r: Row): Promise<{ instance: string; arrId: number }> {
     rootFolderPath: d.rootFolderPath,
     monitored: true,
     seasonFolder: true,
-    tags: [],
+    tags,
     // Only the requested seasons are monitored; Sonarr then searches for those.
     seasons: (meta.seasons ?? []).map((x) => ({ seasonNumber: x.seasonNumber, monitored: seasons.includes(x.seasonNumber) })),
     addOptions: { ignoreEpisodesWithFiles: true, searchForMissingEpisodes: true },
@@ -395,7 +530,48 @@ export async function decline(id: number, by: string, reason?: string) {
   if (!r) throw new HttpError(404, 'That request no longer exists', 'not_found');
   if (r.status !== 'pending' && r.status !== 'failed') throw new HttpError(409, `That request is already ${r.status}.`);
   update(id, { status: 'declined', decided_at: Date.now(), decided_by: by, reason: reason?.slice(0, 300) ?? null });
-  void pushToUser(r.user_id, { title: `Request declined: ${r.title}`, message: reason ? `Reason: ${reason}` : 'An admin declined your request.', url: `/media/${r.type}/${r.tmdb_id}` });
+  void notifyUser(r.user_id, 'declined', { title: `Request declined: ${r.title}`, message: reason ? `Reason: ${reason}` : 'An admin declined your request.', url: `/media/${r.type}/${r.tmdb_id}` });
+}
+
+/** Changing the seasons of a waiting series request (its requester or an admin). */
+export async function editRequest(id: number, u: Requester, input: { seasons: number[] }) {
+  const r = one(id);
+  if (!r) throw new HttpError(404, 'That request no longer exists', 'not_found');
+  if (r.user_id !== u.id && !u.isAdmin) throw new HttpError(403, 'That isn’t your request', 'forbidden');
+  if (r.status !== 'pending') throw new HttpError(409, 'Only waiting requests can be changed.');
+  if (r.type !== 'tv') throw new HttpError(400, 'Only series requests have seasons to change.');
+  const kind: ArrKind = 'sonarr';
+  const inst = arrInstance(kind, r.instance ?? undefined) ?? instanceFor(kind, !!r.is4k);
+  if (!inst) throw new HttpError(404, 'Sonarr isn’t connected', 'not_configured');
+  const meta = await lookup('tv', r.tmdb_id, r.tvdb_id ?? undefined);
+  const all = (meta.seasons ?? []).map((x) => x.seasonNumber).filter((n) => n > 0);
+  const series = await findSeries(inst, r.tmdb_id, r.tvdb_id ?? undefined);
+  const taken = new Set<number>();
+  for (const x of series?.seasons ?? []) if (x.monitored) taken.add(x.seasonNumber);
+  for (const o of openFor('tv', r.tmdb_id, !!r.is4k)) if (o.id !== id) for (const n of seasonsOf(o)) taken.add(n);
+  const seasons = [...new Set(input.seasons)].filter((n) => all.includes(n) && !taken.has(n)).sort((a, b) => a - b);
+  if (!seasons.length) throw new HttpError(400, 'Pick at least one season that isn’t already available or requested.');
+  const q = quotaFor({ id: r.user_id, name: r.user_name, isAdmin: false });
+  const before = Math.max(1, seasonsOf(r).length);
+  if (!u.isAdmin && q.seasons.limit && q.seasons.used - before + seasons.length > q.seasons.limit) throw new HttpError(429, `That’s more than your ${q.seasons.limit} seasons for the last ${q.days} days.`, 'quota');
+  update(id, { seasons: JSON.stringify(seasons) });
+  return present(one(id)!);
+}
+
+/** Several titles at once (a whole collection). Each one is checked and requested on its own. */
+export async function requestMany(u: Requester, items: { type: RequestType; tmdbId: number; title?: string }[]) {
+  const results: { tmdbId: number; title?: string; ok: boolean; message?: string }[] = [];
+  for (const i of items.slice(0, 50)) {
+    try {
+      const r = await createRequest(u, { type: i.type, tmdbId: i.tmdbId });
+      results.push({ tmdbId: i.tmdbId, title: r.request.title, ok: true });
+    } catch (err) {
+      results.push({ tmdbId: i.tmdbId, title: i.title, ok: false, message: (err as Error).message });
+      // Out of quota: the rest would fail the same way.
+      if (err instanceof HttpError && err.code === 'quota') break;
+    }
+  }
+  return { results, requested: results.filter((r) => r.ok).length };
 }
 
 /** People can cancel their own requests while they're still waiting. */
@@ -422,12 +598,24 @@ let progress = new Map<number, Progress>();
  * Follows approved requests: whether the files are there yet (available),
  * and how the download is going. Tells the requester when it's ready.
  */
+/** What's on the media server, by `movie:123` / `tv:456`, for "available once it's in the library". Undefined when it can't be read. */
+async function libraryKeys(): Promise<Set<string> | undefined> {
+  if (requestSettings().availableWhen !== 'library' || !mediaReady()) return undefined;
+  try {
+    const items = await mainLibraryItems({ token: serverApiKey() ?? '', deviceId: 'streamforge-server', userId: '' });
+    return new Set(items.filter((i) => i.tmdb).map((i) => `${i.type === 'Movie' ? 'movie' : 'tv'}:${i.tmdb}`));
+  } catch {
+    return undefined;
+  }
+}
+
 export async function track() {
   const open = select("WHERE status = 'approved'");
   if (!open.length) {
     progress = new Map();
     return;
   }
+  const library = await libraryKeys();
   const next = new Map<number, Progress>();
   const byInst = new Map<string, Row[]>();
   for (const r of open) if (r.instance) byInst.set(r.instance, [...(byInst.get(r.instance) ?? []), r]);
@@ -451,10 +639,15 @@ export async function track() {
         const of = st.reduce((a, x) => a + (x.statistics?.episodeCount ?? 0), 0);
         if (!done && have > 0) next.set(r.id, { phase: 'partial', percent: of ? Math.round((have / of) * 100) : undefined, message: `${have} of ${of} episodes` });
       }
+      // Files are there; with "once it's in the library", wait for the media server to show it.
+      if (done && library && !library.has(`${r.type}:${r.tmdb_id}`)) {
+        next.set(r.id, { phase: 'importing', percent: 100, message: 'Waiting for the media server to add it' });
+        continue;
+      }
       if (done) {
         update(r.id, { status: 'available', available_at: Date.now() });
         const what = r.type === 'tv' ? `${r.title} (season ${seasonsOf(r).join(', ')})` : `${r.title}${r.year ? ` (${r.year})` : ''}`;
-        void pushToUser(r.user_id, { title: `Ready to watch: ${what}`, message: 'Your request has been added to the library.', url: `/media/${r.type}/${r.tmdb_id}` });
+        void notifyUser(r.user_id, 'ready', { title: `Ready to watch: ${what}`, message: 'Your request has been added to the library.', url: `/media/${r.type}/${r.tmdb_id}` });
         emit('request_available', { title: `Ready: ${what}`, message: `Requested by ${r.user_name}.`, url: `/media/${r.type}/${r.tmdb_id}` });
         continue;
       }
@@ -517,6 +710,7 @@ export async function present(r: Row) {
     /** Quality profile chosen for it (none: the instance's default). */
     profile: r.profile_name ?? undefined,
     profileId: r.profile_id ?? undefined,
+    route: r.route ?? undefined,
     instance: r.instance ?? undefined,
     modifiedBy: r.decided_by ?? undefined,
     createdAt: new Date(r.created_at).toISOString(),
@@ -587,7 +781,8 @@ export function knownPeople() {
   const rows = db
     .prepare(
       `SELECT user_id AS id, user_name AS name FROM requests
-       UNION SELECT user_id AS id, user_name AS name FROM plays WHERE user_id IS NOT NULL AND user_name IS NOT NULL`,
+       UNION SELECT user_id AS id, user_name AS name FROM plays WHERE user_id IS NOT NULL AND user_name IS NOT NULL
+       UNION SELECT id, display_name AS name FROM accounts WHERE disabled = 0`,
     )
     .all() as { id: string; name: string }[];
   const seen = new Map<string, string>();

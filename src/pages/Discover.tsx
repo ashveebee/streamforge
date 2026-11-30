@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Check, Compass, Film, Info, LoaderCircle, Send, Star, Tv } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { BADGE, Grid, Poster, useQuickRequest, type Item, type MediaType } from '@/components/discover/Posters';
+import { Compass, Film, Info, LoaderCircle, Send, SlidersHorizontal, Star, Tv } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -10,24 +11,10 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { FadeImage } from '@/components/ui/Image';
 import { PageLoader } from '@/components/ui/Loader';
 import { ScrollRow } from '@/components/ui/ScrollRow';
-import { EmptyState, ErrorState, QueryState } from '@/components/ui/States';
+import { EmptyState, QueryState } from '@/components/ui/States';
 import { useServiceConfig } from '@/hooks/queries';
 import { useT } from '@/i18n';
 
-type MediaType = 'movie' | 'tv';
-type Status = 'available' | 'partial' | 'requested' | 'none';
-
-interface Item {
-  type: MediaType;
-  tmdbId: number;
-  title: string;
-  year?: number;
-  poster?: string;
-  backdrop?: string;
-  overview?: string;
-  rating?: number;
-  status: Status;
-}
 interface Row {
   id: string;
   page: number;
@@ -40,6 +27,8 @@ interface Home {
   because?: { title: string; type: MediaType; tmdbId: number; items: Item[] };
   genres: { movie: { id: number; name: string }[]; tv: { id: number; name: string }[] };
   studios: { movie: Studio[]; tv: Studio[] };
+  custom?: { id: string; name: string; type: MediaType; filters: Filters; items: Item[] }[];
+  recent?: Item[];
   canRequest: boolean;
 }
 interface Studio {
@@ -50,83 +39,6 @@ interface Studio {
 }
 
 const ROW_KEYS = ['trending', 'popular-movies', 'popular-tv', 'upcoming-movies', 'airing-tv', 'top-movies', 'top-tv'] as const;
-
-const BADGE: Record<Exclude<Status, 'none'>, string> = {
-  available: 'bg-ok text-black',
-  partial: 'bg-sky-400 text-black',
-  requested: 'bg-warn text-black',
-};
-
-/** Request straight from a poster. Series ask for every missing season; the title page lets you pick. */
-function useQuickRequest() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (i: Item) => api<{ ok: boolean }>('/search/request', { method: 'POST', body: { mediaType: i.type, tmdbId: i.tmdbId, title: i.title } }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['seerr'] });
-      void qc.invalidateQueries({ queryKey: ['me'] });
-    },
-  });
-}
-
-function Poster({ i, canRequest, wide }: { i: Item; canRequest: boolean; wide?: boolean }) {
-  const t = useT();
-  const req = useQuickRequest();
-  const status: Status = req.isSuccess ? 'requested' : i.status;
-  const err = req.error as Error | null;
-  return (
-    <div className={cn('group shrink-0 snap-start', wide ? 'w-full' : 'w-32 sm:w-36')}>
-      <div className="relative">
-        <Link to={`/media/${i.type}/${i.tmdbId}`} aria-label={i.title}>
-          <FadeImage
-            src={i.poster}
-            alt=""
-            className="aspect-[2/3] w-full rounded-xl ring-1 ring-white/10 transition duration-300 group-hover:-translate-y-0.5 group-hover:ring-white/30"
-            fallback={<div className="grid size-full place-items-center bg-surface-3 p-2 text-center text-[11px] text-ink-4">{i.title}</div>}
-          />
-        </Link>
-        {status !== 'none' && <span className={cn('absolute top-1.5 left-1.5 rounded px-1.5 py-px text-[9.5px] font-semibold', BADGE[status])}>{t(`req.discover.status.${status}`)}</span>}
-        {i.rating ? (
-          <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 rounded bg-black/60 px-1 py-px text-[10px] text-white backdrop-blur">
-            <Star className="size-2.5 fill-current text-warn" />
-            {i.rating.toFixed(1)}
-          </span>
-        ) : null}
-        {canRequest && status === 'none' && (
-          <button
-            type="button"
-            disabled={req.isPending}
-            onClick={() => req.mutate(i)}
-            aria-label={t('req.discover.requestTitle', { title: i.title })}
-            title={err?.message}
-            className={cn(
-              'absolute inset-x-1.5 bottom-1.5 inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-brand/90 text-[11px] font-semibold text-white shadow-lg backdrop-blur transition',
-              'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100',
-              err && 'bg-bad/90 sm:opacity-100',
-            )}
-          >
-            {req.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
-            {t('req.discover.request')}
-          </button>
-        )}
-        {req.isSuccess && (
-          <span className="absolute inset-x-1.5 bottom-1.5 inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-ok/90 text-[11px] font-semibold text-black">
-            <Check className="size-3.5" />
-            {t('req.discover.requested')}
-          </span>
-        )}
-      </div>
-      <Link to={`/media/${i.type}/${i.tmdbId}`} className="mt-1.5 block truncate text-[13px] font-medium transition hover:text-brand" title={i.title}>
-        {i.title}
-      </Link>
-      <div className="flex items-center gap-1 text-[11px] text-ink-4">
-        {i.type === 'tv' ? <Tv className="size-3" /> : <Film className="size-3" />}
-        {i.year ?? '—'}
-      </div>
-      {err && <p className="mt-0.5 line-clamp-2 text-[10.5px] text-bad">{err.message}</p>}
-    </div>
-  );
-}
 
 function Hero({ i, canRequest }: { i: Item; canRequest: boolean }) {
   const t = useT();
@@ -191,48 +103,6 @@ function RowCard({ title, items, canRequest, more }: { title: string; items: Ite
         </ScrollRow>
       </CardBody>
     </Card>
-  );
-}
-
-/** Every page of one list or genre, as a grid. */
-function Grid({ path, title, canRequest, onBack }: { path: string; title: string; canRequest: boolean; onBack: () => void }) {
-  const t = useT();
-  const q = useInfiniteQuery({
-    queryKey: ['discover', path],
-    queryFn: ({ pageParam }) => api<{ page: number; totalPages: number; items: Item[] }>(`${path}${path.includes('?') ? '&' : '?'}page=${pageParam}`),
-    initialPageParam: 1,
-    getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
-  });
-  const items = (q.data?.pages ?? []).flatMap((p) => p.items).filter((x, n, all) => all.findIndex((y) => y.type === x.type && y.tmdbId === x.tmdbId) === n);
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Button size="sm" variant="ghost" onClick={onBack}>
-          <ArrowLeft className="size-4" />
-          {t('req.discover.back')}
-        </Button>
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-      </div>
-      {q.isError ? (
-        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-      ) : q.isPending ? (
-        <PageLoader label={t('req.discover.loading')} />
-      ) : (
-        <>
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
-            {items.map((i) => <Poster key={`${i.type}-${i.tmdbId}`} i={i} canRequest={canRequest} wide />)}
-          </div>
-          {q.hasNextPage && (
-            <div className="flex justify-center">
-              <Button variant="subtle" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
-                {q.isFetchingNextPage && <LoaderCircle className="size-4 animate-spin" />}
-                {t('req.discover.more')}
-              </Button>
-            </div>
-          )}
-        </>
-      )}
-    </div>
   );
 }
 
@@ -357,6 +227,95 @@ function Genres({ genres, onPick, only }: { genres: Home['genres']; onPick: (typ
   );
 }
 
+export interface Filters {
+  genre?: number;
+  company?: number;
+  network?: number;
+  keyword?: number;
+  yearFrom?: number;
+  yearTo?: number;
+  language?: string;
+  minRating?: number;
+  sort?: 'popular' | 'rating' | 'newest';
+}
+
+/** Languages people most often filter by (original language of the title). */
+const LANGS = ['en', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh', 'hi', 'pt', 'sv', 'da', 'no', 'nl', 'tr', 'ru', 'pl', 'th'];
+const langName = (code: string) => {
+  try {
+    return new Intl.DisplayNames([document.documentElement.lang || 'en'], { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+};
+
+export const filtersToQuery = (f: Filters) =>
+  new URLSearchParams(Object.entries(f).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString();
+const filtersFromQuery = (s: string): Filters => {
+  const q = new URLSearchParams(s);
+  const n = (k: string) => (q.get(k) && /^\d+(\.\d+)?$/.test(q.get(k)!) ? Number(q.get(k)) : undefined);
+  const sort = q.get('sort');
+  const lang = q.get('language');
+  return {
+    genre: n('genre'),
+    company: n('company'),
+    network: n('network'),
+    keyword: n('keyword'),
+    yearFrom: n('yearFrom'),
+    yearTo: n('yearTo'),
+    minRating: n('minRating'),
+    language: lang && /^[a-z]{2}$/.test(lang) ? lang : undefined,
+    sort: sort === 'rating' || sort === 'newest' || sort === 'popular' ? sort : undefined,
+  };
+};
+
+/** Year, language, rating and order, over any genre, studio or keyword (TMDB). */
+function FilterBar({ type, value, onChange, genres, onType }: { type: MediaType; value: Filters; onChange: (f: Filters) => void; genres: Home['genres']; onType: (t: MediaType) => void }) {
+  const t = useT();
+  const year = new Date().getFullYear();
+  const years = Array.from({ length: year - 1919 }, (_, i) => year + 1 - i);
+  const sel = 'h-8 rounded-lg border border-line-strong bg-white/[0.03] px-2 text-xs outline-none focus:border-brand/60';
+  const set = (patch: Partial<Filters>) => onChange({ ...value, ...patch });
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-2.5">
+      <select aria-label={t('more.browse.type')} className={sel} value={type} onChange={(e) => onType(e.target.value as MediaType)}>
+        <option value="movie">{t('req.discover.movies')}</option>
+        <option value="tv">{t('req.discover.series')}</option>
+      </select>
+      <select aria-label={t('req.discover.genres')} className={sel} value={value.genre ?? ''} onChange={(e) => set({ genre: e.target.value ? Number(e.target.value) : undefined })}>
+        <option value="">{t('more.browse.anyGenre')}</option>
+        {genres[type].map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+      </select>
+      <select aria-label={t('more.browse.from')} className={sel} value={value.yearFrom ?? ''} onChange={(e) => set({ yearFrom: e.target.value ? Number(e.target.value) : undefined })}>
+        <option value="">{t('more.browse.from')}</option>
+        {years.map((y) => <option key={y} value={y}>{y}</option>)}
+      </select>
+      <select aria-label={t('more.browse.to')} className={sel} value={value.yearTo ?? ''} onChange={(e) => set({ yearTo: e.target.value ? Number(e.target.value) : undefined })}>
+        <option value="">{t('more.browse.to')}</option>
+        {years.map((y) => <option key={y} value={y}>{y}</option>)}
+      </select>
+      <select aria-label={t('more.browse.language')} className={sel} value={value.language ?? ''} onChange={(e) => set({ language: e.target.value || undefined })}>
+        <option value="">{t('more.browse.anyLanguage')}</option>
+        {LANGS.map((l) => <option key={l} value={l}>{langName(l)}</option>)}
+      </select>
+      <select aria-label={t('more.browse.rating')} className={sel} value={value.minRating ?? ''} onChange={(e) => set({ minRating: e.target.value ? Number(e.target.value) : undefined })}>
+        <option value="">{t('more.browse.anyRating')}</option>
+        {[5, 6, 7, 8].map((r) => <option key={r} value={r}>{t('more.browse.ratingAtLeast', { n: r })}</option>)}
+      </select>
+      <select aria-label={t('more.browse.sort')} className={sel} value={value.sort ?? 'popular'} onChange={(e) => set({ sort: e.target.value as Filters['sort'] })}>
+        <option value="popular">{t('more.browse.sorts.popular')}</option>
+        <option value="rating">{t('more.browse.sorts.rating')}</option>
+        <option value="newest">{t('more.browse.sorts.newest')}</option>
+      </select>
+      {Object.values({ ...value, sort: undefined }).some((v) => v !== undefined) && (
+        <button type="button" className="text-xs text-brand hover:underline" onClick={() => onChange({ sort: value.sort })}>
+          {t('more.browse.clear')}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function DiscoverPage() {
   const t = useT();
   const enabled = useServiceConfig().data?.discover !== false;
@@ -367,6 +326,10 @@ export default function DiscoverPage() {
   const list = params.get('list');
   const genre = params.get('genre');
   const studio = params.get('studio');
+  const browseType = params.get('browse') === 'tv' ? 'tv' : params.get('browse') === 'movie' ? 'movie' : undefined;
+  const browseTitle = params.get('title') ?? undefined;
+  const filters = filtersFromQuery(params.get('f') ?? '');
+  const openBrowse = (type: MediaType, f: Filters, title?: string) => go({ browse: type, f: filtersToQuery(f), ...(title ? { title } : {}) });
   const go = (p: Record<string, string>) => {
     setParams(kind ? { ...p, type: kind } : p);
     window.scrollTo({ top: 0 });
@@ -407,6 +370,24 @@ export default function DiscoverPage() {
       ) : (
         <QueryState query={q} skeleton={<PageLoader label={t('req.discover.loading')} />}>
           {(d) => {
+            if (browseType)
+              return (
+                <div className="space-y-3">
+                  <FilterBar
+                    type={browseType}
+                    value={filters}
+                    genres={d.genres}
+                    onType={(ty) => setParams({ browse: ty, f: filtersToQuery({ ...filters, genre: undefined, company: undefined, network: undefined }) }, { replace: true })}
+                    onChange={(f) => setParams({ browse: browseType, f: filtersToQuery(f), ...(browseTitle ? { title: browseTitle } : {}) }, { replace: true })}
+                  />
+                  <Grid
+                    path={`/discover/browse/${browseType}?${filtersToQuery(filters)}`}
+                    title={browseTitle ?? (browseType === 'tv' ? t('req.discover.series') : t('req.discover.movies'))}
+                    canRequest={d.canRequest}
+                    onBack={() => go({})}
+                  />
+                </div>
+              );
             if (studio) {
               const [k, id, ...name] = studio.split(':');
               if ((k === 'company' || k === 'network') && /^\d+$/.test(id ?? ''))
@@ -422,14 +403,24 @@ export default function DiscoverPage() {
             const hero = d.rows.find((r) => r.id === 'trending')?.items.find((i) => i.backdrop && i.status === 'none') ?? d.rows[0]?.items.find((i) => i.backdrop);
             return (
               <div className="space-y-5">
-                {typeTabs}
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  {typeTabs}
+                  {d.source === 'tmdb' && (
+                    <Button variant="subtle" onClick={() => openBrowse(kind ?? 'movie', {})}>
+                      <SlidersHorizontal className="size-4" />
+                      {t('more.discover.browse')}
+                    </Button>
+                  )}
+                </div>
                 {hero && <Hero i={hero} canRequest={d.canRequest} />}
                 {d.because && <RowCard title={t('req.discover.because', { title: d.because.title })} items={d.because.items} canRequest={d.canRequest} />}
+                {d.recent && d.recent.length > 0 && <RowCard title={t('more.discover.recent')} items={d.recent} canRequest={false} />}
+                {d.custom?.map((c) => <RowCard key={c.id} title={c.name} items={c.items} canRequest={d.canRequest} more={() => openBrowse(c.type, c.filters, c.name)} />)}
                 {d.rows.map((r) => (
                   <RowCard key={r.id} title={t(`req.discover.rows.${r.id as (typeof ROW_KEYS)[number]}`)} items={r.items} canRequest={d.canRequest} more={r.totalPages > 1 ? () => go({ list: r.id }) : undefined} />
                 ))}
                 <Studios studios={d.studios} only={kind} searchable={d.source === 'tmdb'} onPick={(s) => go({ studio: `${s.kind}:${s.id}:${s.name}` })} />
-                <Genres genres={d.genres} only={kind} onPick={(type, id, name) => go({ genre: `${type}:${id}:${name}` })} />
+                <Genres genres={d.genres} only={kind} onPick={(type, id, name) => (d.source === 'tmdb' ? openBrowse(type, { genre: id }, `${name} · ${type === 'tv' ? t('req.discover.series') : t('req.discover.movies')}`) : go({ genre: `${type}:${id}:${name}` }))} />
                 <p className="text-center text-[11px] text-ink-4">
                   {d.source === 'tmdb' ? t('req.discover.tmdbNote') : t('req.discover.from', { source: 'Seerr' })}
                 </p>

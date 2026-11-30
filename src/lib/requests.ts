@@ -14,6 +14,32 @@ export interface RequestSettings {
   quota: { movies: number; seasons: number; days: number };
   routing: { radarr?: string; sonarr?: string; radarr4k?: string; sonarr4k?: string };
   chooseOptions: Who;
+  /** Series approval, when it differs from movies. */
+  autoApproveSeries?: Who | null;
+  /** When a request counts as done: files in Sonarr/Radarr, or the media server has it. */
+  availableWhen: 'files' | 'library';
+  rules: RouteRule[];
+  people: Record<string, PersonOverrides>;
+  blocklist: { type: 'movie' | 'tv'; tmdbId: number; title: string }[];
+}
+
+export interface RouteRule {
+  id: string;
+  name: string;
+  type: 'movie' | 'tv' | 'any';
+  genres: string[];
+  keywords: string[];
+  languages: string[];
+  is4k?: boolean;
+  target: { instance?: string; profileId?: number; rootFolder?: string; tags?: string[] };
+}
+
+export interface PersonOverrides {
+  blocked?: boolean;
+  autoApprove?: 'none' | 'movies' | 'tv' | 'both';
+  allow4k?: boolean;
+  choose?: boolean;
+  quota?: { movies: number; seasons: number };
 }
 
 export interface RequestSettingsView {

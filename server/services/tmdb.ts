@@ -109,7 +109,8 @@ interface TmdbDetails {
   status?: string;
   networks?: { name: string }[];
   production_companies?: { name: string }[];
-  credits?: { cast?: { name: string; character?: string; profile_path?: string | null }[] };
+  credits?: { cast?: { id: number; name: string; character?: string; profile_path?: string | null }[] };
+  belongs_to_collection?: { id: number; name: string } | null;
   videos?: { results?: { site?: string; key?: string; type?: string; name?: string }[] };
   external_ids?: { tvdb_id?: number | null; imdb_id?: string | null };
   imdb_id?: string;
@@ -142,7 +143,8 @@ export async function titleDetails(type: 'movie' | 'tv', id: number) {
     status: d.status,
     networks: d.networks,
     productionCompanies: d.production_companies,
-    credits: { cast: d.credits?.cast?.map((c) => ({ name: c.name, character: c.character, profilePath: c.profile_path ?? undefined })) },
+    credits: { cast: d.credits?.cast?.map((c) => ({ id: c.id, name: c.name, character: c.character, profilePath: c.profile_path ?? undefined })) },
+    collection: d.belongs_to_collection ? { id: d.belongs_to_collection.id, name: d.belongs_to_collection.name } : undefined,
     relatedVideos: d.videos?.results?.map((v) => ({ site: v.site, key: v.key, type: v.type, name: v.name })),
     externalIds: { tvdbId: d.external_ids?.tvdb_id ?? undefined, imdbId: d.external_ids?.imdb_id ?? d.imdb_id ?? undefined },
     seasons: d.seasons?.map((s) => ({ seasonNumber: s.season_number, episodeCount: s.episode_count, name: s.name, airDate: s.air_date })),
