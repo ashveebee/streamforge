@@ -75,7 +75,8 @@ server.
     <td><a href="docs/screenshots/title.jpg"><img src="docs/screenshots/title.jpg" alt="A movie page with its details, files, cast and who has watched it"></a><br><b>Title pages.</b> Details, files and audio tracks, who has watched it, and more like this.</td>
   </tr>
   <tr>
-    <td colspan="2"><a href="docs/screenshots/buffering.jpg"><img src="docs/screenshots/buffering.jpg" alt="Buffering diagnosis: a stream that stalled, the likely cause with evidence, and what to try"></a><br><b>Why did it buffer?</b> Spots streams that stalled and explains the likely cause, from the transcoder to your upload.</td>
+    <td><a href="docs/screenshots/buffering.jpg"><img src="docs/screenshots/buffering.jpg" alt="Buffering diagnosis: a stream that stalled, the likely cause with evidence, and what to try"></a><br><b>Why did it buffer?</b> Spots streams that stalled and explains the likely cause, from the transcoder to your upload.</td>
+    <td><a href="docs/screenshots/configure.jpg"><img src="docs/screenshots/configure.jpg" alt="Configure apps: Sonarr quality profiles, with every connected app listed on the left"></a><br><b>Configure apps.</b> Change your apps’ settings, preview every change, and undo it later.</td>
   </tr>
 </table>
 
@@ -274,6 +275,32 @@ server.
 - **Rules.** Simple automations: if a disk is nearly full, pause the download
   clients; if downloads stall, run the cleanup; if a service stays down,
   notify; and more. Rules never delete anything.
+- **Configure apps.** Change your apps’ settings without leaving StreamForge,
+  and undo any change later. Every change is previewed first as a list of
+  exactly which fields will change. If the app was changed by someone else in
+  the meantime, the change is refused rather than overwriting theirs. Each
+  apply keeps a snapshot, so it can be undone from History, and goes in the
+  audit log. Only what you edit is sent: other settings are never rewritten
+  or removed. Admins only.
+  - *Sonarr and Radarr:* custom formats (with JSON import from TRaSH Guides,
+    Recyclarr or another app’s Export), quality profiles (qualities, order,
+    upgrade cutoff, custom format scores), quality sizes, delay profiles,
+    release profiles (Sonarr), naming and media management. A **release
+    tester** asks the app itself how it reads a release name and how each
+    profile scores it. **Copy a profile** to another instance, and the custom
+    formats it needs come with it.
+  - *Prowlarr:* turn indexers on or off, set priority and sync profile, choose
+    how each app is synced, sync now and test every indexer.
+  - *Bazarr:* language profiles.
+  - *Download clients:* categories (qBittorrent, SABnzbd), speed limits and
+    the alternative-speed schedule, and seeding limits (qBittorrent,
+    Transmission).
+  - *Media server:* scheduled task times, what each user may do (admin,
+    remote access, libraries, downloads, transcoding, bitrate and stream
+    limits) and library options on Jellyfin and Emby; library settings and
+    the maintenance window on Plex.
+  - Anything the forms don’t cover can be edited as JSON, with the same
+    preview and undo. See the [Configure apps guide](docs/guides/configure.md).
 - **Audit log.** Every change made through StreamForge — settings, approvals,
   stream controls, queue actions, sign-ins — with who did it and from where.
 - **Single sign-on and two-factor.** Sign in through any OpenID Connect

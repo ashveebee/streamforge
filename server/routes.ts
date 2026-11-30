@@ -12,6 +12,7 @@ import { downloadSnapshot, healthSnapshot, recheck } from './health.js';
 import { isConfigured, isEnabled, SERVICE_IDS } from './settings.js';
 import { hasClients } from './services/clients/index.js';
 import { settingsRouter } from './settingsRoutes.js';
+import { configureRouter } from './configureRoutes.js';
 import { moonfinClientConfig } from './services/moonfin.js';
 import { hostSnapshot } from './host.js';
 import * as jellyfin from './services/jellyfin.js';
@@ -980,3 +981,7 @@ api.get('/audit', requireAdmin, (req, res) => {
 /* -------------------------------- settings ------------------------------ */
 
 api.use('/settings', settingsRouter);
+
+/* ------------------------- changing apps' settings ----------------------- */
+
+api.use('/configure', requireAdmin, configureRouter);

@@ -11,6 +11,7 @@
 import express from 'express';
 import { analyse, findIncidents } from '../server/services/diagnosis/analyse.js';
 import { demoTicks } from './demo-diagnosis.js';
+import { mountConfigure } from './demo-configure.js';
 import { demoLibrary, demoProfiles } from './demo-playability.js';
 import { parseNotes } from '../server/services/updates.js';
 import { VERSION as APP_VERSION } from '../server/version.js';
@@ -2144,6 +2145,7 @@ app.get('/api/demo/art/:shape/:file', (req, res) => {
   sendSvg(res, artFor(key, req.params.shape === 'poster' ? 'Primary' : 'Backdrop'));
 });
 app.get('/api/jellyfin/image/users/:id', (_req, res) => res.status(404).end());
+mountConfigure(app);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
 
 app.listen(PORT, () => {

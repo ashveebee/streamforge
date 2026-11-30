@@ -54,8 +54,10 @@ app.use(
 // Backups can be large (they may include play history); everything else is small.
 const smallJson = express.json({ limit: '32kb' });
 const largeJson = express.json({ limit: '50mb' });
+// Settings changes can carry whole quality profiles and custom formats.
+const configJson = express.json({ limit: '2mb' });
 // Kometa webhooks parse their own (possibly large) bodies, after the address is checked.
-app.use((req, res, next) => (req.path.startsWith('/api/hooks/') ? next() : (req.path === '/api/settings/backup/restore' ? largeJson : smallJson)(req, res, next)));
+app.use((req, res, next) => (req.path.startsWith('/api/hooks/') ? next() : (req.path === '/api/settings/backup/restore' ? largeJson : req.path.startsWith('/api/configure/') ? configJson : smallJson)(req, res, next)));
 
 app.get('/healthz', (_req, res) => res.json({ ok: true, version: VERSION }));
 // Webhooks from Kometa: no session or CSRF header (Kometa can't send one); the address's token is the credential.

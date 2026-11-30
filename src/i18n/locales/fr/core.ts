@@ -68,6 +68,7 @@ const fr: Core = {
     systemStatus: 'État du système',
     settings: 'Paramètres',
     rules: 'Règles',
+    configure: 'Configurer les apps',
     auditLog: 'Journal d’audit',
     services: 'Services',
     search: 'Rechercher',

@@ -68,6 +68,7 @@ const ptBR: Core = {
     systemStatus: 'Status do sistema',
     settings: 'Configurações',
     rules: 'Regras',
+    configure: 'Configurar apps',
     auditLog: 'Registro de auditoria',
     services: 'Serviços',
     search: 'Pesquisar',
