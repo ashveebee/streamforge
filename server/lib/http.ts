@@ -20,6 +20,23 @@ export interface RequestOptions {
   rawBody?: string;
   timeoutMs?: number;
   service?: string;
+  /**
+   * How many times to retry a 429 (Too Many Requests) reply, waiting for its
+   * Retry-After delay first. Only for idempotent requests. Default 0.
+   */
+  retryOn429?: number;
+}
+
+/** The longest Retry-After we wait out before giving up and passing the 429 on. */
+const MAX_RETRY_WAIT_MS = 15_000;
+
+/** A Retry-After header (delta-seconds or an HTTP date) in ms, or undefined when unusable. */
+export function retryAfterMs(header: string | null, now = Date.now()): number | undefined {
+  if (!header) return undefined;
+  const value = header.trim();
+  if (/^\d+(\.\d+)?$/.test(value)) return Math.ceil(Number(value) * 1000);
+  const at = Date.parse(value);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
 }
 
 export function buildUrl(base: string, path: string, query?: RequestOptions['query']) {
@@ -67,7 +84,15 @@ export async function requestRaw(url: string, opts: RequestOptions = {}): Promis
 }
 
 export async function requestJson<T>(url: string, opts: RequestOptions = {}): Promise<T> {
-  const res = await requestRaw(url, opts);
+  let res = await requestRaw(url, opts);
+  for (let attempt = 0; res.status === 429 && attempt < (opts.retryOn429 ?? 0); attempt++) {
+    // Without a usable Retry-After, back off 1s, 2s, 4s…
+    const wait = retryAfterMs(res.headers.get('retry-after')) ?? 1000 * 2 ** attempt;
+    if (wait > MAX_RETRY_WAIT_MS) break;
+    await res.body?.cancel().catch(() => undefined);
+    await new Promise((r) => setTimeout(r, wait));
+    res = await requestRaw(url, opts);
+  }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     const detail = text.length && text.length < 300 ? `: ${text}` : '';
