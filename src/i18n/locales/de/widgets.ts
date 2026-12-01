@@ -83,7 +83,7 @@ const widgets: Messages['widgets'] = {
   downloads: {
     subtitle: '{count} in der Warteschlange · {remaining} verbleibend',
     none: 'Keine Download-Manager verbunden',
-    noneHint: 'Verbinde Sonarr oder Radarr, um die Download-Aktivität zu verfolgen.',
+    noneHint: 'Verbinde Sonarr, Radarr, Lidarr oder Readarr, um die Download-Aktivität zu verfolgen.',
     clients: 'Download-Clients · ↑ {up}',
     combined: 'Gesamtdurchsatz · Spitze {peak}',
     empty: 'Warteschlange ist leer',

@@ -83,7 +83,7 @@ const widgets: Messages['widgets'] = {
   downloads: {
     subtitle: '{count} en file · {remaining} restants',
     none: 'Aucun gestionnaire de téléchargement connecté',
-    noneHint: 'Connectez Sonarr ou Radarr pour suivre l’activité de téléchargement.',
+    noneHint: 'Connectez Sonarr, Radarr, Lidarr ou Readarr pour suivre l’activité de téléchargement.',
     clients: 'Clients de téléchargement · ↑ {up}',
     combined: 'Débit cumulé · pic {peak}',
     empty: 'La file est vide',

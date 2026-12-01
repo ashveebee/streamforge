@@ -660,14 +660,16 @@ function downloads(): DownloadSnapshot {
     t: now - (119 - i) * 5_000,
     sonarr: Math.round(13e6 + 4e6 * Math.sin((now / 1000 + i * 5) / 60) + 2e6 * Math.sin(i)),
     radarr: Math.round(33e6 + 8e6 * Math.sin((now / 1000 + i * 5) / 45) + 3e6 * Math.cos(i * 1.3)),
+    lidarr: Math.round(6e6 + 2e6 * Math.sin((now / 1000 + i * 5) / 30)),
+    readarr: 0,
   }));
   const last = history.at(-1)!;
   return {
     available: true,
-    current: last.sonarr + last.radarr,
-    peak: Math.max(...history.map((h) => h.sonarr + h.radarr)),
+    current: last.sonarr + last.radarr + last.lidarr,
+    peak: Math.max(...history.map((h) => h.sonarr + h.radarr + h.lidarr)),
     history,
-    itemSpeeds: { 'sonarr:1': 9e6, 'sonarr:2': 4e6, 'sonarr:3': 0, 'radarr:1': 22e6, 'radarr:2': 11e6 },
+    itemSpeeds: { 'sonarr:1': 9e6, 'sonarr:2': 4e6, 'sonarr:3': 0, 'radarr:1': 22e6, 'radarr:2': 11e6, 'lidarr:1': 6e6 },
     stalled: { 'sonarr:3': iso(2 * HOUR + 14 * MIN) },
     sampleIntervalMs: 5_000,
   };

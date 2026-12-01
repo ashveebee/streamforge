@@ -83,7 +83,7 @@ const widgets: Messages['widgets'] = {
   downloads: {
     subtitle: '{count} na fila · faltam {remaining}',
     none: 'Nenhum gerenciador de downloads conectado',
-    noneHint: 'Conecte o Sonarr ou o Radarr para acompanhar os downloads.',
+    noneHint: 'Conecte o Sonarr, o Radarr, o Lidarr ou o Readarr para acompanhar os downloads.',
     clients: 'Clientes de download · ↑ {up}',
     combined: 'Vazão combinada · pico {peak}',
     empty: 'A fila está vazia',

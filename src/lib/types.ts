@@ -97,7 +97,7 @@ export interface DownloadSnapshot {
   available: boolean;
   current: number;
   peak: number;
-  history: { t: number; sonarr: number; radarr: number }[];
+  history: { t: number; sonarr: number; radarr: number; lidarr?: number; readarr?: number }[];
   itemSpeeds: Record<string, number>;
   /** `instance:id` → when the item last made progress (only items stuck 30+ min). */
   stalled?: Record<string, string>;
@@ -250,8 +250,9 @@ export interface PlayDay {
 
 export interface QueueItem {
   id: number;
-  source: 'sonarr' | 'radarr';
-  /** Instance id (`sonarr`, `radarr`, or an extra instance like `radarr-4k`). */
+  /** Lidarr/Readarr items only appear in the dashboard's download list. */
+  source: 'sonarr' | 'radarr' | 'lidarr' | 'readarr';
+  /** Instance id (`sonarr`, `radarr`, `lidarr`, `readarr`, or an extra instance like `radarr-4k`). */
   instance: string;
   instanceName?: string;
   downloadId?: string;
