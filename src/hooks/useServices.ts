@@ -47,8 +47,8 @@ export function useBazarrSearch() {
   });
 }
 
-export const useMusic = (kind: MusicKind) => {
-  const on = useConfigured(kind);
+export const useMusic = (kind: MusicKind, enabled = true) => {
+  const on = useConfigured(kind) && enabled;
   return useQuery({ queryKey: [kind, 'overview'], queryFn: ({ signal }) => api<MusicOverview>(`/${kind}/overview`, { signal }), refetchInterval: 10_000, enabled: on });
 };
 

@@ -12,4 +12,5 @@ export function TitleLink({ to, className, children, title }: { to?: string; cla
 }
 
 /** Details path for an item from Sonarr/Radarr (by TMDB id). */
-export const arrTitlePath = (source: 'sonarr' | 'radarr', tmdbId?: number) => (tmdbId ? `/media/${source === 'sonarr' ? 'tv' : 'movie'}/${tmdbId}` : undefined);
+export const arrTitlePath = (source: 'sonarr' | 'radarr' | 'lidarr' | 'readarr', tmdbId?: number) =>
+  source === 'lidarr' || source === 'readarr' ? `/${source}` : tmdbId ? `/media/${source === 'sonarr' ? 'tv' : 'movie'}/${tmdbId}` : undefined;

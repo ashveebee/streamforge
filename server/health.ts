@@ -10,7 +10,7 @@ import { prowlarr } from './services/prowlarr.js';
 import { seerr, seerrProbe } from './services/seerr.js';
 import { infinidiskProbe } from './services/infinidisk.js';
 import { bazarr, bazarrProbe } from './services/bazarr.js';
-import { lidarr, readarr } from './services/music.js';
+import { lidarr, musicQueue, readarr, type BookOrMusic } from './services/music.js';
 import { onQueueSample } from './services/queueWatch.js';
 import { stalledMap } from './services/cleanup.js';
 import { clientTotals } from './services/clients/index.js';
@@ -254,7 +254,7 @@ export async function recheck() {
 /* Download throughput                                                 */
 /* ------------------------------------------------------------------ */
 /*
- * Sonarr/Radarr expose remaining bytes per queue item but not a live speed.
+ * Sonarr/Radarr/Lidarr/Readarr expose remaining bytes per queue item but not a live speed.
  * We sample the queues on a short interval and derive throughput from how
  * much `sizeleft` shrank between samples.
  */
@@ -263,7 +263,12 @@ interface SpeedSample {
   t: number;
   sonarr: number;
   radarr: number;
+  lidarr: number;
+  readarr: number;
 }
+const MUSIC: BookOrMusic[] = ['lidarr', 'readarr'];
+const musicKinds = () => MUSIC.filter((k) => isConfigured(k) && isEnabled(k));
+const total = (s: SpeedSample) => s.sonarr + s.radarr + s.lidarr + s.readarr;
 const speedHistory: SpeedSample[] = [];
 const lastLeft = new Map<string, number>();
 let lastSampleAt = 0;
@@ -273,30 +278,37 @@ const DL_INTERVAL = 5_000;
 async function sampleDownloads() {
   const now = Date.now();
   const dt = lastSampleAt ? (now - lastSampleAt) / 1000 : 0;
-  const totals = { sonarr: 0, radarr: 0 };
+  const totals = { sonarr: 0, radarr: 0, lidarr: 0, readarr: 0 };
   const seen = new Set<string>();
+  const measure = (name: keyof typeof totals, instance: string, items: { id: number; sizeLeft: number }[]) => {
+    for (const item of items) {
+      const key = `${instance}:${item.id}`;
+      seen.add(key);
+      const prev = lastLeft.get(key);
+      lastLeft.set(key, item.sizeLeft);
+      if (prev !== undefined && dt > 0 && prev > item.sizeLeft) {
+        const speed = (prev - item.sizeLeft) / dt;
+        itemSpeeds.set(key, speed);
+        totals[name] += speed;
+      } else if (prev !== undefined) {
+        itemSpeeds.set(key, 0);
+      }
+    }
+  };
 
-  await Promise.all(
-    arrInstances().map(async (inst) => {
-      const name = inst.kind;
+  await Promise.all([
+    ...arrInstances().map(async (inst) => {
       const q = await arrQueue(inst).catch(() => undefined);
       if (!q) return;
       onQueueSample(inst, q.items);
-      for (const item of q.items) {
-        const key = `${inst.id}:${item.id}`;
-        seen.add(key);
-        const prev = lastLeft.get(key);
-        lastLeft.set(key, item.sizeLeft);
-        if (prev !== undefined && dt > 0 && prev > item.sizeLeft) {
-          const speed = (prev - item.sizeLeft) / dt;
-          itemSpeeds.set(key, speed);
-          totals[name] += speed;
-        } else if (prev !== undefined) {
-          itemSpeeds.set(key, 0);
-        }
-      }
+      measure(inst.kind, inst.id, q.items);
     }),
-  );
+    ...musicKinds().map(async (kind) => {
+      const q = await musicQueue(kind).catch(() => undefined);
+      if (!q) return;
+      measure(kind, kind, q.records.map((r) => ({ id: r.id, sizeLeft: r.sizeleft })));
+    }),
+  ]);
   for (const key of lastLeft.keys()) {
     if (!seen.has(key)) {
       lastLeft.delete(key);
@@ -305,7 +317,13 @@ async function sampleDownloads() {
   }
   lastSampleAt = now;
   if (dt > 0) {
-    speedHistory.push({ t: now, sonarr: Math.round(totals.sonarr), radarr: Math.round(totals.radarr) });
+    speedHistory.push({
+      t: now,
+      sonarr: Math.round(totals.sonarr),
+      radarr: Math.round(totals.radarr),
+      lidarr: Math.round(totals.lidarr),
+      readarr: Math.round(totals.readarr),
+    });
     if (speedHistory.length > 120) speedHistory.shift();
   }
 }
@@ -313,9 +331,9 @@ async function sampleDownloads() {
 export function downloadSnapshot() {
   const last = speedHistory.at(-1);
   return {
-    available: arrInstances().length > 0,
-    current: last ? last.sonarr + last.radarr : 0,
-    peak: speedHistory.reduce((m, s) => Math.max(m, s.sonarr + s.radarr), 0),
+    available: arrInstances().length > 0 || musicKinds().length > 0,
+    current: last ? total(last) : 0,
+    peak: speedHistory.reduce((m, s) => Math.max(m, total(s)), 0),
     history: speedHistory,
     itemSpeeds: Object.fromEntries(itemSpeeds),
     stalled: stalledMap(),
@@ -328,7 +346,7 @@ export function downloadSnapshot() {
 export function startMonitors() {
   void runAll();
   setInterval(runAll, config.healthIntervalMs).unref();
-  // Always scheduled: Sonarr/Radarr can be added from Settings at any time.
+  // Always scheduled: Sonarr/Radarr/Lidarr/Readarr can be added from Settings at any time.
   void sampleDownloads();
   setInterval(() => void sampleDownloads(), DL_INTERVAL).unref();
 }

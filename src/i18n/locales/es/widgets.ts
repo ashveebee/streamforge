@@ -83,7 +83,7 @@ const widgets: Messages['widgets'] = {
   downloads: {
     subtitle: '{count} en cola · faltan {remaining}',
     none: 'No hay gestores de descargas conectados',
-    noneHint: 'Conecta Sonarr o Radarr para seguir la actividad de descargas.',
+    noneHint: 'Conecta Sonarr, Radarr, Lidarr o Readarr para seguir la actividad de descargas.',
     clients: 'Clientes de descarga · ↑ {up}',
     combined: 'Rendimiento combinado · pico {peak}',
     empty: 'La cola está vacía',

@@ -85,7 +85,7 @@ export default {
   downloads: {
     subtitle: '{count} in queue · {remaining} remaining',
     none: 'No download managers connected',
-    noneHint: 'Connect Sonarr or Radarr to track download activity.',
+    noneHint: 'Connect Sonarr, Radarr, Lidarr or Readarr to track download activity.',
     clients: 'Download clients · ↑ {up}',
     combined: 'Combined throughput · peak {peak}',
     empty: 'Queue is empty',
