@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.3.3](https://github.com/ashveebee/streamforge/compare/v2.3.2...v2.3.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* **dashboard:** let Upcoming widget fill its card height ([570506a](https://github.com/ashveebee/streamforge/commit/570506a3c90052f5964a41ddc5355f091451110b))
+* **dashboard:** let Upcoming widget fill its card height ([21d39a0](https://github.com/ashveebee/streamforge/commit/21d39a00e2d500c586fb3b8d7d848d2b74be9d2f)), closes [#69](https://github.com/ashveebee/streamforge/issues/69)
+* **silo:** retry rate-limited reads so Recently Added loads ([8549bd0](https://github.com/ashveebee/streamforge/commit/8549bd03b3994a0dbbd20217f1fd63c3b846e279))
+* **silo:** retry rate-limited reads so Recently Added loads ([a2ce4c3](https://github.com/ashveebee/streamforge/commit/a2ce4c3e89432f97bbe67fd52900369440e5a4eb)), closes [#71](https://github.com/ashveebee/streamforge/issues/71)
+
 ## [2.3.2](https://github.com/ashveebee/streamforge/compare/v2.3.1...v2.3.2) (2026-12-01)
 
 
