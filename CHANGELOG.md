@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.2](https://github.com/ashveebee/streamforge/compare/v2.3.1...v2.3.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **dashboard:** show Lidarr and Readarr in Download activity widget ([cdd364b](https://github.com/ashveebee/streamforge/commit/cdd364bde7ff8b0504c6aeaa9a87806c446cab76))
+* **dashboard:** show Lidarr and Readarr in Download activity widget ([2ed0cb3](https://github.com/ashveebee/streamforge/commit/2ed0cb3a27b05290cae712d25b58f0bf40d77be0)), closes [#66](https://github.com/ashveebee/streamforge/issues/66)
+
 ## [2.3.1](https://github.com/ashveebee/streamforge/compare/v2.3.0...v2.3.1) (2026-11-30)
 
 
