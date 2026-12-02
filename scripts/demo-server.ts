@@ -1426,16 +1426,42 @@ app.get('/api/discover/studios/search', (req, res) => {
   const q = String(req.query.q ?? '').toLowerCase();
   res.json({ studios: DEMO_STUDIOS.movie.filter((s) => s.name.toLowerCase().includes(q)) });
 });
+/* Discover: hiding what's already in the library, and picks from watch history (demo). */
+const demoPrefs = { own: null as null | 'none' | 'available' | 'requested', default: 'none' as 'none' | 'available' | 'requested' };
+const demoHide = () => demoPrefs.own ?? demoPrefs.default;
+const prefsOut = () => ({ hide: demoHide(), own: demoPrefs.own, default: demoPrefs.default });
+const shown = <T extends { status: string }>(list: T[]) => list.filter((i) => (demoHide() === 'available' ? i.status !== 'available' : demoHide() === 'requested' ? i.status !== 'available' && i.status !== 'requested' : true));
+app.get('/api/discover/prefs', json(prefsOut));
+app.put('/api/discover/prefs', (req, res) => {
+  demoPrefs.own = req.body?.hide ?? null;
+  res.json(prefsOut());
+});
+app.put('/api/discover/prefs/default', (req, res) => {
+  demoPrefs.default = req.body?.hide ?? 'none';
+  res.json(prefsOut());
+});
+const askable = <T extends { status: string }>(list: T[]) => list.filter((i) => i.status === 'none' || i.status === 'partial');
+const demoPicks = (only?: string) => {
+  const seeds = [SERIES[0]!, MOVIES[1]!].filter((t) => !only || t.kind === only);
+  // Never suggest what was just watched.
+  const pool = ALL.filter((t) => (!only || t.kind === only) && !seeds.includes(t));
+  return {
+    picked: askable(rotate(pool, 3).map((t, i) => ({ ...demoItem(t, i), reason: seeds[i % Math.max(1, seeds.length)]?.title }))).slice(0, 12),
+    watched: seeds.map((s, n) => ({ title: s.title, type: s.kind === 'movie' ? 'movie' : 'tv', tmdbId: tmdbOf(s.title), items: askable(rotate(pool.filter((t) => t.kind === s.kind), 5 + n * 3).map(demoItem)).slice(0, 10) })).filter((w) => w.items.length >= 3),
+  };
+};
 app.get('/api/discover', (req, res, next) => {
   const only = demoType(req.query.type);
   if (!only) return next();
-  const rows = Object.entries(DEMO_ROWS).map(([id, list]) => ({ id, page: 1, totalPages: 2, items: list.filter((t) => t.kind === only).map(demoItem) })).filter((r) => r.items.length);
-  res.json({ source: 'tmdb', rows, genres: { movie: demoGenres('movie'), tv: demoGenres('series') }, studios: DEMO_STUDIOS, canRequest: process.env.DEMO_REQUESTS !== 'off' });
+  const rows = Object.entries(DEMO_ROWS).map(([id, list]) => ({ id, page: 1, totalPages: 2, items: shown(list.filter((t) => t.kind === only).map(demoItem)) })).filter((r) => r.items.length);
+  res.json({ source: 'tmdb', rows, ...demoPicks(only), prefs: prefsOut(), genres: { movie: demoGenres('movie'), tv: demoGenres('series') }, studios: DEMO_STUDIOS, canRequest: process.env.DEMO_REQUESTS !== 'off' });
 });
 app.get('/api/discover', json(() => ({
   source: 'tmdb',
-  rows: Object.entries(DEMO_ROWS).map(([id, list]) => ({ id, page: 1, totalPages: 2, items: list.map(demoItem) })),
-  because: { title: 'Quiet Orbit', type: 'movie', tmdbId: tmdbOf('Quiet Orbit'), items: rotate(ALL, 7).slice(0, 10).map(demoItem) },
+  rows: Object.entries(DEMO_ROWS).map(([id, list]) => ({ id, page: 1, totalPages: 2, items: shown(list.map(demoItem)) })),
+  ...demoPicks(),
+  because: { title: 'Quiet Orbit', type: 'movie', tmdbId: tmdbOf('Quiet Orbit'), items: shown(rotate(ALL, 7).slice(0, 10).map(demoItem)) },
+  prefs: prefsOut(),
   genres: { movie: demoGenres('movie'), tv: demoGenres('series') },
   studios: DEMO_STUDIOS,
   custom: demoRows.rows.map((c) => ({ ...c, items: rotate(MOVIES, 4).slice(0, 10).map(demoItem) })),
@@ -1445,7 +1471,7 @@ app.get('/api/discover', json(() => ({
 app.get('/api/discover/row/:id', (req, res) => {
   const list = DEMO_ROWS[req.params.id] ?? [];
   const page = Number(req.query.page) || 1;
-  res.json({ id: req.params.id, page, totalPages: 2, items: rotate(list, page - 1).map((t, i) => demoItem(t, i + page)) });
+  res.json({ id: req.params.id, page, totalPages: 2, items: shown(rotate(list, page - 1).map((t, i) => demoItem(t, i + page))) });
 });
 app.get('/api/discover/genre/:type/:id', (req, res) => {
   const kind = req.params.type === 'tv' ? 'series' : 'movie';

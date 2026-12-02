@@ -24,6 +24,8 @@ export interface Item {
   overview?: string;
   rating?: number;
   status: Status;
+  /** Personal picks: the title someone watched that led here. */
+  reason?: string;
 }
 export const BADGE: Record<Exclude<Status, 'none'>, string> = {
   available: 'bg-ok text-black',
@@ -97,6 +99,11 @@ export function Poster({ i, canRequest, wide }: { i: Item; canRequest: boolean; 
         {i.type === 'tv' ? <Tv className="size-3" /> : <Film className="size-3" />}
         {i.year ?? '—'}
       </div>
+      {i.reason && (
+        <div className="truncate text-[10.5px] text-ink-4" title={t('req.discover.reason', { title: i.reason })}>
+          {t('req.discover.reason', { title: i.reason })}
+        </div>
+      )}
       {err && <p className="mt-0.5 line-clamp-2 text-[10.5px] text-bad">{err.message}</p>}
     </div>
   );

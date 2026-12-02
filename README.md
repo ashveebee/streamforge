@@ -224,12 +224,15 @@ server.
   can disable or remove them, or send a password reset link, from Settings →
   Access. See [StreamForge accounts](docs/guides/requests.md#streamforge-accounts).
 - **Discover.** Browse what's trending, popular, coming soon and top rated,
-  by studio, TV network or genre, plus "because you asked for …", for
+  by studio, TV network or genre, plus **picks from your own watch
+  history** ("Picked for you", "Because you watched …") and "because you
+  asked for …", for
   everything or just movies or series, recently added, your own keyword
   rows, and filters by year, language and rating. Collections can be
   requested whole, and cast link to each person's films and series. Every
   title is marked as already
-  in the library, partly there, or requested, and anything else can be
+  in the library, partly there, or requested (or, if you like, titles you
+  already have are hidden), and anything else can be
   requested straight from its poster. Titles come from TMDB (release images
   have a TMDB key built in, like Seerr; you can add your own), or from Seerr
   when it's connected. With TMDB, title pages also get full details, cast,

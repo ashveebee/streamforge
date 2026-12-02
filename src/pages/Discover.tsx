@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { BADGE, Grid, Poster, useQuickRequest, type Item, type MediaType } from '@/components/discover/Posters';
-import { Compass, Film, Info, LoaderCircle, Send, SlidersHorizontal, Star, Tv } from 'lucide-react';
+import { Compass, EyeOff, Film, Info, LoaderCircle, Send, SlidersHorizontal, Star, Tv } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -14,6 +14,7 @@ import { ScrollRow } from '@/components/ui/ScrollRow';
 import { EmptyState, QueryState } from '@/components/ui/States';
 import { useServiceConfig } from '@/hooks/queries';
 import { useAuth } from '@/hooks/useAuth';
+import { HIDE_MODES, useSetOwnHide, type DiscoverPrefs, type HideMode } from '@/hooks/useDiscoverPrefs';
 import { useT } from '@/i18n';
 
 interface Row {
@@ -25,7 +26,11 @@ interface Row {
 interface Home {
   source: 'tmdb' | 'seerr';
   rows: Row[];
+  /** Personal picks from this person's watch history. */
+  picked?: Item[];
+  watched?: { title: string; type: MediaType; tmdbId: number; items: Item[] }[];
   because?: { title: string; type: MediaType; tmdbId: number; items: Item[] };
+  prefs?: DiscoverPrefs;
   genres: { movie: { id: number; name: string }[]; tv: { id: number; name: string }[] };
   studios: { movie: Studio[]; tv: Studio[] };
   custom?: { id: string; name: string; type: MediaType; filters: Filters; items: Item[] }[];
@@ -83,13 +88,14 @@ function Hero({ i, canRequest }: { i: Item; canRequest: boolean }) {
   );
 }
 
-function RowCard({ title, items, canRequest, more }: { title: string; items: Item[]; canRequest: boolean; more?: () => void }) {
+function RowCard({ title, items, canRequest, more, hint }: { title: string; items: Item[]; canRequest: boolean; more?: () => void; hint?: string }) {
   const t = useT();
   if (!items.length) return null;
   return (
     <Card>
       <CardHeader
         title={title}
+        subtitle={hint}
         action={
           more && (
             <button type="button" onClick={more} className="text-xs font-medium text-brand hover:underline">
@@ -317,6 +323,32 @@ function FilterBar({ type, value, onChange, genres, onType }: { type: MediaType;
   );
 }
 
+/** Show everything, or hide what's already in the library (and maybe what's requested). Saved for this person. */
+function HideControl({ prefs }: { prefs: DiscoverPrefs }) {
+  const t = useT();
+  const save = useSetOwnHide();
+  const value = save.isPending && save.variables ? save.variables : prefs.hide;
+  return (
+    <label className={cn('inline-flex h-10 items-center gap-2 rounded-xl border px-3 text-sm transition', value === 'none' ? 'border-line text-ink-3' : 'border-brand/40 bg-brand/[0.08] text-ink')}>
+      {save.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <EyeOff className="size-4" />}
+      <span className="sr-only">{t('req.discover.hide.label')}</span>
+      <select
+        value={value}
+        disabled={save.isPending}
+        onChange={(e) => save.mutate(e.target.value as HideMode)}
+        title={save.isError ? (save.error as Error).message : t('req.discover.hide.label')}
+        className="cursor-pointer bg-transparent pr-1 text-sm outline-none"
+      >
+        {HIDE_MODES.map((m) => (
+          <option key={m} value={m}>
+            {t(`req.discover.hide.modes.${m}`)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /** No request system is on: Discover still browses, and admins get a nudge to switch StreamForge requests on. */
 function RequestsOffTip() {
   const t = useT();
@@ -427,15 +459,20 @@ export default function DiscoverPage() {
               <div className="space-y-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   {typeTabs}
-                  {d.source === 'tmdb' && (
-                    <Button variant="subtle" onClick={() => openBrowse(kind ?? 'movie', {})}>
-                      <SlidersHorizontal className="size-4" />
-                      {t('more.discover.browse')}
-                    </Button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {d.prefs && <HideControl prefs={d.prefs} />}
+                    {d.source === 'tmdb' && (
+                      <Button variant="subtle" onClick={() => openBrowse(kind ?? 'movie', {})}>
+                        <SlidersHorizontal className="size-4" />
+                        {t('more.discover.browse')}
+                      </Button>
+                    )}
+                  </div>
                 </div>
                 {!d.canRequest && <RequestsOffTip />}
                 {hero && <Hero i={hero} canRequest={d.canRequest} />}
+                {d.picked && d.picked.length > 0 && <RowCard title={t('req.discover.picked')} hint={t('req.discover.pickedHint')} items={d.picked} canRequest={d.canRequest} />}
+                {d.watched?.map((w) => <RowCard key={`${w.type}-${w.tmdbId}`} title={t('req.discover.watched', { title: w.title })} items={w.items} canRequest={d.canRequest} />)}
                 {d.because && <RowCard title={t('req.discover.because', { title: d.because.title })} items={d.because.items} canRequest={d.canRequest} />}
                 {d.recent && d.recent.length > 0 && <RowCard title={t('more.discover.recent')} items={d.recent} canRequest={false} />}
                 {d.custom?.map((c) => <RowCard key={c.id} title={c.name} items={c.items} canRequest={d.canRequest} more={() => openBrowse(c.type, c.filters, c.name)} />)}
