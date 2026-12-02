@@ -5,6 +5,7 @@ import { arrInstances } from './instances.js';
 import { allLibraryItems } from './mainServer.js';
 import type { JfCtx } from './jellyfin.js';
 import { seerr } from './seerr.js';
+import { watchHistory } from './history.js';
 import { blockedKeys, openRequestKeys, recentRequestsOf } from './requests.js';
 import { cached, genres, img, titleDetails, tmdb, tmdbReady, tmdbSettings, type TmdbListItem, type TmdbPage } from './tmdb.js';
 
@@ -32,6 +33,8 @@ export interface DiscoverItem {
   status: Status;
   /** When it arrived (recently added). */
   addedAt?: number;
+  /** For personal picks: the title someone watched that led here. */
+  reason?: string;
 }
 
 export const ROWS = ['trending', 'popular-movies', 'popular-tv', 'upcoming-movies', 'airing-tv', 'top-movies', 'top-tv'] as const;
@@ -166,14 +169,81 @@ async function seerrPage(path: string, page: number, fallback?: MediaType, query
 
 /* ---------------------------------- rows ---------------------------------- */
 
-async function annotate(ctx: JfCtx, items: DiscoverItem[]) {
+/* --------------------------- hiding what you have -------------------------- */
+
+/*
+ * Each person can hide titles that are already in the library (and, if they
+ * like, ones already requested) from Discover's lists. Series that are only
+ * partly there stay, since a missing season is still worth asking for. An
+ * admin picks the default; a person's own choice wins.
+ */
+export const HIDE_MODES = ['none', 'available', 'requested'] as const;
+export type HideMode = (typeof HIDE_MODES)[number];
+const HIDE_DEFAULT = 'discoverHideDefault';
+const hideKey = (userId: string) => `discoverHide:${userId}`;
+const isHideMode = (x: unknown): x is HideMode => (HIDE_MODES as readonly unknown[]).includes(x);
+
+export const hideDefault = (): HideMode => {
+  const v = readPref<unknown>(HIDE_DEFAULT, 'none');
+  return isHideMode(v) ? v : 'none';
+};
+export function setHideDefault(mode: HideMode) {
+  writePref(HIDE_DEFAULT, mode);
+}
+/** This person's own choice, if they've made one. */
+export const ownHide = (userId: string): HideMode | undefined => {
+  const v = readPref<unknown>(hideKey(userId), null);
+  return isHideMode(v) ? v : undefined;
+};
+/** `null` goes back to the admin's default. */
+export function setOwnHide(userId: string, mode: HideMode | null) {
+  writePref(hideKey(userId), mode);
+}
+export const hideFor = (userId: string) => ownHide(userId) ?? hideDefault();
+export const discoverPrefs = (userId: string) => ({ hide: hideFor(userId), own: ownHide(userId) ?? null, default: hideDefault() });
+
+const isHidden = (mode: HideMode, s: Status) => (mode === 'available' ? s === 'available' : mode === 'requested' ? s === 'available' || s === 'requested' : false);
+
+/** Marks each title as in the library, requested and so on; drops blocked titles and, unless `keepAll`, the ones this person hides. */
+async function annotate(ctx: JfCtx, items: DiscoverItem[], opts: { keepAll?: boolean } = {}) {
   const have = await titleStatuses(ctx).catch(() => new Map<string, Status>());
   // Titles an admin has blocked from requests aren't shown at all.
   const blocked = blockedKeys();
-  return items.filter((i) => !blocked.has(`${i.type}:${i.tmdbId}`)).map((i) => {
-    const s = have.get(`${i.type}:${i.tmdbId}`);
-    return s && s !== 'none' && (i.status === 'none' || s === 'available') ? { ...i, status: s } : i;
-  });
+  const hide = opts.keepAll ? 'none' : hideFor(ctx.userId);
+  return items
+    .filter((i) => !blocked.has(`${i.type}:${i.tmdbId}`))
+    .map((i) => {
+      const s = have.get(`${i.type}:${i.tmdbId}`);
+      return s && s !== 'none' && (i.status === 'none' || s === 'available') ? { ...i, status: s } : i;
+    })
+    .filter((i) => !isHidden(hide, i.status));
+}
+
+interface RawPage {
+  page: number;
+  totalPages: number;
+  items: DiscoverItem[];
+}
+
+/** Fewer titles than this after hiding, and the next page is fetched too. */
+const MIN_PAGE = 12;
+const itemKey = (i: DiscoverItem) => `${i.type}:${i.tmdbId}`;
+
+/**
+ * One page of a list, annotated. Hiding what's already here can leave a page
+ * thin, so it's topped up from the following pages (a few at most); `page`
+ * is then the last page used, so "load more" carries on after it.
+ */
+async function filled(ctx: JfCtx, page: number, fetch: (p: number) => Promise<RawPage>) {
+  let res = await fetch(page);
+  let items = await annotate(ctx, res.items);
+  const hiding = hideFor(ctx.userId) !== 'none';
+  for (let n = 0; hiding && items.length < MIN_PAGE && res.page < res.totalPages && n < 3; n++) {
+    res = await fetch(res.page + 1);
+    const seen = new Set(items.map(itemKey));
+    items = [...items, ...(await annotate(ctx, res.items)).filter((i) => !seen.has(itemKey(i)))];
+  }
+  return { page: res.page, totalPages: res.totalPages, items };
 }
 
 async function need() {
@@ -190,26 +260,33 @@ export async function row(ctx: JfCtx, id: RowId, page = 1, type?: MediaType) {
     // Trending can be asked for one kind directly.
     const def = id === 'trending' && type ? { path: `/trending/${type}/week`, type, region: false } : TMDB_ROWS[id];
     const region = def.region ? tmdbSettings().region : undefined;
-    const res = await cached(`row:${def.path}:${page}:${region ?? ''}`, 30 * 60_000, () => tmdb<TmdbPage>(def.path, { page, region }));
-    const items = res.results.map((r) => fromTmdb(r, def.type)).filter((x): x is DiscoverItem => !!x);
-    return { id, page: res.page, totalPages: Math.min(res.total_pages, 500), items: await annotate(ctx, items) };
+    return {
+      id,
+      ...(await filled(ctx, page, async (p) => {
+        const res = await cached(`row:${def.path}:${p}:${region ?? ''}`, 30 * 60_000, () => tmdb<TmdbPage>(def.path, { page: p, region }));
+        return { page: res.page, totalPages: Math.min(res.total_pages, 500), items: res.results.map((r) => fromTmdb(r, def.type)).filter((x): x is DiscoverItem => !!x) };
+      })),
+    };
   }
   const def = SEERR_ROWS[id];
   if (!def) return { id, page, totalPages: 0, items: [] };
-  const res = await seerrPage(def.path, page, def.type);
-  const items = type ? res.items.filter((i) => i.type === type) : res.items;
-  return { id, ...res, items: await annotate(ctx, items) };
+  return {
+    id,
+    ...(await filled(ctx, page, async (p) => {
+      const res = await seerrPage(def.path, p, def.type);
+      return { ...res, items: type ? res.items.filter((i) => i.type === type) : res.items };
+    })),
+  };
 }
+
+const tmdbPage = (res: TmdbPage, type: MediaType): RawPage => ({ page: res.page, totalPages: Math.min(res.total_pages, 500), items: res.results.map((r) => fromTmdb(r, type)).filter((x): x is DiscoverItem => !!x) });
 
 /** Titles of a genre, most popular first. */
 export async function genrePage(ctx: JfCtx, type: MediaType, genreId: number, page = 1) {
   const source = await need();
-  if (source === 'tmdb') {
-    const res = await cached(`genre:${type}:${genreId}:${page}`, 30 * 60_000, () => tmdb<TmdbPage>(`/discover/${type}`, { with_genres: genreId, sort_by: 'popularity.desc', page, 'vote_count.gte': 50 }));
-    return { page: res.page, totalPages: Math.min(res.total_pages, 500), items: await annotate(ctx, res.results.map((r) => fromTmdb(r, type)).filter((x): x is DiscoverItem => !!x)) };
-  }
-  const res = await seerrPage(type === 'movie' ? '/api/v1/discover/movies' : '/api/v1/discover/tv', page, type, { genre: genreId });
-  return { ...res, items: await annotate(ctx, res.items) };
+  if (source === 'tmdb')
+    return filled(ctx, page, async (p) => tmdbPage(await cached(`genre:${type}:${genreId}:${p}`, 30 * 60_000, () => tmdb<TmdbPage>(`/discover/${type}`, { with_genres: genreId, sort_by: 'popularity.desc', page: p, 'vote_count.gte': 50 })), type));
+  return filled(ctx, page, (p) => seerrPage(type === 'movie' ? '/api/v1/discover/movies' : '/api/v1/discover/tv', p, type, { genre: genreId }));
 }
 
 export async function genreList() {
@@ -222,17 +299,123 @@ export async function genreList() {
   return { movie: [], tv: [] };
 }
 
-/** The discovery page: the first page of every row, "because you asked for …", and the genres. */
-export async function discoverHome(ctx: JfCtx, type?: MediaType) {
-  const source = await need();
-  const rows = await Promise.all(
-    ROWS.map((id) =>
-      row(ctx, id, 1, type).catch((err: Error) => {
-        console.warn(`[discover] ${id}: ${err.message}`);
-        return { id, page: 1, totalPages: 0, items: [] as DiscoverItem[] };
+/* ------------------------ picked from your watch history ------------------------ */
+
+/*
+ * Personal suggestions from what someone has actually watched. Their recent
+ * plays (with a TMDB id, so they can be matched) become "seeds": a movie
+ * counts once, a series more the more episodes were watched (up to a point),
+ * and recent plays count more than old ones. Each seed's TMDB
+ * recommendations are pooled, so a title suggested by several things you
+ * watched comes first. Titles already in the library or requested are left
+ * out: these rows are for finding something to ask for.
+ */
+
+interface Seed {
+  type: MediaType;
+  tmdbId: number;
+  title: string;
+  weight: number;
+}
+
+const SEEDS = 8;
+/** How fast an old play stops counting: a play this many days ago counts about a third. */
+const DECAY_DAYS = 45;
+/** Episodes of one series that add weight; more than this says little more. */
+const MAX_EPISODES = 8;
+
+async function watchSeeds(ctx: JfCtx, userName: string) {
+  const h = await watchHistory(ctx, { days: 365, user: userName });
+  const now = Date.now();
+  const by = new Map<string, Seed & { episodes: number }>();
+  for (const r of h.rows) {
+    const m = r.link?.match(/^\/media\/(movie|tv)\/(\d+)$/);
+    if (!m) continue;
+    const type = m[1] as MediaType;
+    const tmdbId = Number(m[2]);
+    const k = `${type}:${tmdbId}`;
+    const recency = Math.exp(-Math.max(0, now - Date.parse(r.at)) / 86_400_000 / DECAY_DAYS);
+    const s = by.get(k) ?? { type, tmdbId, title: r.title, weight: 0, episodes: 0 };
+    if (type === 'movie') s.weight += recency;
+    else if (s.episodes < MAX_EPISODES) {
+      s.weight += recency * 0.3;
+      s.episodes++;
+    }
+    by.set(k, s);
+  }
+  return { seeds: [...by.values()].sort((a, b) => b.weight - a.weight).slice(0, SEEDS), watched: new Set(by.keys()) };
+}
+
+/** Raw picks for one person (before library status), cached for an hour. */
+function rawPicks(ctx: JfCtx, userName: string) {
+  return cache.get(`discover:picks:${ctx.userId}`, 60 * 60_000, async () => {
+    const { seeds, watched } = await watchSeeds(ctx, userName);
+    const pool = new Map<string, { item: DiscoverItem; score: number; from: Seed }>();
+    const bySeed = await Promise.all(
+      seeds.map(async (seed) => {
+        const d = await titleDetails(seed.type, seed.tmdbId).catch(() => undefined);
+        const recs = (d?.recommendations ?? []).map((r) => fromTmdb(r, seed.type)).filter((x): x is DiscoverItem => !!x && !watched.has(itemKey(x)));
+        recs.forEach((item, rank) => {
+          const k = itemKey(item);
+          const gain = seed.weight * (1 - rank / (recs.length + 5));
+          const cur = pool.get(k);
+          if (cur) {
+            cur.score += gain;
+            if (seed.weight > cur.from.weight) cur.from = seed;
+          } else pool.set(k, { item, score: gain, from: seed });
+        });
+        return { seed: { title: seed.title, type: seed.type, tmdbId: seed.tmdbId }, items: recs };
       }),
+    );
+    return {
+      picked: [...pool.values()].sort((a, b) => b.score - a.score).map((e) => ({ ...e.item, reason: e.from.title })),
+      bySeed,
+    };
+  });
+}
+
+/** Only what can still be asked for: not in the library, not already requested. */
+const askable = (i: DiscoverItem) => i.status === 'none' || i.status === 'partial';
+
+/** "Picked for you" and up to two "Because you watched …" rows (TMDB only). */
+export async function personalPicks(ctx: JfCtx, userName: string, type?: MediaType) {
+  const empty = { picked: [] as DiscoverItem[], watched: [] as { title: string; type: MediaType; tmdbId: number; items: DiscoverItem[] }[] };
+  if ((await discoverySource()) !== 'tmdb' || !userName) return empty;
+  const raw = await rawPicks(ctx, userName).catch((err: Error) => {
+    console.warn(`[discover] picks: ${err.message}`);
+    return undefined;
+  });
+  if (!raw) return empty;
+  const fresh = async (items: DiscoverItem[]) => (await annotate(ctx, items.filter((i) => !type || i.type === type), { keepAll: true })).filter(askable);
+  const picked = (await fresh(raw.picked)).slice(0, 20);
+  // Seeds' own rows, skipping ones that would mostly repeat "Picked for you"'s first titles.
+  const shown = new Set(picked.slice(0, 10).map(itemKey));
+  const watched: typeof empty.watched = [];
+  for (const s of raw.bySeed) {
+    if (watched.length >= 2) break;
+    if (type && s.seed.type !== type) continue;
+    const items = (await fresh(s.items)).slice(0, 20);
+    if (items.length < 6 || items.filter((i) => shown.has(itemKey(i))).length > items.length / 2) continue;
+    watched.push({ ...s.seed, items });
+    for (const i of items.slice(0, 10)) shown.add(itemKey(i));
+  }
+  return { picked: picked.length >= 6 ? picked : [], watched };
+}
+
+/** The discovery page: the first page of every row, personal picks, "because you asked for …", and the genres. */
+export async function discoverHome(ctx: JfCtx, type?: MediaType, userName = '') {
+  const source = await need();
+  const [rows, picks] = await Promise.all([
+    Promise.all(
+      ROWS.map((id) =>
+        row(ctx, id, 1, type).catch((err: Error) => {
+          console.warn(`[discover] ${id}: ${err.message}`);
+          return { id, page: 1, totalPages: 0, items: [] as DiscoverItem[] };
+        }),
+      ),
     ),
-  );
+    personalPicks(ctx, userName, type),
+  ]);
   // Recommendations from the last thing this person asked for (TMDB only).
   let because: { title: string; type: MediaType; tmdbId: number; items: DiscoverItem[] } | undefined;
   if (source === 'tmdb') {
@@ -252,7 +435,18 @@ export async function discoverHome(ctx: JfCtx, type?: MediaType) {
       )
     : [];
   const recent = (await recentlyAdded().catch(() => [] as DiscoverItem[])).filter((i) => !type || i.type === type);
-  return { source, rows: rows.filter((r) => r.items.length), because, custom: custom.filter((c) => c.items.length), recent, genres: await genreList(), studios: await studioList() };
+  return {
+    source,
+    rows: rows.filter((r) => r.items.length),
+    picked: picks.picked,
+    watched: picks.watched,
+    because: because?.items.length ? because : undefined,
+    custom: custom.filter((c) => c.items.length),
+    recent,
+    prefs: discoverPrefs(ctx.userId),
+    genres: await genreList(),
+    studios: await studioList(),
+  };
 }
 
 /* --------------------------- studios and networks -------------------------- */
@@ -339,11 +533,9 @@ export async function studioPage(ctx: JfCtx, kind: StudioKind, id: number, page 
   const type: MediaType = kind === 'company' ? 'movie' : 'tv';
   if (source === 'tmdb') {
     const query = kind === 'company' ? { with_companies: id } : { with_networks: id };
-    const res = await cached(`studio:${kind}:${id}:${page}`, 30 * 60_000, () => tmdb<TmdbPage>(`/discover/${type}`, { ...query, sort_by: 'popularity.desc', page }));
-    return { page: res.page, totalPages: Math.min(res.total_pages, 500), items: await annotate(ctx, res.results.map((r) => fromTmdb(r, type)).filter((x): x is DiscoverItem => !!x)) };
+    return filled(ctx, page, async (p) => tmdbPage(await cached(`studio:${kind}:${id}:${p}`, 30 * 60_000, () => tmdb<TmdbPage>(`/discover/${type}`, { ...query, sort_by: 'popularity.desc', page: p })), type));
   }
-  const res = await seerrPage(kind === 'company' ? `/api/v1/discover/movies/studio/${id}` : `/api/v1/discover/tv/network/${id}`, page, type);
-  return { ...res, items: await annotate(ctx, res.items) };
+  return filled(ctx, page, (p) => seerrPage(kind === 'company' ? `/api/v1/discover/movies/studio/${id}` : `/api/v1/discover/tv/network/${id}`, p, type));
 }
 
 /** Finds any movie studio by name (TMDB only; TMDB can't search networks). */
@@ -372,13 +564,13 @@ export async function collection(ctx: JfCtx, id: number) {
   if (source === 'tmdb') {
     const c = await cached(`collection:${id}`, 24 * 3600_000, () => tmdb<TmdbCollection>(`/collection/${id}`));
     const parts = [...c.parts].sort((a, b) => (a.release_date ?? '9999').localeCompare(b.release_date ?? '9999'));
-    return { id: c.id, name: c.name, overview: c.overview, poster: img(c.poster_path, 'w342'), backdrop: img(c.backdrop_path, 'w1280'), items: await annotate(ctx, parts.map((p) => fromTmdb(p, 'movie')).filter((x): x is DiscoverItem => !!x)) };
+    return { id: c.id, name: c.name, overview: c.overview, poster: img(c.poster_path, 'w342'), backdrop: img(c.backdrop_path, 'w1280'), items: await annotate(ctx, parts.map((p) => fromTmdb(p, 'movie')).filter((x): x is DiscoverItem => !!x), { keepAll: true }) };
   }
   const c = await cache.get(`discover:seerr:collection:${id}`, 24 * 3600_000, () =>
     seerr()!.get<{ id: number; name: string; overview?: string; posterPath?: string; backdropPath?: string; parts: SeerrItem[] }>(`/api/v1/collection/${id}`),
   );
   const parts = [...c.parts].sort((a, b) => (a.releaseDate ?? '9999').localeCompare(b.releaseDate ?? '9999'));
-  return { id: c.id, name: c.name, overview: c.overview, poster: img(c.posterPath, 'w342'), backdrop: img(c.backdropPath, 'w1280'), items: await annotate(ctx, parts.map((p) => fromSeerr(p, 'movie')).filter((x): x is DiscoverItem => !!x)) };
+  return { id: c.id, name: c.name, overview: c.overview, poster: img(c.posterPath, 'w342'), backdrop: img(c.backdropPath, 'w1280'), items: await annotate(ctx, parts.map((p) => fromSeerr(p, 'movie')).filter((x): x is DiscoverItem => !!x), { keepAll: true }) };
 }
 
 /* --------------------------------- people --------------------------------- */
@@ -425,7 +617,7 @@ export async function person(ctx: JfCtx, id: number) {
   // One entry per title, most popular first.
   const seen = new Set<string>();
   credits = credits.sort((a, b) => b.popularity - a.popularity).filter((c) => !seen.has(`${c.type}:${c.tmdbId}`) && seen.add(`${c.type}:${c.tmdbId}`));
-  const annotated = await annotate(ctx, credits.slice(0, 120));
+  const annotated = await annotate(ctx, credits.slice(0, 120), { keepAll: true });
   const roles = new Map(credits.map((c) => [`${c.type}:${c.tmdbId}`, c.role]));
   return { ...base, credits: annotated.map((i) => ({ ...i, role: roles.get(`${i.type}:${i.tmdbId}`) })) };
 }
@@ -460,8 +652,8 @@ export async function browse(ctx: JfCtx, type: MediaType, f: BrowseFilters, page
     return row(ctx, type === 'movie' ? 'popular-movies' : 'popular-tv', page);
   }
   const date = type === 'movie' ? 'primary_release_date' : 'first_air_date';
-  const q: Record<string, string | number | undefined> = {
-    page,
+  const q = (p: number): Record<string, string | number | undefined> => ({
+    page: p,
     sort_by: SORT[f.sort ?? 'popular'](type),
     with_genres: f.genre,
     with_companies: type === 'movie' ? f.company : undefined,
@@ -473,9 +665,8 @@ export async function browse(ctx: JfCtx, type: MediaType, f: BrowseFilters, page
     'vote_count.gte': f.sort === 'rating' || f.minRating ? 100 : undefined,
     [`${date}.gte`]: f.yearFrom ? `${f.yearFrom}-01-01` : undefined,
     [`${date}.lte`]: f.yearTo ? `${f.yearTo}-12-31` : f.sort === 'newest' ? new Date().toISOString().slice(0, 10) : undefined,
-  };
-  const res = await cached(`browse:${type}:${JSON.stringify(q)}`, 30 * 60_000, () => tmdb<TmdbPage>(`/discover/${type}`, q));
-  return { page: res.page, totalPages: Math.min(res.total_pages, 500), items: await annotate(ctx, res.results.map((r) => fromTmdb(r, type)).filter((x): x is DiscoverItem => !!x)) };
+  });
+  return filled(ctx, page, async (p) => tmdbPage(await cached(`browse:${type}:${JSON.stringify(q(p))}`, 30 * 60_000, () => tmdb<TmdbPage>(`/discover/${type}`, q(p))), type));
 }
 
 /** TMDB keywords by name, for custom rows. */

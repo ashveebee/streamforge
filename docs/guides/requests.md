@@ -300,6 +300,8 @@ audit log.
 The **Discover** page (in the main menu) is for finding something new:
 
 - a banner for what's trending this week,
+- **Picked for you** and **Because you watched …**: suggestions from what
+  you've actually watched (see below),
 - **Because you asked for …**: titles like the last thing you requested,
 - **Trending**, **Popular movies** and **Popular series**, **Coming soon to
   cinemas**, **Series on the air**, and the **top rated** of each, with
@@ -330,6 +332,39 @@ Every poster shows whether the title is **In library**, **Partly** there (some
 seasons), or **Requested**. Anything else has a **Request** button. A series
 requested from a poster gets every missing season; open its page to pick
 seasons or ask for 4K.
+
+### Picked for you
+
+With TMDB, Discover suggests titles from **your own watch history**: what you
+played on your media server over the last year, recent plays counting most.
+A movie counts once; a series counts more the more episodes you watched.
+StreamForge pools TMDB's recommendations for each of those, so a title that
+several things you watched point to comes first. Under each poster is the
+title that led to it ("Because you watched …").
+
+- **Picked for you** mixes everything; up to two **Because you watched …**
+  rows follow, one per title you've watched most lately.
+- Only titles you can still ask for are suggested: nothing already in the
+  library, already requested, blocked, or that you've watched.
+- Everyone gets their own picks. They're worked out again every hour.
+- Titles are matched by their TMDB id, so plays of something StreamForge
+  can't match to a title page aren't used. Without a TMDB key (Discover
+  from Seerr) these rows don't show.
+
+### Hide what you already have
+
+The menu next to **Browse and filter** chooses what Discover lists:
+
+- **Show everything** (marked as in the library, requested and so on),
+- **Hide what's in the library**, or
+- **Hide library and requested**.
+
+Series that are only partly there always show, since a missing season is
+still worth asking for. The choice is saved for your account, on every
+device, and applies to every list, genre, studio and Browse and filter.
+Collections, people's pages and **Recently added** always show everything.
+Admins choose the default for everyone else in **Settings → Requests →
+Discovery → Discover hides by default**.
 
 Discover needs one of these:
 

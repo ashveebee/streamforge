@@ -19,6 +19,7 @@ import { Input, Select } from '@/components/ui/Input';
 import { Switch } from '@/components/ui/Switch';
 import { Blocklist, PeopleOverrides, RoutingRules } from './RequestPolicy';
 import { DiscoverRowsSection } from './DiscoverRowsSection';
+import { HIDE_MODES, useDiscoverPrefs, useSetHideDefault, type HideMode } from '@/hooks/useDiscoverPrefs';
 import { AppApiSection } from './AppApiSection';
 import { getLocale, t } from '@/i18n';
 
@@ -119,8 +120,29 @@ function Discovery({ draft, onChange }: { draft: TmdbDraft; onChange: (d: TmdbDr
           </Select>
           <span className="mt-1 block text-[11px] text-ink-4">{t('req.tmdb.regionFor')}</span>
         </label>
+        <HideDefault />
       </div>
     </div>
+  );
+}
+
+/** What Discover hides for people who haven't chosen for themselves. Saves straight away. */
+function HideDefault() {
+  const prefs = useDiscoverPrefs();
+  const save = useSetHideDefault();
+  if (!prefs.data) return null;
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-medium text-ink-3">{t('req.discover.hide.default')}</span>
+      <Select value={prefs.data.default} disabled={save.isPending} onChange={(e) => save.mutate(e.target.value as HideMode)}>
+        {HIDE_MODES.map((m) => (
+          <option key={m} value={m}>
+            {t(`req.discover.hide.modes.${m}`)}
+          </option>
+        ))}
+      </Select>
+      <span className={cn('mt-1 block text-[11px]', save.isError ? 'text-bad' : 'text-ink-4')}>{save.isError ? (save.error as Error).message : t('req.discover.hide.defaultHint')}</span>
+    </label>
   );
 }
 

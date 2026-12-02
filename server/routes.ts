@@ -46,7 +46,7 @@ import { prowlarrOverview } from './services/prowlarr.js';
 import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
 import { appApiSettings, claimOwner, newKey as newAppKey, peopleCount as appApiPeople, saveAppApi } from './appapi/base.js';
-import { browse, collection as discoverCollection, customRows, discoverHome, discoverySource, genrePage, person as discoverPerson, row as discoverRow, ROWS as DISCOVER_ROWS, saveCustomRows, searchKeywords, searchStudios, studioPage } from './services/discover.js';
+import { browse, collection as discoverCollection, customRows, discoverHome, discoverPrefs, discoverySource, HIDE_MODES, setHideDefault, setOwnHide, genrePage, person as discoverPerson, row as discoverRow, ROWS as DISCOVER_ROWS, saveCustomRows, searchKeywords, searchStudios, studioPage } from './services/discover.js';
 import { describeTmdb, testTmdbKey, tmdbOptions, tmdbReady, updateTmdb } from './services/tmdb.js';
 import * as ownIssues from './services/issues.js';
 import { ISSUE_KINDS } from './services/issues.js';
@@ -1305,7 +1305,37 @@ api.get(
   handle(null, async (req) => {
     if (!canDiscover(req)) throw new HttpError(403, 'Discovery isn’t available to your account.', 'forbidden');
     const type = req.query.type === 'movie' || req.query.type === 'tv' ? req.query.type : undefined;
-    return { ...(await discoverHome(ctxOf(req.session!), type)), canRequest: !!(await requestSource()) };
+    return { ...(await discoverHome(ctxOf(req.session!), type, req.session!.userName)), canRequest: !!(await requestSource()) };
+  }),
+);
+// Whether Discover hides titles already in the library (or requested): each person's own choice, and the admins' default.
+api.get(
+  '/discover/prefs',
+  handle(null, async (req) => {
+    if (!canDiscover(req)) throw new HttpError(403, 'Discovery isn’t available to your account.', 'forbidden');
+    return discoverPrefs(req.session!.userId);
+  }),
+);
+const hideBody = z.object({ hide: z.enum(HIDE_MODES).nullable() }).strict();
+api.put(
+  '/discover/prefs',
+  handle(null, async (req) => {
+    if (!canDiscover(req)) throw new HttpError(403, 'Discovery isn’t available to your account.', 'forbidden');
+    const b = hideBody.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid setting');
+    setOwnHide(req.session!.userId, b.data.hide);
+    return discoverPrefs(req.session!.userId);
+  }),
+);
+api.put(
+  '/discover/prefs/default',
+  requireAdmin,
+  handle(null, async (req) => {
+    const b = z.object({ hide: z.enum(HIDE_MODES) }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid setting');
+    setHideDefault(b.data.hide);
+    audit(req, `[requests] Discover hides by default: ${b.data.hide}`);
+    return discoverPrefs(req.session!.userId);
   }),
 );
 api.get(
