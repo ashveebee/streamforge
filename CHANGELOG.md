@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.3.4](https://github.com/ashveebee/streamforge/compare/v2.3.3...v2.3.4) (2026-12-02)
+
+
+### Bug Fixes
+
+* **arr:** use API route for covers so posters load with auth enabled ([d1ad659](https://github.com/ashveebee/streamforge/commit/d1ad659c476cfa1306043ccaad7638f3d18ff09c))
+
+
+### Documentation
+
+* add PR title guide and PR/issue templates ([e5089f2](https://github.com/ashveebee/streamforge/commit/e5089f2df1159fbffef0c555a00982d7fdf13c9d))
+
 ## [2.3.3](https://github.com/ashveebee/streamforge/compare/v2.3.2...v2.3.3) (2026-12-01)
 
 
