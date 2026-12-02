@@ -77,7 +77,7 @@ for (const kind of ARR_KINDS) {
     }
     // Ask for the small variant (e.g. poster-500.jpg) unless one was requested.
     const sized = /-\d+\./.test(file) ? file : file.replace(/\.(\w+)$/, '-500.$1');
-    void pipeImage(res, inst.client.raw(`/MediaCover/${id}/${sized}`, undefined, { Accept: 'image/*' }));
+    void pipeImage(res, inst.client.raw(`/api/v3/mediacover/${id}/${sized}`, undefined, { Accept: 'image/*' }));
   });
 
   /* Intelligent import for downloads that couldn't be matched automatically. */
