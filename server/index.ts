@@ -11,6 +11,8 @@ import { startHostMetrics } from './host.js';
 import { startAutoImport } from './services/autoImport.js';
 import { startCleanup } from './services/cleanup.js';
 import { startSeerrWatch } from './services/seerr.js';
+import { startRequestTracker } from './services/requests.js';
+import { startWatchlistSync } from './services/watchlist.js';
 import { startPlaybackRecorder } from './services/playStats.js';
 import { startStorageSampler } from './services/storage.js';
 import { startClientSampler } from './services/clients/index.js';
@@ -26,6 +28,7 @@ import { dbPath } from './lib/db.js';
 import { resolve, SERVICE_IDS, SERVICE_NAMES } from './settings.js';
 import { mainExtra, mediaReady } from './services/mainServer.js';
 import { MEDIA_SERVER_NAMES } from './services/mediaServers.js';
+import { appApiRouter } from './appapi/index.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -54,12 +57,16 @@ app.use(
 // Backups can be large (they may include play history); everything else is small.
 const smallJson = express.json({ limit: '32kb' });
 const largeJson = express.json({ limit: '50mb' });
+// Settings changes can carry whole quality profiles and custom formats.
+const configJson = express.json({ limit: '2mb' });
 // Kometa webhooks parse their own (possibly large) bodies, after the address is checked.
-app.use((req, res, next) => (req.path.startsWith('/api/hooks/') ? next() : (req.path === '/api/settings/backup/restore' ? largeJson : smallJson)(req, res, next)));
+app.use((req, res, next) => (req.path.startsWith('/api/hooks/') ? next() : (req.path === '/api/settings/backup/restore' ? largeJson : req.path.startsWith('/api/configure/') ? configJson : smallJson)(req, res, next)));
 
 app.get('/healthz', (_req, res) => res.json({ ok: true, version: VERSION }));
 // Webhooks from Kometa: no session or CSRF header (Kometa can't send one); the address's token is the credential.
 app.use('/api/hooks', hooksRouter);
+// The requests API for apps (like Moonfin): its own sign-in (a session cookie or the app key), no CSRF header.
+app.use('/api/v1', appApiRouter);
 app.use('/api', requireCsrfHeader);
 app.use('/api/auth', authRouter);
 app.use('/api', api);
@@ -117,6 +124,8 @@ app.listen(config.port, config.host, () => {
   startAutoImport();
   startCleanup();
   startSeerrWatch();
+  startRequestTracker();
+  startWatchlistSync();
   startPlaybackRecorder();
   startStorageSampler();
   startClientSampler();

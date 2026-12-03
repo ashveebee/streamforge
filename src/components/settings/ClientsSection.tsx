@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input, Select } from '@/components/ui/Input';
 import { Switch } from '@/components/ui/Switch';
+import { ConfigureLink } from './ConfigureLink';
 import { t } from '@/i18n';
 
-const PORT: Record<ClientType, string> = { qbittorrent: '8080', transmission: '9091', sabnzbd: '8080', nzbget: '6789' };
+const PORT: Record<ClientType, string> = { qbittorrent: '8080', transmission: '9091', biglybt: '9091', sabnzbd: '8080', nzbget: '6789' };
 
 function ClientRow({ c, types, onDone }: { c?: ClientSettingsView; types: { id: ClientType; name: string; fields: ('username' | 'password' | 'apiKey')[] }[]; onDone?: () => void }) {
   const blank = { type: c?.type ?? ('qbittorrent' as ClientType), name: c?.name ?? '', url: c?.url ?? '', username: c?.username ?? '', password: '', apiKey: '' };
@@ -76,6 +77,7 @@ function ClientRow({ c, types, onDone }: { c?: ClientSettingsView; types: { id: 
         </div>
         {c ? (
           <>
+            {c.enabled && <ConfigureLink id={`client.${c.id}`} name={c.name} />}
             <Switch checked={c.enabled} disabled={busy} onChange={(v) => save.mutate({ id: c.id, enabled: v })} label={c.enabled ? t('sec.switchOff', { name: c.name }) : t('sec.switchOn', { name: c.name })} />
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => confirm(t('sec.clients.confirmRemove', { name: c.name })) && remove.mutate(c.id)}>
               <Trash2 className="size-3.5" /> {t('library.dl.remove')}
@@ -95,7 +97,7 @@ function ClientRow({ c, types, onDone }: { c?: ClientSettingsView; types: { id: 
   );
 }
 
-/** qBittorrent, Transmission, SABnzbd and NZBGet connections. */
+/** qBittorrent, Transmission, BiglyBT, SABnzbd and NZBGet connections. */
 export function ClientsSection() {
   const q = useClientSettings();
   const [adding, setAdding] = useState(false);

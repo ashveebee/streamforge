@@ -4,7 +4,6 @@ import { useSeerr, useServiceConfig } from '@/hooks/queries';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ServiceIcon } from '@/components/ui/ServiceIcon';
 import { relative } from '@/lib/format';
-import { ServiceHeader } from '@/components/layout/ServiceHeader';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { ChartTooltip, Legend } from '@/components/ui/Chart';
 import { FadeImage } from '@/components/ui/Image';
@@ -24,16 +23,25 @@ const SPLIT = [
 export default function SeerrPage() {
   const q = useSeerr();
   const t = useT();
-  const silo = useServiceConfig().data?.requests === 'silo';
+  const source = useServiceConfig().data?.requests;
+  const silo = source === 'silo';
   return (
     <>
       {/* With Silo's own requests, this page shows those instead of Seerr's. */}
       {silo ? (
         <PageHeader icon={<ServiceIcon id="silo" size={52} />} eyebrow="Silo" title={t('nav.requests')} description={t('library.requests.silo')} />
+      ) : source === 'streamforge' ? (
+        <PageHeader
+          icon={<span className="grid size-[52px] shrink-0 place-items-center rounded-2xl border border-line bg-white/[0.04]"><Inbox className="size-6 text-brand" /></span>}
+          eyebrow="StreamForge"
+          title={t('nav.requests')}
+          description={t('req.pageDescription')}
+        />
       ) : (
-        <ServiceHeader id="seerr" />
+        // Seerr's requests use the same Requests page as StreamForge's own.
+        <PageHeader icon={<ServiceIcon id="seerr" size={52} />} eyebrow="Seerr" title={t('nav.requests')} description={t('req.pageDescriptionSeerr')} />
       )}
-      <QueryState query={q} skeleton={<PageLoader label={t('library.requests.loading')} hint={t('library.requests.asking', { server: silo ? 'Silo' : 'Seerr' })} />}>
+      <QueryState query={q} skeleton={<PageLoader label={t('library.requests.loading')} hint={t('library.requests.asking', { server: silo ? 'Silo' : source === 'streamforge' ? 'Sonarr/Radarr' : 'Seerr' })} />}>
         {(d) => {
           const split = SPLIT.map((s) => ({ name: s.label, value: d.counts[s.key], color: s.color }));
           return (

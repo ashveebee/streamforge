@@ -108,6 +108,145 @@ const migrations = [
      event TEXT NOT NULL,
      data  TEXT NOT NULL
    );`,
+  // What each settings change replaced, so it can be undone (see services/configure).
+  `CREATE TABLE config_snapshots (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     at          INTEGER NOT NULL,
+     target      TEXT NOT NULL,
+     target_name TEXT NOT NULL,
+     app         TEXT NOT NULL,
+     user_name   TEXT,
+     summary     TEXT NOT NULL,
+     data        TEXT NOT NULL,
+     failed      TEXT,
+     undo_of     INTEGER,
+     undone_by   INTEGER
+   );
+   CREATE INDEX config_snapshots_target ON config_snapshots(target, at);`,
+  // StreamForge's own requests (see services/requests.ts).
+  `CREATE TABLE requests (
+     id             INTEGER PRIMARY KEY AUTOINCREMENT,
+     type           TEXT NOT NULL,
+     tmdb_id        INTEGER NOT NULL,
+     tvdb_id        INTEGER,
+     title          TEXT NOT NULL,
+     year           INTEGER,
+     poster         TEXT,
+     backdrop       TEXT,
+     seasons        TEXT NOT NULL DEFAULT '[]',
+     is4k           INTEGER NOT NULL DEFAULT 0,
+     status         TEXT NOT NULL,
+     user_id        TEXT NOT NULL,
+     user_name      TEXT NOT NULL,
+     created_at     INTEGER NOT NULL,
+     decided_at     INTEGER,
+     decided_by     TEXT,
+     reason         TEXT,
+     instance       TEXT,
+     arr_id         INTEGER,
+     error          TEXT,
+     available_at   INTEGER,
+     imported_from  TEXT,
+     profile_id     INTEGER,
+     profile_name   TEXT,
+     root_folder    TEXT,
+     tags           TEXT,
+     route          TEXT
+   );
+   CREATE INDEX requests_status ON requests(status);
+   CREATE INDEX requests_user ON requests(user_id, created_at);
+   CREATE INDEX requests_tmdb ON requests(type, tmdb_id);
+   CREATE UNIQUE INDEX requests_imported ON requests(imported_from);`,
+  // StreamForge accounts for people without a media server account (see services/accounts.ts).
+  `CREATE TABLE accounts (
+     id             TEXT PRIMARY KEY,
+     username       TEXT NOT NULL UNIQUE,
+     display_name   TEXT NOT NULL,
+     password_hash  TEXT NOT NULL,
+     created_at     INTEGER NOT NULL,
+     created_by     TEXT,
+     disabled       INTEGER NOT NULL DEFAULT 0,
+     last_login_at  INTEGER
+   );
+   CREATE TABLE account_invites (
+     token_hash   TEXT PRIMARY KEY,
+     kind         TEXT NOT NULL,
+     note         TEXT,
+     account_id   TEXT,
+     created_at   INTEGER NOT NULL,
+     created_by   TEXT,
+     expires_at   INTEGER NOT NULL,
+     used_at      INTEGER
+   );`,
+  // Problems people report with a title (see services/issues.ts).
+  `CREATE TABLE issues (
+     id           INTEGER PRIMARY KEY AUTOINCREMENT,
+     type         TEXT NOT NULL,
+     tmdb_id      INTEGER NOT NULL,
+     title        TEXT NOT NULL,
+     poster       TEXT,
+     season       INTEGER,
+     episode      INTEGER,
+     kind         TEXT NOT NULL,
+     message      TEXT NOT NULL,
+     user_id      TEXT NOT NULL,
+     user_name    TEXT NOT NULL,
+     status       TEXT NOT NULL,
+     created_at   INTEGER NOT NULL,
+     updated_at   INTEGER NOT NULL,
+     resolved_at  INTEGER,
+     resolved_by  TEXT
+   );
+   CREATE INDEX issues_status ON issues(status, updated_at);
+   CREATE INDEX issues_title ON issues(type, tmdb_id);
+   CREATE TABLE issue_comments (
+     id         INTEGER PRIMARY KEY AUTOINCREMENT,
+     issue_id   INTEGER NOT NULL,
+     user_id    TEXT NOT NULL,
+     user_name  TEXT NOT NULL,
+     is_admin   INTEGER NOT NULL DEFAULT 0,
+     message    TEXT NOT NULL,
+     at         INTEGER NOT NULL
+   );
+   CREATE INDEX issue_comments_issue ON issue_comments(issue_id, at);`,
+  // Everyone's own watchlist (see services/watchlist.ts).
+  `CREATE TABLE watchlist (
+     user_id   TEXT NOT NULL,
+     type      TEXT NOT NULL,
+     tmdb_id   INTEGER NOT NULL,
+     title     TEXT NOT NULL,
+     year      INTEGER,
+     poster    TEXT,
+     added_at  INTEGER NOT NULL,
+     source    TEXT NOT NULL DEFAULT 'streamforge',
+     PRIMARY KEY (user_id, type, tmdb_id)
+   );`,
+  // The requests API for apps (see server/appapi): numbers apps use for people, titles and instances.
+  `CREATE TABLE appapi_people (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     sf_id       TEXT NOT NULL UNIQUE,
+     kind        INTEGER NOT NULL,
+     name        TEXT NOT NULL,
+     login       TEXT,
+     admin       INTEGER NOT NULL DEFAULT 0,
+     created_at  INTEGER NOT NULL,
+     updated_at  INTEGER NOT NULL
+   );
+   CREATE TABLE appapi_titles (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     type        TEXT NOT NULL,
+     tmdb_id     INTEGER NOT NULL,
+     tvdb_id     INTEGER,
+     created_at  INTEGER NOT NULL,
+     arrived_at  INTEGER,
+     UNIQUE (type, tmdb_id)
+   );
+   CREATE TABLE appapi_numbers (
+     kind  TEXT NOT NULL,
+     key   TEXT NOT NULL,
+     n     INTEGER NOT NULL,
+     PRIMARY KEY (kind, key)
+   );`,
 ];
 
 /** Reads a JSON preference, or `fallback` when missing or unreadable. */

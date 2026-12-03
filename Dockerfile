@@ -10,25 +10,49 @@ COPY . .
 ARG VERSION=""
 RUN STREAMFORGE_VERSION="${VERSION}" npm run build
 
+# ---- tmdbkey: the built-in TMDB key, from a build secret ----
+# Release builds pass it as a secret (never a build arg, so it isn't recorded in
+# the image's build history). Secrets don't change Docker's cache key, so builds
+# skip the cache for this stage (--no-cache-filter tmdbkey). No secret: no key,
+# and admins add their own in Settings.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS tmdbkey
+RUN --mount=type=secret,id=tmdb_key,required=false \
+    mkdir -p /out && if [ -s /run/secrets/tmdb_key ]; then install -m 0444 /run/secrets/tmdb_key /out/tmdb.key; fi
+
 # ---- deps: production dependencies for the target platform ----
-FROM node:26-alpine AS deps
+FROM node:26-trixie-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 
 # ---- runtime ----
-FROM node:26-alpine
+# Debian rather than Alpine: the NVIDIA Container Toolkit mounts the host's
+# nvidia-smi, which needs glibc. GPU metrics read it, sysfs (AMD) and
+# intel_gpu_top (Intel), which gets CAP_PERFMON as a file capability so it can
+# run as the node user when the container is given that capability.
+FROM node:26-trixie-slim
 ARG VERSION=""
+ARG TARGETARCH
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends wget pciutils \
+ && if [ "$TARGETARCH" = "amd64" ]; then \
+      apt-get install -y --no-install-recommends intel-gpu-tools libcap2-bin \
+      && setcap cap_perfmon+ep "$(command -v intel_gpu_top)" \
+      && apt-get purge -y libcap2-bin; \
+    fi \
+ && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \
     PORT=4000 \
     DATA_DIR=/data \
-    STREAMFORGE_VERSION=${VERSION}
+    STREAMFORGE_VERSION=${VERSION} \
+    NVIDIA_DRIVER_CAPABILITIES=utility
 WORKDIR /app
 # Settings saved from the UI live in a SQLite database here — mount a volume.
 RUN mkdir -p /data && chown node:node /data && chmod 700 /data
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-server ./dist-server
+COPY --from=tmdbkey /out/ ./dist-server/
 COPY package.json LICENSE ./
 LABEL org.opencontainers.image.title="StreamForge" \
       org.opencontainers.image.description="A unified control centre for your Jellyfin media server ecosystem" \

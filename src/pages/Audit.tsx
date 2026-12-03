@@ -15,7 +15,8 @@ import { getLocale, t } from '@/i18n';
 const CATEGORIES = ['auth', 'settings', 'jellyfin', 'seerr', 'queue', 'search', 'cleanup', 'auto-import', 'notify', 'storage'] as const;
 const label = (c: string) => ((CATEGORIES as readonly string[]).includes(c) ? t(`admin.audit.cat.${c as (typeof CATEGORIES)[number]}`) : c.charAt(0).toUpperCase() + c.slice(1));
 
-export default function AuditPage() {
+/** The audit log, as a page of its own or (embedded) inside Settings. */
+export default function AuditPage({ embedded }: { embedded?: boolean } = {}) {
   const { user } = useAuth();
   const [category, setCategory] = useState('');
   const [who, setWho] = useState('');
@@ -31,7 +32,7 @@ export default function AuditPage() {
 
   return (
     <>
-      <PageHeader eyebrow={t('admin.audit.eyebrow')} title={t('nav.auditLog')} description={t('admin.audit.description')} />
+      {!embedded && <PageHeader eyebrow={t('admin.audit.eyebrow')} title={t('nav.auditLog')} description={t('admin.audit.description')} />}
       <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_180px_180px]">
         <label className="relative">
           <span className="sr-only">{t('nav.search')}</span>

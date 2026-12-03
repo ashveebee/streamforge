@@ -41,6 +41,8 @@ import * as silo from './services/silo.js';
 import { isMainServer, notJellyfinMain } from './services/mainServer.js';
 import { APPS, discoverApps, fromConnectedApps, type AppId } from './services/appDiscovery.js';
 import { kometaSettings, updateKometa } from './services/kometa.js';
+import { seerrTurnedOn } from './services/requests.js';
+import { saveAppApi } from './appapi/base.js';
 import { collectionSettings, updateCollectionSettings } from './services/kometaCollections.js';
 import type { HealthProbe, ServiceId } from './services/types.js';
 import {
@@ -239,6 +241,11 @@ settingsRouter.put('/services/:id', (req, res) => {
   saveSettings(id, s, req.session!.userName);
   // Entering a service's details means it's wanted: switch it back on if setup turned it off.
   if (s.url && canDisable(id) && !isEnabled(id)) setEnabled(id, true);
+  // Only one request system is on: connecting Seerr makes it the one.
+  if (id === 'seerr' && isEnabled('seerr')) {
+    seerrTurnedOn();
+    saveAppApi({ enabled: false });
+  }
   // Sessions belong to the old Jellyfin server; they mean nothing on a new one.
   const signedOut = id === 'jellyfin' && origin(previous.url) !== origin(s.url);
   if (signedOut) sessions.clear();
@@ -277,6 +284,12 @@ settingsRouter.put('/services/:id/enabled', (req, res) => {
     return;
   }
   setEnabled(id, parsed.data.enabled);
+  // Only one request system is on: switching Seerr on switches StreamForge's own requests off.
+  if (id === 'seerr' && parsed.data.enabled) {
+    seerrTurnedOn();
+    // The requests API for apps is part of StreamForge's own requests.
+    saveAppApi({ enabled: false });
+  }
   audit(req, `[settings] ${SERVICE_NAMES[id]} ${parsed.data.enabled ? 'enabled' : 'disabled'}`);
   res.json({ service: describe(id), signedOut: false });
 });

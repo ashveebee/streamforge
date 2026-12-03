@@ -16,8 +16,8 @@
 
 A modern control centre for a **Jellyfin, Plex, Emby or Silo** media server and the
 services around it: **Sonarr, Radarr, Lidarr, Readarr, Bazarr, Prowlarr, Seerr,
-Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, SABnzbd,
-NZBGet). Each install watches one media server, chosen on first run; then
+Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
+SABnzbd, NZBGet). Each install watches one media server, chosen on first run; then
 StreamForge finds your apps on the network so you only paste their keys.
 Using Plex, Emby or Silo? See [Plex, Emby and Silo households](#plex-emby-and-silo-households).
 
@@ -75,7 +75,8 @@ server.
     <td><a href="docs/screenshots/title.jpg"><img src="docs/screenshots/title.jpg" alt="A movie page with its details, files, cast and who has watched it"></a><br><b>Title pages.</b> Details, files and audio tracks, who has watched it, and more like this.</td>
   </tr>
   <tr>
-    <td colspan="2"><a href="docs/screenshots/buffering.jpg"><img src="docs/screenshots/buffering.jpg" alt="Buffering diagnosis: a stream that stalled, the likely cause with evidence, and what to try"></a><br><b>Why did it buffer?</b> Spots streams that stalled and explains the likely cause, from the transcoder to your upload.</td>
+    <td><a href="docs/screenshots/buffering.jpg"><img src="docs/screenshots/buffering.jpg" alt="Buffering diagnosis: a stream that stalled, the likely cause with evidence, and what to try"></a><br><b>Why did it buffer?</b> Spots streams that stalled and explains the likely cause, from the transcoder to your upload.</td>
+    <td><a href="docs/screenshots/configure.jpg"><img src="docs/screenshots/configure.jpg" alt="Configure apps: Sonarr quality profiles, with every connected app listed on the left"></a><br><b>Configure apps.</b> Change your apps’ settings from their page in Settings, preview every change, and undo it later.</td>
   </tr>
 </table>
 
@@ -115,9 +116,9 @@ server.
     (`sonarr.example.com`). Found apps have their address filled in; paste the
     API key to connect. Once Seerr or Prowlarr is connected, StreamForge
     offers to connect the Sonarr and Radarr they already know, keys copied on
-    the server. It's at `/setup`, linked from Settings → Services.
+    the server. It's at `/setup`, linked from Settings → Media server.
   - *One media server per install:* the server chosen on first run stays.
-    Settings → Services lets you change its address and key, not swap it.
+    Settings → Media server lets you change its address and key, not swap it.
     Jellyfin and Emby streams can be paused, messaged and stopped. Plex
     streams can only be stopped, with a reason the viewer sees (stopping
     needs Plex Pass). Plex has no activity log, so its page shows recent
@@ -161,7 +162,7 @@ server.
   - the last successful check;
   - issues the service reports about itself.
 
-  It also shows host CPU, RAM, network and filesystems, computes download
+  It also shows host CPU, RAM, GPU, network and filesystems, computes download
   throughput, and forecasts storage: disk usage is recorded hourly and a trend
   through the last 30 days estimates when each volume will be full.
 - **Playback stats.** A Stats page shows plays per day split by direct play vs
@@ -197,14 +198,56 @@ server.
 - **Stalled download cleanup.** When turned on (System page), downloads with no
   progress for a chosen time, and optionally ones the client reports as failed,
   are removed, blocklisted and searched for again. At most 10 per sweep.
-- **Notifications.** Send alerts to Discord, ntfy, Pushover, any webhook
+- **Requests without Seerr.** StreamForge has its own request system. People
+  ask for a movie, or for chosen seasons of a series, from search or a title
+  page. An admin approves it, or it's approved straight away for admins,
+  trusted people or everyone. StreamForge adds it to the right Sonarr or Radarr
+  (a separate one for 4K, if you like), monitoring only the seasons asked for.
+  It then follows the request through the download queue until the files are
+  there, and tells the person who asked on their phone or browser. Quotas
+  limit how much each person can ask for in a period, with per-person
+  overrides (their own approval, 4K, quota, or no requests at all). Routing
+  rules send anime, kids' films or a language to their own instance, quality
+  profile, root folder and tags. People can watchlist titles (and bring in
+  their Plex watchlist) to request them automatically, change waiting
+  requests, report problems with a title and talk them through with admins,
+  and be told by email, ntfy, Pushover, Telegram or Discord as well as push.
+  Seerr's requests can be imported in one click. It's on by default only when Seerr isn't connected,
+  and you choose in Settings → Requests. See the
+  [requests guide](docs/guides/requests.md).
+- **Accounts for people without a media server account.** Invite a friend
+  with a link (it works once and expires) and they create a StreamForge
+  account with their own username and password. These accounts can only make
+  requests: Discover, title pages and their own page with their requests,
+  personal notifications, two-factor sign-in and a password change. They
+  can't see what's playing, anyone's history, your apps or Settings. Admins
+  can disable or remove them, or send a password reset link, from Settings →
+  Access. See [StreamForge accounts](docs/guides/requests.md#streamforge-accounts).
+- **Discover.** Browse what's trending, popular, coming soon and top rated,
+  by studio, TV network or genre, plus **picks from your own watch
+  history** ("Picked for you", "Because you watched …") and "because you
+  asked for …", for
+  everything or just movies or series, recently added, your own keyword
+  rows, and filters by year, language and rating. Collections can be
+  requested whole, and cast link to each person's films and series. Every
+  title is marked as already
+  in the library, partly there, or requested (or, if you like, titles you
+  already have are hidden), and anything else can be
+  requested straight from its poster. Titles come from TMDB (release images
+  have a TMDB key built in, like Seerr; you can add your own), or from Seerr
+  when it's connected. With TMDB, title pages also get full details, cast,
+  trailers and "more like this" without Seerr.
+- **Request apps.** Request apps such as Moonfin can use StreamForge's own
+  requests through a small, compatible API, with people signing in with
+  their own accounts. See the [requests API for apps](docs/guides/app-api.md).
+- **Notifications.** Send alerts to Discord, Slack, Telegram, ntfy, Pushover, Gotify, Pushbullet, email, any webhook
   (optionally HMAC-signed) or straight to your phone or browser with web push.
   Pick events per channel: service offline or back, disk almost full, imports
   done or failed, stalled downloads removed, and new requests to approve.
 - **Member access.** Let non-admin Jellyfin users sign in and choose which
   pages they see. Access is enforced by the server, and every action stays
   admin-only.
-- **Download clients.** Connect qBittorrent, Transmission, SABnzbd or NZBGet
+- **Download clients.** Connect qBittorrent, Transmission, BiglyBT, SABnzbd or NZBGet
   for real transfer speeds and a Downloads page listing everything in each
   client. Admins can pause and resume, remove (with or without files) and set
   speed limits.
@@ -212,7 +255,7 @@ server.
   Sonarr/Radarr instance, Lidarr and Readarr at once, and jump to any page.
   New titles come from Seerr, where people can request them in their own
   name; admins can also add a title straight to Sonarr or Radarr.
-- **Watch history for every user.** Admins get a **Watch history** page:
+- **Watch history for every user.** Admins get a **Watch history** tab on Stats:
   pick a person (or everyone) and a time range to see each play with its
   poster, the time, episode, app, device, how long they watched and whether
   it transcoded, plus their most-watched titles and usual device. Older
@@ -274,6 +317,33 @@ server.
 - **Rules.** Simple automations: if a disk is nearly full, pause the download
   clients; if downloads stall, run the cleanup; if a service stays down,
   notify; and more. Rules never delete anything.
+- **Configure apps.** Each app in Settings has a **Configure** button: change
+  its settings without leaving StreamForge,
+  and undo any change later. Every change is previewed first as a list of
+  exactly which fields will change. If the app was changed by someone else in
+  the meantime, the change is refused rather than overwriting theirs. Each
+  apply keeps a snapshot, so it can be undone from History, and goes in the
+  audit log. Only what you edit is sent: other settings are never rewritten
+  or removed. Admins only.
+  - *Sonarr and Radarr:* custom formats (with JSON import from TRaSH Guides,
+    Recyclarr or another app’s Export), quality profiles (qualities, order,
+    upgrade cutoff, custom format scores), quality sizes, delay profiles,
+    release profiles (Sonarr), naming and media management. A **release
+    tester** asks the app itself how it reads a release name and how each
+    profile scores it. **Copy a profile** to another instance, and the custom
+    formats it needs come with it.
+  - *Prowlarr:* turn indexers on or off, set priority and sync profile, choose
+    how each app is synced, sync now and test every indexer.
+  - *Bazarr:* language profiles.
+  - *Download clients:* categories (qBittorrent, SABnzbd), speed limits and
+    the alternative-speed schedule, and seeding limits (qBittorrent,
+    Transmission).
+  - *Media server:* scheduled task times, what each user may do (admin,
+    remote access, libraries, downloads, transcoding, bitrate and stream
+    limits) and library options on Jellyfin and Emby; library settings and
+    the maintenance window on Plex.
+  - Anything the forms don’t cover can be edited as JSON, with the same
+    preview and undo. See the [Configure apps guide](docs/guides/configure.md).
 - **Audit log.** Every change made through StreamForge — settings, approvals,
   stream controls, queue actions, sign-ins — with who did it and from where.
 - **Single sign-on and two-factor.** Sign in through any OpenID Connect
@@ -458,6 +528,7 @@ immediately; no restart is needed. Skip any service you don't run.
 | Lidarr / Readarr / Bazarr | Settings → General → Security → API Key |
 | qBittorrent | Your web UI username and password, or an API key on qBittorrent 5.2+ (Settings → Download clients) |
 | Transmission / NZBGet | Your web UI username and password (Settings → Download clients) |
+| BiglyBT | The username and password set in BiglyBT's Web Remote plugin, which must be installed and running (Settings → Download clients) |
 | SABnzbd | Config → General → API Key (Settings → Download clients) |
 | Infinidisk | Your Infinidisk settings (optional if its status endpoint is public) |
 
@@ -519,7 +590,7 @@ Jellyfin** and **Open in Sonarr** then use it.
 overlays and playlists on a schedule. It has no API, but it can send webhooks,
 and StreamForge can receive them:
 
-1. In StreamForge, go to **Settings → Services → Kometa** and switch on
+1. In StreamForge, go to **Settings → Metadata → Kometa** and switch on
    **Receive Kometa webhooks**.
 2. Copy the `webhooks:` block it shows into Kometa's `config.yml`. If you
    already have a `webhooks:` section (for Discord or Notifiarr, say), turn
@@ -550,7 +621,7 @@ images Kometa sometimes includes.
 
 #### Making collections from StreamForge
 
-The **Kometa** page (in the sidebar once Kometa is set up) lists the
+The **Kometa** page (under **Apps** in the menu once Kometa is set up) lists the
 collections on every Plex, Jellyfin and Emby server, and admins can add their
 own: from a TMDb, IMDb or Trakt list, TMDb trending or popular, a TMDb
 keyword, or titles picked by hand. Each can be shown all year or only between
@@ -570,7 +641,7 @@ Kometa builds them on its next run:
      - /opt/kometa/config:/kometa
    ```
 
-2. Under **Settings → Services → Kometa → Collections from StreamForge**, enter
+2. Under **Settings → Metadata → Kometa → Collections from StreamForge**, enter
    the folder (`/kometa`) and the times Kometa runs, so StreamForge can say
    when a change will show up. The TMDb key is read from Kometa's
    `config.yml`; enter one only if it isn't there.
@@ -739,6 +810,7 @@ server/
   routes.ts           /api routes and image proxies
   health.ts           health monitor and download-throughput sampler
   host.ts             host CPU / RAM / network / filesystem metrics
+  gpu.ts              GPU load / VRAM (nvidia-smi, amdgpu sysfs, intel_gpu_top)
   services/           one module per integration (normalises upstream data)
   lib/                http client, TTL cache, session store, SQLite database
 src/
@@ -813,6 +885,15 @@ To add an integration:
   (Settings → Jellyfin); Plex and Emby already have one from setup. Without a key, or for days
   before recording started, the Stats page uses Jellyfin's activity log, which
   has plays but no watch time or transcode data.
+- **Storage card.** Without Infinidisk, the Storage card measures the disks
+  behind your media server's library folders (Jellyfin, Plex, Emby or Silo),
+  named after the libraries on them. A folder is measured when it's mounted into
+  StreamForge at the path the media server uses, e.g.
+  `- /mnt/media:/data/media:ro` when Plex sees your films at `/data/media`.
+  Mount each drive this way to see several. Disks reported by Sonarr, Radarr
+  and the other *arr apps are listed too, so with those connected you often
+  need no mounts at all. StreamForge's own `/data` volume is hidden once a media
+  disk is found, and the card names any library folder it can't see.
 - **Storage forecast.** Usage is sampled hourly from Infinidisk, the host and
   Sonarr/Radarr; volumes seen by several of them are counted once. A forecast
   appears after a day of history.
@@ -832,6 +913,22 @@ To add an integration:
 - **CPU, RAM and network.** These figures come from the machine running the
   StreamForge server. Run it on the media server, with host networking in
   Docker, to see that server's figures.
+- **GPU load and VRAM.** System resources shows each GPU on the machine running
+  StreamForge (`server/gpu.ts`), so you can watch hardware transcoding. Set
+  `GPU_METRICS=false` to hide them. A GPU that's found but can't be read still
+  shows up, with a hint saying what it needs.
+  - **NVIDIA:** load, VRAM, temperature and NVENC/NVDEC use, from `nvidia-smi`.
+    In Docker, install the NVIDIA Container Toolkit on the host and give the
+    container the GPU (`--gpus all`, or the `deploy` block in
+    [`docker-compose.example.yml`](docker-compose.example.yml)).
+  - **AMD:** load, VRAM and temperature, read from the amdgpu driver's sysfs
+    files. Nothing extra is needed.
+  - **Intel:** load and the Video engine that Quick Sync uses, from
+    `intel_gpu_top` (in the `amd64` image). It reads the kernel's perf
+    counters, so give the container `cap_add: [PERFMON]` and `/dev/dri`. Intel
+    doesn't report VRAM: integrated GPUs share system memory. Outside Docker,
+    install `intel-gpu-tools` and run StreamForge with `CAP_PERFMON` or set
+    `kernel.perf_event_paranoid=0`.
 - **Infinidisk.** The adapter in `server/services/infinidisk.ts` accepts either
   or both of these sources:
   - a JSON status endpoint (`INFINIDISK_URL` + `INFINIDISK_STATUS_PATH`). It reads

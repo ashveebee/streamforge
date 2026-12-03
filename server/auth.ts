@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { membersCanSignIn } from './access.js';
 import { newDeviceId, sessions, SESSION_COOKIE, type Session } from './lib/sessions.js';
 import { UpstreamError } from './lib/http.js';
+import { HttpError } from './lib/handle.js';
 import { audit } from './lib/audit.js';
 import { readPref } from './lib/db.js';
 import { beginSetup, disable as disableMfa, finishSetup, mfaEnabled, mfaInfo, verify as verifyMfa } from './services/mfa.js';
@@ -20,6 +21,7 @@ import * as plex from './services/plex.js';
 import * as silo from './services/silo.js';
 import { urlField } from './settingsRoutes.js';
 import { discoverServers } from './services/mediaDiscovery.js';
+import { acceptInvite, accountActive, account as localAccount, accountSettings, anyAccounts, changePassword, describeInvite, isAccountId, resetPassword, signIn as localSignIn } from './services/accounts.js';
 
 declare module 'express-serve-static-core' {
   interface Request {
@@ -51,6 +53,8 @@ export function publicUser(s: Session) {
     name: s.userName,
     isAdmin: s.isAdmin,
     imageTag: s.primaryImageTag,
+    /** A StreamForge account (no media server account): requests only. */
+    local: s.method === 'local' || undefined,
     expiresAt: new Date(s.expiresAt).toISOString(),
   };
 }
@@ -66,7 +70,8 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
 
 export const ctxOf = (s: Session): jellyfin.JfCtx => ({
   // Single sign-on sessions have no Jellyfin token of their own; Plex sessions use their server token.
-  token: s.method === 'oidc' ? (jellyfin.serverApiKey() ?? '') : s.method === 'plex' ? (s.serverToken ?? '') : s.token,
+  // StreamForge accounts have no media server identity at all, so nothing to pass on.
+  token: s.method === 'local' ? '' : s.method === 'oidc' ? (jellyfin.serverApiKey() ?? '') : s.method === 'plex' ? (s.serverToken ?? '') : s.token,
   deviceId: s.deviceId,
   userId: s.userId,
 });
@@ -77,18 +82,43 @@ export const ctxOf = (s: Session): jellyfin.JfCtx => ({
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const session = sessions.get(readCookie(req, SESSION_COOKIE));
-  if (!session) {
+  // Sessions made through the requests API for apps only work there.
+  if (!session || session.client === 'app') {
     res.status(401).json({ error: 'unauthenticated', message: 'Please sign in' });
     return;
+  }
+  if (await validateSession(req, res, session)) next();
+}
+
+/**
+ * Re-checks a session against where it came from (account disabled, access
+ * to the media server lost, …) and sets req.session. False after answering 401.
+ */
+export async function validateSession(req: Request, res: Response, session: Session): Promise<boolean> {
+  // StreamForge accounts are checked on every request: disabling or removing one takes effect at once.
+  if (session.method === 'local') {
+    const acc = accountActive(session.userId) ? localAccount(session.userId) : undefined;
+    if (!acc || session.isAdmin) {
+      sessions.destroy(session.id);
+      res.clearCookie(SESSION_COOKIE, cookieOptions(req));
+      res.status(401).json({ error: 'unauthenticated', message: 'Your account can’t sign in any more' });
+      return false;
+    }
+    if (acc.name !== session.userName) {
+      session.userName = acc.name;
+      sessions.save(session);
+    }
+    sessions.touch(session, req.get('user-agent'));
+    req.session = session;
+    return true;
   }
   if (Date.now() - session.lastValidatedAt > REVALIDATE_MS) {
     if (session.method === 'plex' || session.method === 'emby' || session.method === 'silo') {
       const check = session.method === 'plex' ? revalidatePlex : session.method === 'silo' ? revalidateSilo : revalidateEmby;
-      if (!(await check(req, res, session))) return;
+      if (!(await check(req, res, session))) return false;
       sessions.touch(session, req.get('user-agent'));
       req.session = session;
-      next();
-      return;
+      return true;
     }
     try {
       const user = session.method === 'oidc' ? await jellyfin.serverUser(session.userId) : await jellyfin.currentUser(session.token, session.deviceId);
@@ -104,14 +134,14 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
         sessions.destroy(session.id);
         res.clearCookie(SESSION_COOKIE, cookieOptions(req));
         res.status(401).json({ error: 'unauthenticated', message: 'Your Jellyfin session has ended' });
-        return;
+        return false;
       }
       // Jellyfin temporarily unreachable: keep the session, try again later.
     }
   }
   sessions.touch(session, req.get('user-agent'));
   req.session = session;
-  next();
+  return true;
 }
 
 /**
@@ -751,6 +781,108 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
     } else {
       res.status(502).json({ error: 'upstream', message: `Could not reach Jellyfin: ${e.message}` });
     }
+  }
+});
+
+/* --------------------------- StreamForge accounts -------------------------- */
+
+const inviteLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'rate_limited', message: 'Too many attempts. Try again in a few minutes.' },
+});
+
+/** Whether the sign-in page should offer the StreamForge account form. */
+authRouter.get('/local', (_req, res) => {
+  res.json({ enabled: accountSettings().signIn && anyAccounts() });
+});
+
+authRouter.post('/local/login', loginLimiter, async (req, res) => {
+  const body = loginBody.safeParse(req.body);
+  if (!body.success || !body.data.password) {
+    res.status(400).json({ error: 'bad_request', message: 'Enter your username and password' });
+    return;
+  }
+  const r = await localSignIn(body.data.username, body.data.password);
+  if (!r.ok) {
+    audit({ userName: body.data.username.slice(0, 64), ip: req.ip }, `[auth] StreamForge account sign-in failed: ${r.reason === 'invalid' ? 'wrong username or password' : r.reason === 'disabled' ? 'account disabled' : 'accounts are switched off'}`, false);
+    const message = r.reason === 'invalid' ? 'Invalid username or password' : 'This account can’t sign in right now. Ask whoever invited you.';
+    res.status(r.reason === 'invalid' ? 401 : 403).json({ error: r.reason === 'invalid' ? 'invalid_credentials' : 'forbidden', message });
+    return;
+  }
+  const data = { userId: r.account.id, userName: r.account.name, isAdmin: false, token: 'local', deviceId: newDeviceId(), method: 'local' as const };
+  if (mfaEnabled(data.userId)) {
+    const challenge = randomBytes(24).toString('base64url');
+    challenges.set(challenge, { data, expires: Date.now() + 5 * 60_000, attempts: 0 });
+    res.json({ mfaRequired: true, challenge });
+    return;
+  }
+  const session = startSession(req, res, data);
+  audit({ userId: session.userId, userName: session.userName, ip: req.ip }, '[auth] signed in with a StreamForge account');
+  res.json({ user: publicUser(session) });
+});
+
+const tokenParam = (req: Request) => String(req.params.token ?? '');
+
+/** What an invite or reset link is for (it isn't used up by looking). */
+authRouter.get('/invite/:token', inviteLimiter, (req, res) => {
+  res.set('Cache-Control', 'no-store').json(describeInvite(tokenParam(req)));
+});
+
+const acceptBody = z.object({ username: z.string().max(64), name: z.string().max(80).default(''), password: z.string().max(256) }).strict();
+authRouter.post('/invite/:token', inviteLimiter, async (req, res) => {
+  const info = describeInvite(tokenParam(req));
+  try {
+    if (info.valid && info.kind === 'reset') {
+      const b = z.object({ password: z.string().max(256) }).strict().safeParse(req.body ?? {});
+      if (!b.success) throw new HttpError(400, 'Enter a new password');
+      const acc = await resetPassword(tokenParam(req), b.data.password);
+      // A new password signs out everywhere else.
+      for (const s of sessions.forUser(acc.id)) sessions.destroy(s.id);
+      audit({ userId: acc.id, userName: acc.name, ip: req.ip }, '[auth] StreamForge account password reset with a reset link');
+      res.json({ ok: true, reset: true });
+      return;
+    }
+    const b = acceptBody.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Fill in a username and password');
+    const acc = await acceptInvite(tokenParam(req), b.data);
+    const session = startSession(req, res, { userId: acc.id, userName: acc.name, isAdmin: false, token: 'local', deviceId: newDeviceId(), method: 'local' });
+    audit({ userId: acc.id, userName: acc.name, ip: req.ip }, `[auth] StreamForge account “${acc.username}” created from an invite`);
+    res.json({ user: publicUser(session) });
+  } catch (err) {
+    if (err instanceof HttpError) {
+      res.status(err.status).json({ error: err.code, message: err.message });
+      return;
+    }
+    throw err;
+  }
+});
+
+/** StreamForge accounts change their own password. */
+authRouter.post('/password', requireAuth, loginLimiter, async (req, res) => {
+  const s = req.session!;
+  if (s.method !== 'local' || !isAccountId(s.userId)) {
+    res.status(409).json({ error: 'conflict', message: 'Change your password on your media server.' });
+    return;
+  }
+  const b = z.object({ current: z.string().max(256), next: z.string().max(256) }).strict().safeParse(req.body ?? {});
+  if (!b.success) {
+    res.status(400).json({ error: 'bad_request', message: 'Enter your current and new password' });
+    return;
+  }
+  try {
+    await changePassword(s.userId, b.data.current, b.data.next);
+    for (const other of sessions.forUser(s.userId)) if (other.id !== s.id) sessions.destroy(other.id);
+    audit(req, '[auth] changed their StreamForge account password');
+    res.json({ ok: true });
+  } catch (err) {
+    if (err instanceof HttpError) {
+      res.status(err.status).json({ error: err.code, message: err.message });
+      return;
+    }
+    throw err;
   }
 });
 

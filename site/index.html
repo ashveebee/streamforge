@@ -80,7 +80,7 @@
     .nav nav { display: none; gap: 4px; margin-left: auto; }
     .nav nav a { color: var(--ink-3); text-decoration: none; font-size: 14px; font-weight: 500; padding: 8px 12px; border-radius: 10px; transition: color .2s, background .2s; }
     .nav nav a:hover { color: var(--ink); background: rgb(255 255 255 / .05); }
-    @media (min-width: 820px) { .nav nav { display: flex; } }
+    @media (min-width: 940px) { .nav nav { display: flex; } }
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 12px; font-weight: 600; font-size: 15px; text-decoration: none; transition: transform .15s, filter .2s, background .2s, border-color .2s; white-space: nowrap; }
     .btn:active { transform: scale(.98); }
     .btn-primary { background: var(--grad); color: #fff; box-shadow: 0 12px 32px -12px rgb(168 85 247 / .8); }
@@ -89,7 +89,7 @@
     .btn-ghost:hover { background: rgb(255 255 255 / .07); }
     .btn-sm { height: 36px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
     .nav .btn { margin-left: auto; }
-    @media (min-width: 820px) { .nav .btn { margin-left: 8px; } }
+    @media (min-width: 940px) { .nav .btn { margin-left: 8px; } }
     svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
     /* Hero */
@@ -339,6 +339,7 @@
       </a>
       <nav aria-label="Sections">
         <a href="#features">Features</a>
+        <a href="requests.html">Requests</a>
         <a href="#act">Controls</a>
         <a href="#tour">Tour</a>
         <a href="#phone">Phone</a>
@@ -376,7 +377,7 @@
           <span class="chip" style="--c:var(--seerr)"><i></i>Seerr</span>
           <span class="chip" style="--c:var(--infinidisk)"><i></i>Infinidisk</span>
           <span class="chip" style="--c:#f59e0b"><i></i>Kometa</span>
-          <span class="chip" style="--c:var(--downloads)"><i></i>qBittorrent · Transmission · SABnzbd · NZBGet</span>
+          <span class="chip" style="--c:var(--downloads)"><i></i>qBittorrent · Transmission · BiglyBT · SABnzbd · NZBGet</span>
         </div>
         <div class="frame reveal">
           <div class="bar" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -408,11 +409,11 @@
             <h3>Downloads and calendar</h3>
             <p>Sonarr and Radarr queues with live throughput and one-click blocklist, re-search or remove. See what's missing and what's airing next, across as many instances as you run.</p>
           </article>
-          <article class="card reveal" style="--c:var(--seerr)">
+          <a class="card guide reveal" href="requests.html" style="--c:var(--seerr)">
             <div class="ico"><svg class="i"><use href="#i-inbox"/></svg></div>
-            <h3>Requests</h3>
-            <p>Seerr requests waiting for approval and recently fulfilled, with who asked and when. Approve or decline right from the dashboard.</p>
-          </article>
+            <h3>Requests, built in</h3>
+            <p>StreamForge's own request system: Discover picks from your watch history, approvals, quotas, 4K and routing rules, straight into Sonarr and Radarr, and a notification when it's ready. Or keep using Seerr or Silo's requests.</p>
+          </a>
           <article class="card reveal" style="--c:var(--infinidisk)">
             <div class="ico"><svg class="i"><use href="#i-drive"/></svg></div>
             <h3>Storage</h3>
@@ -426,7 +427,7 @@
           <article class="card reveal" style="--c:var(--downloads)">
             <div class="ico"><svg class="i"><use href="#i-gauge"/></svg></div>
             <h3>Download clients</h3>
-            <p>Real speeds from qBittorrent, Transmission, SABnzbd and NZBGet, every download in each client, and buttons to pause, remove or set speed limits.</p>
+            <p>Real speeds from qBittorrent, Transmission, BiglyBT, SABnzbd and NZBGet, every download in each client, and buttons to pause, remove or set speed limits.</p>
           </article>
           <article class="card reveal" style="--c:var(--cyan)">
             <div class="ico"><svg class="i"><use href="#i-search"/></svg></div>
@@ -593,7 +594,7 @@
             <div class="action reveal" style="--c:var(--seerr)"><div class="ico"><svg class="i"><use href="#i-check"/></svg></div><div><b>Approve or decline requests</b><span>Right from the dashboard, the Seerr page or a title's page.</span></div></div>
             <div class="action reveal" style="--c:var(--sonarr)"><div class="ico"><svg class="i"><use href="#i-search"/></svg></div><div><b>Search now</b><span>Kick off a search in Sonarr or Radarr for one title, or everything missing.</span></div></div>
             <div class="action reveal" style="--c:var(--radarr)"><div class="ico"><svg class="i"><use href="#i-ban"/></svg></div><div><b>Blocklist and re-search</b><span>Bad release in the queue? Remove it, blocklist it and grab another in one click.</span></div></div>
-            <div class="action reveal" style="--c:var(--downloads)"><div class="ico"><svg class="i"><use href="#i-gauge"/></svg></div><div><b>Pause downloads and set speed limits</b><span>Per client, for qBittorrent, Transmission, SABnzbd and NZBGet.</span></div></div>
+            <div class="action reveal" style="--c:var(--downloads)"><div class="ico"><svg class="i"><use href="#i-gauge"/></svg></div><div><b>Pause downloads and set speed limits</b><span>Per client, for qBittorrent, Transmission, BiglyBT, SABnzbd and NZBGet.</span></div></div>
             <div class="action reveal" style="--c:var(--cyan)"><div class="ico"><svg class="i"><use href="#i-send"/></svg></div><div><b>Request from search</b><span>Press ⌘K, find a title and request it, or add it straight to Sonarr or Radarr.</span></div></div>
             <div class="action reveal" style="--c:var(--bazarr)"><div class="ico"><svg class="i"><use href="#i-captions"/></svg></div><div><b>Fetch missing subtitles</b><span>Search Bazarr for an episode or movie that has none.</span></div></div>
             <div class="action reveal" style="--c:var(--jellyfin)"><div class="ico"><svg class="i"><use href="#i-cpu"/></svg></div><div><b>Run Jellyfin tasks</b><span>Library scans and maintenance jobs, now instead of on their schedule.</span></div></div>
@@ -656,7 +657,7 @@
             <h3>Every torrent and NZB, with real speeds</h3>
             <p>Connect your download clients and see exactly what's moving, how fast, and what's stuck, across torrent and usenet.</p>
             <ul class="ticks">
-              <li><svg class="i"><use href="#i-check"/></svg>qBittorrent, Transmission, SABnzbd and NZBGet</li>
+              <li><svg class="i"><use href="#i-check"/></svg>qBittorrent, Transmission, BiglyBT, SABnzbd and NZBGet</li>
               <li><svg class="i"><use href="#i-check"/></svg>Live up and down speeds with 15 minutes of history</li>
               <li><svg class="i"><use href="#i-check"/></svg>Pause, resume or remove, with or without files</li>
               <li><svg class="i"><use href="#i-check"/></svg>Set speed limits per client</li>
@@ -1079,6 +1080,7 @@
       <span>StreamForge · Not affiliated with Jellyfin, Emby, Plex, the *arr projects, Seerr or Infinidisk.</span>
       <nav aria-label="Footer">
         <a href="https://github.com/ashveebee/streamforge">GitHub</a>
+        <a href="requests.html">Requests</a>
         <a href="guides/index.html">Guides</a>
         <a href="https://github.com/ashveebee/streamforge/releases">Releases</a>
         <a href="https://github.com/ashveebee/streamforge/issues">Issues</a>

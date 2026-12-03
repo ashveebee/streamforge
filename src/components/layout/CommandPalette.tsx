@@ -54,17 +54,24 @@ function usePages(): PageCmd[] {
     if (canSee('now-playing')) out.push({ key: 'p:/now-playing', label: t('nav.nowPlaying'), path: '/now-playing', icon: PlayCircle, keywords: 'now playing streams sessions' });
     if (canSee('stats')) out.push({ key: 'p:/stats', label: t('nav.stats'), path: '/stats', icon: BarChart3, keywords: 'stats plays watch time' });
     if (canSee('library')) out.push({ key: 'p:/library', label: t('nav.libraryHealth'), path: '/library', icon: Stethoscope, keywords: 'library health missing upgrades cleanup unwatched' });
-    if (canSee('downloads') && cfg?.downloadClients) out.push({ key: 'p:/downloads', label: t('nav.downloads'), path: '/downloads', icon: Download, keywords: 'downloads qbittorrent sabnzbd transmission nzbget torrents' });
+    if (canSee('downloads') && cfg?.downloadClients) out.push({ key: 'p:/downloads', label: t('nav.downloads'), path: '/downloads', icon: Download, keywords: 'downloads qbittorrent sabnzbd transmission biglybt nzbget torrents' });
     if (canSee('system')) out.push({ key: 'p:/system', label: t('nav.systemStatus'), path: '/system', icon: Activity, keywords: 'system status health cpu disk' });
     if (user?.isAdmin) {
-      out.push({ key: 'p:/settings', label: t('nav.settings'), path: '/settings', icon: Settings, keywords: 'settings configure services api key connect' });
-      out.push({ key: 'p:/settings/downloads', label: t('palette.pages.settingsDownloads'), path: '/settings/downloads', icon: Settings, keywords: 'download clients qbittorrent transmission sabnzbd nzbget' });
+      out.push({ key: 'p:/settings', label: t('nav.settings'), path: '/settings', icon: Settings, keywords: 'settings configure services media server jellyfin plex emby silo api key connect' });
+      for (const [path, keywords] of [
+        ['library', 'sonarr radarr lidarr readarr prowlarr indexers arr instances'],
+        ['requests', 'requests seerr overseerr jellyseerr tmdb discover approve quota'],
+        ['metadata', 'metadata bazarr subtitles kometa collections overlays'],
+        ['storage', 'storage infinidisk drives disks'],
+      ] as const)
+        out.push({ key: `p:/settings/${path}`, label: `${t('nav.settings')} · ${t(`settings.tabs.${path}.label`)}`, path: `/settings/${path}`, icon: Settings, keywords });
+      out.push({ key: 'p:/settings/downloads', label: t('palette.pages.settingsDownloads'), path: '/settings/downloads', icon: Settings, keywords: 'download clients qbittorrent transmission biglybt sabnzbd nzbget' });
       out.push({ key: 'p:/settings/notifications', label: t('palette.pages.settingsNotifications'), path: '/settings/notifications', icon: Settings, keywords: 'notifications alerts discord ntfy pushover webhook push' });
       out.push({ key: 'p:/settings/access', label: t('palette.pages.settingsAccess'), path: '/settings/access', icon: Settings, keywords: 'access members users sign in sso oidc authentik' });
       out.push({ key: 'p:/settings/system', label: t('palette.pages.settingsSystem'), path: '/settings/system', icon: Settings, keywords: 'updates update version release backup restore' });
-      out.push({ key: 'p:/audit', label: t('nav.auditLog'), path: '/audit', icon: ScrollText, keywords: 'audit log security history changes' });
+      out.push({ key: 'p:/settings/audit', label: t('nav.auditLog'), path: '/settings/audit', icon: ScrollText, keywords: 'audit log security history changes' });
       out.push({ key: 'p:/now-playing/buffering', label: t('palette.pages.whyBuffer'), path: '/now-playing/buffering', icon: Radar, keywords: 'why did it buffer buffering stall lag stutter diagnose' });
-      out.push({ key: 'p:/rules', label: t('nav.rules'), path: '/rules', icon: Sparkles, keywords: 'rules automation alerts if then' });
+      out.push({ key: 'p:/settings/rules', label: t('nav.rules'), path: '/settings/rules', icon: Sparkles, keywords: 'rules automation alerts if then' });
     }
     for (const id of Object.keys(SERVICES) as ServiceId[]) {
       if (cfg && !cfg.enabled[id]) continue;
@@ -97,7 +104,7 @@ function DiscoverActions({ hit, canRequest, canAdd, trigger }: { hit: SearchHit;
   const request = useRequestMedia();
   const add = useAddMedia();
   const busy = request.isPending || add.isPending;
-  const doRequest = () => request.mutate({ mediaType: hit.mediaType!, tmdbId: hit.tmdbId!, title: hit.title });
+  const doRequest = () => request.mutate({ mediaType: hit.mediaType!, tmdbId: hit.tmdbId!, tvdbId: hit.tvdbId, title: hit.title });
   // Enter on the row requests it (or adds it, without Seerr).
   useEffect(() => {
     if (!trigger || busy || request.isSuccess || add.isSuccess || !requestable(hit)) return;
@@ -334,7 +341,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               <span><kbd className="font-sans">↑↓</kbd> {t('palette.hintMove')}</span>
               <span><kbd className="font-sans">↵</kbd> {t('palette.hintOpen')}</span>
               {d?.canRequest && <span className="hidden sm:inline"><kbd className="font-sans">⇧↵</kbd> {t('palette.hintRequest')}</span>}
-              <span className="ml-auto">{t(d?.canRequest ? (cfgRequests === 'silo' ? 'palette.searchesSilo' : 'palette.searchesSeerr') : 'palette.searches', { server: main.name })}</span>
+              <span className="ml-auto">{t(d?.canRequest ? (cfgRequests === 'silo' ? 'palette.searchesSilo' : cfgRequests === 'streamforge' ? 'palette.searches' : 'palette.searchesSeerr') : 'palette.searches', { server: main.name })}</span>
             </div>
           </motion.div>
         </motion.div>

@@ -39,7 +39,7 @@ export interface WidgetDef {
 export const WIDGETS: WidgetDef[] = [
   { id: 'now-playing', title: 'Now playing', component: NowPlayingHero, defaultSize: 'full', area: 'now-playing' },
   { id: 'services', title: 'Service status', component: ServiceStatusGrid, defaultSize: 'full', area: 'system' },
-  { id: 'downloads', title: 'Download activity', component: DownloadsWidget, defaultSize: 'lg', requires: ['sonarr', 'radarr'], area: 'system' },
+  { id: 'downloads', title: 'Download activity', component: DownloadsWidget, defaultSize: 'lg', requires: ['sonarr', 'radarr', 'lidarr', 'readarr'], area: 'system' },
   { id: 'storage', title: 'Storage', component: StorageWidget, defaultSize: 'sm', area: 'system' },
   { id: 'resources', title: 'System resources', component: () => <SystemResourcesWidget />, defaultSize: 'md', area: 'system' },
   { id: 'plays', title: 'Playback activity', component: PlaysWidget, defaultSize: 'md', requires: ['jellyfin'] },

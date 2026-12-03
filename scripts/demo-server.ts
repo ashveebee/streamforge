@@ -11,6 +11,7 @@
 import express from 'express';
 import { analyse, findIncidents } from '../server/services/diagnosis/analyse.js';
 import { demoTicks } from './demo-diagnosis.js';
+import { mountConfigure } from './demo-configure.js';
 import { demoLibrary, demoProfiles } from './demo-playability.js';
 import { parseNotes } from '../server/services/updates.js';
 import { VERSION as APP_VERSION } from '../server/version.js';
@@ -50,6 +51,8 @@ const SINGLE = true;
 // DEMO_APPS=1 shows setup step 2 ("Set up your apps") partway through.
 const APPS_SETUP = process.env.DEMO_APPS === '1';
 const APPS_CONNECTED = new Set<ServiceId>(['jellyfin', 'sonarr', 'seerr']);
+// DEMO_REQUESTS=own uses StreamForge's own requests instead of Seerr.
+const OWN_REQUESTS = process.env.DEMO_REQUESTS === 'own';
 const START = Date.now();
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -546,6 +549,7 @@ function host(): HostSnapshot {
     mem: 0.58 + 0.03 * wave(i, 90),
     rx: 9_000_000 + 6_000_000 * (wave(i, 25) + 1),
     tx: 3_000_000 + 2_500_000 * (wave(i, 33) + 1),
+    gpu: 100 * Math.max(0.04, 0.31 + 0.16 * wave(i, 30) + 0.06 * Math.sin(i * 1.3)),
   }));
   const cur = history.at(-1)!;
   return {
@@ -563,6 +567,19 @@ function host(): HostSnapshot {
       load: [2.41, 2.18, 1.97],
       uptime: 23 * DAY + 4 * HOUR,
       temperature: 54,
+      gpus: [
+        {
+          id: '01:00.0',
+          vendor: 'nvidia',
+          name: 'NVIDIA GeForce RTX 3060',
+          load: cur.gpu,
+          memUsed: (2.1 + 0.4 * wave(59, 60)) * GB,
+          memTotal: 12 * GB,
+          temperature: 58,
+          encoder: Math.max(0, cur.gpu! * 0.8 + (r() - 0.5) * 6),
+          decoder: Math.max(0, cur.gpu! * 0.55 + (r() - 0.5) * 6),
+        },
+      ],
     },
     history,
     filesystems: [
@@ -643,14 +660,16 @@ function downloads(): DownloadSnapshot {
     t: now - (119 - i) * 5_000,
     sonarr: Math.round(13e6 + 4e6 * Math.sin((now / 1000 + i * 5) / 60) + 2e6 * Math.sin(i)),
     radarr: Math.round(33e6 + 8e6 * Math.sin((now / 1000 + i * 5) / 45) + 3e6 * Math.cos(i * 1.3)),
+    lidarr: Math.round(6e6 + 2e6 * Math.sin((now / 1000 + i * 5) / 30)),
+    readarr: 0,
   }));
   const last = history.at(-1)!;
   return {
     available: true,
-    current: last.sonarr + last.radarr,
-    peak: Math.max(...history.map((h) => h.sonarr + h.radarr)),
+    current: last.sonarr + last.radarr + last.lidarr,
+    peak: Math.max(...history.map((h) => h.sonarr + h.radarr + h.lidarr)),
     history,
-    itemSpeeds: { 'sonarr:1': 9e6, 'sonarr:2': 4e6, 'sonarr:3': 0, 'radarr:1': 22e6, 'radarr:2': 11e6 },
+    itemSpeeds: { 'sonarr:1': 9e6, 'sonarr:2': 4e6, 'sonarr:3': 0, 'radarr:1': 22e6, 'radarr:2': 11e6, 'lidarr:1': 6e6 },
     stalled: { 'sonarr:3': iso(2 * HOUR + 14 * MIN) },
     sampleIntervalMs: 5_000,
   };
@@ -937,7 +956,11 @@ const app = express();
 app.use(express.json());
 const json = (fn: () => unknown) => (_req: express.Request, res: express.Response) => res.set('Cache-Control', 'no-store').json(fn());
 
-const demoUser = { id: 'u-alex', name: 'Alex', isAdmin: true, expiresAt: ahead(12 * HOUR) };
+// DEMO_LOCAL=1 signs in as a StreamForge account (requests only) instead of an admin.
+const DEMO_LOCAL = process.env.DEMO_LOCAL === '1';
+const demoUser = DEMO_LOCAL
+  ? { id: 'sf-0123456789abcdef', name: 'Robin', isAdmin: false, local: true, expiresAt: ahead(12 * HOUR) }
+  : { id: 'u-alex', name: 'Alex', isAdmin: true, expiresAt: ahead(12 * HOUR) };
 
 // DEMO_SETUP=1 shows the first-run screen of a fresh install instead of a signed-in dashboard.
 const FRESH = process.env.DEMO_SETUP === '1';
@@ -1054,7 +1077,10 @@ app.get('/api/config', json(() => ({
       ],
   mainServer: MAIN_KIND ?? 'jellyfin',
   // With Silo, requests go through Silo's own request system.
-  requests: SILO ? 'silo' : 'seerr',
+  requests: SILO ? 'silo' : OWN_REQUESTS ? 'streamforge' : 'seerr',
+  discover: true,
+  issues: !SILO,
+  openIssues: demoIssues.filter((i) => i.status === 'open').length,
   kometa: true,
   access: null,
   downloadClients: true,
@@ -1293,7 +1319,337 @@ app.get('/api/radarr/overview', (req, res) => {
   res.set('Cache-Control', 'no-store').json({ ...d, queue: { total: items.length, items } });
 });
 app.get('/api/prowlarr/overview', json(prowlarr));
-app.get('/api/seerr/overview', json(seerr));
+app.get('/api/seerr/overview', json(() => (OWN_REQUESTS ? ownOverview() : seerr())));
+
+/* StreamForge's own requests (DEMO_REQUESTS=own): the same requests, followed through Sonarr/Radarr. */
+function withDelivery<T extends { status: string; type: string; mediaStatus: string }>(r: T, i: number) {
+  if (i % 3 === 0) Object.assign(r, { profile: r.type === 'tv' ? 'HD-1080p' : i % 2 ? 'Ultra-HD' : 'HD-1080p' });
+  if (r.status !== 'approved' || r.mediaStatus === 'available') return r;
+  const phases = [
+    { phase: 'downloading', percent: 64, eta: ahead(38 * MIN) },
+    { phase: 'queued' },
+    { phase: 'importing', percent: 100 },
+    { phase: 'downloading', percent: 12, eta: ahead(3 * HOUR) },
+  ];
+  return { ...r, mediaStatus: 'processing', delivery: { ...phases[i % phases.length], server: r.type === 'tv' ? 'Sonarr' : 'Radarr' } };
+}
+function ownOverview() {
+  const d = seerr();
+  return { ...d, recent: d.recent.map(withDelivery), pending: d.pending };
+}
+const ownSettings = {
+  mode: 'auto' as 'auto' | 'on' | 'off',
+  autoApprove: 'trusted' as string,
+  allow4k: 'trusted' as string,
+  trusted: ['u-maya'] as string[],
+  quota: { movies: 5, seasons: 6, days: 7 },
+  routing: { radarr4k: 'radarr-4k' } as Record<string, string | undefined>,
+  chooseOptions: 'admins' as string,
+  autoApproveSeries: 'admins' as string | null,
+  availableWhen: 'library' as string,
+  rules: [
+    { id: 'r1', name: 'Anime', type: 'tv', genres: ['Animation'], keywords: ['anime'], languages: ['Japanese'], target: { instance: 'sonarr', rootFolder: '/media/anime', tags: ['anime'] } },
+    { id: 'r2', name: 'Kids films', type: 'movie', genres: ['Family'], keywords: [], languages: [], target: { instance: 'radarr', rootFolder: '/media/kids' } },
+  ] as unknown[],
+  people: { 'u-leo': { autoApprove: 'movies', quota: { movies: 10, seasons: 4 } }, 'u-sam': { blocked: true } } as Record<string, unknown>,
+  blocklist: [{ type: 'movie', tmdbId: 1003, title: 'Velvet Static' }] as { type: string; tmdbId: number; title: string }[],
+};
+app.get('/api/requests/options', (req, res) => {
+  const tv = req.query.type === 'tv';
+  const four = req.query.is4k === 'true' || req.query.instance === 'radarr-4k';
+  res.json({
+    instances: tv ? [{ id: 'sonarr', name: 'Sonarr' }] : [{ id: 'radarr', name: 'Radarr' }, { id: 'radarr-4k', name: '4K' }],
+    instance: tv ? 'sonarr' : four ? 'radarr-4k' : 'radarr',
+    profiles: four ? [{ id: 2, name: 'Ultra-HD' }] : [{ id: 1, name: 'HD-1080p' }, { id: 2, name: 'Ultra-HD' }, { id: 3, name: 'Any' }, { id: 4, name: 'HD-720p' }],
+    roots: tv ? [{ path: '/data/media/tv', freeSpace: 3.1 * TB, accessible: true }, { path: '/data/media/anime', freeSpace: 3.1 * TB, accessible: true }] : four ? [{ path: '/data/media/movies-4k', freeSpace: 1.2 * TB, accessible: true }] : [{ path: '/data/media/movies', freeSpace: 3.1 * TB, accessible: true }, { path: '/data/media/kids', freeSpace: 3.1 * TB, accessible: true }],
+    defaults: { profileId: four ? 2 : 1, rootFolder: tv ? '/data/media/tv' : four ? '/data/media/movies-4k' : '/data/media/movies' },
+  });
+});
+const ownView = () => ({
+  settings: ownSettings,
+  source: OWN_REQUESTS || ownSettings.mode === 'on' ? 'streamforge' : 'seerr',
+  seerr: ownSettings.mode !== 'on',
+  seerrSaved: true,
+  instances: [
+    { id: 'sonarr', kind: 'sonarr', name: 'Sonarr', primary: true },
+    { id: 'radarr', kind: 'radarr', name: 'Radarr', primary: true },
+    { id: 'radarr-4k', kind: 'radarr', name: '4K', primary: false },
+  ],
+  people: [
+    { id: 'u-alex', name: 'Alex' },
+    { id: 'u-jordan', name: 'Jordan' },
+    { id: 'u-leo', name: 'Leo' },
+    { id: 'u-maya', name: 'Maya' },
+    { id: 'u-priya', name: 'Priya' },
+    { id: 'u-sam', name: 'Sam' },
+  ],
+  count: 48,
+});
+app.get('/api/requests/settings', json(ownView));
+
+/* Discover: the demo catalogue in TMDB-like lists, marked with what's in the library or requested. */
+const demoStatus = (t: Title, i: number) => (['available', 'none', 'none', 'requested', 'none', 'partial', 'none'] as const)[(i + t.title.length) % 7]!;
+const demoItem = (t: Title, i: number) => ({
+  type: t.kind === 'movie' ? 'movie' : 'tv',
+  tmdbId: tmdbOf(t.title),
+  title: t.title,
+  year: t.year,
+  poster: poster(t.title),
+  backdrop: backdropUrl(t.title),
+  overview: t.overview,
+  rating: t.rating,
+  status: t.kind === 'movie' && demoStatus(t, i) === 'partial' ? 'none' : demoStatus(t, i),
+});
+const rotate = <T,>(list: T[], n: number) => [...list.slice(n % list.length), ...list.slice(0, n % list.length)];
+const DEMO_ROWS: Record<string, Title[]> = {
+  trending: rotate(ALL, 3),
+  'popular-movies': rotate(MOVIES, 2),
+  'popular-tv': rotate(SERIES, 1),
+  'upcoming-movies': MOVIES.filter((m) => m.year >= 2025),
+  'airing-tv': SERIES.filter((s) => s.year >= 2024),
+  'top-movies': [...MOVIES].sort((a, b) => b.rating - a.rating),
+  'top-tv': [...SERIES].sort((a, b) => b.rating - a.rating),
+};
+const demoGenres = (kind: 'movie' | 'series') => [...new Set((kind === 'movie' ? MOVIES : SERIES).flatMap((t) => t.genres))].sort().map((name) => ({ id: hash(name) % 10_000, name }));
+// Made-up studios and networks (the demo catalogue's networks, and invented movie studios).
+const DEMO_STUDIOS = {
+  movie: ['Lantern Pictures', 'Bluefin Studios', 'Paper Moon Films', 'Ironwood', 'Kessa Animation', 'Northstar Pictures', 'Harborlight', 'Velvet Reel'].map((name, i) => ({ kind: 'company', id: 9100 + i, name })),
+  tv: ['Northlight', 'Atlas+', 'Harbor TV', 'Frontier', 'Orbit Kids', 'Signal One'].map((name, i) => ({ kind: 'network', id: 9200 + i, name })),
+};
+const demoType = (q: unknown) => (q === 'movie' ? 'movie' : q === 'tv' ? 'series' : undefined);
+app.get('/api/discover/studio/:kind/:id', (req, res) => {
+  const kind = req.params.kind === 'network' ? 'series' : 'movie';
+  const list = ALL.filter((t) => t.kind === kind && (kind === 'movie' || t.network === DEMO_STUDIOS.tv[Number(req.params.id) - 9200]?.name || Number(req.params.id) % 2 === hash(t.title) % 2));
+  res.json({ page: 1, totalPages: 1, items: (list.length ? list : ALL.filter((t) => t.kind === kind)).map(demoItem) });
+});
+app.get('/api/discover/studios/search', (req, res) => {
+  const q = String(req.query.q ?? '').toLowerCase();
+  res.json({ studios: DEMO_STUDIOS.movie.filter((s) => s.name.toLowerCase().includes(q)) });
+});
+/* Discover: hiding what's already in the library, and picks from watch history (demo). */
+const demoPrefs = { own: null as null | 'none' | 'available' | 'requested', default: 'none' as 'none' | 'available' | 'requested' };
+const demoHide = () => demoPrefs.own ?? demoPrefs.default;
+const prefsOut = () => ({ hide: demoHide(), own: demoPrefs.own, default: demoPrefs.default });
+const shown = <T extends { status: string }>(list: T[]) => list.filter((i) => (demoHide() === 'available' ? i.status !== 'available' : demoHide() === 'requested' ? i.status !== 'available' && i.status !== 'requested' : true));
+app.get('/api/discover/prefs', json(prefsOut));
+app.put('/api/discover/prefs', (req, res) => {
+  demoPrefs.own = req.body?.hide ?? null;
+  res.json(prefsOut());
+});
+app.put('/api/discover/prefs/default', (req, res) => {
+  demoPrefs.default = req.body?.hide ?? 'none';
+  res.json(prefsOut());
+});
+const askable = <T extends { status: string }>(list: T[]) => list.filter((i) => i.status === 'none' || i.status === 'partial');
+const demoPicks = (only?: string) => {
+  const seeds = [SERIES[0]!, MOVIES[1]!].filter((t) => !only || t.kind === only);
+  // Never suggest what was just watched.
+  const pool = ALL.filter((t) => (!only || t.kind === only) && !seeds.includes(t));
+  return {
+    picked: askable(rotate(pool, 3).map((t, i) => ({ ...demoItem(t, i), reason: seeds[i % Math.max(1, seeds.length)]?.title }))).slice(0, 12),
+    watched: seeds.map((s, n) => ({ title: s.title, type: s.kind === 'movie' ? 'movie' : 'tv', tmdbId: tmdbOf(s.title), items: askable(rotate(pool.filter((t) => t.kind === s.kind), 5 + n * 3).map(demoItem)).slice(0, 10) })).filter((w) => w.items.length >= 3),
+  };
+};
+app.get('/api/discover', (req, res, next) => {
+  const only = demoType(req.query.type);
+  if (!only) return next();
+  const rows = Object.entries(DEMO_ROWS).map(([id, list]) => ({ id, page: 1, totalPages: 2, items: shown(list.filter((t) => t.kind === only).map(demoItem)) })).filter((r) => r.items.length);
+  res.json({ source: 'tmdb', rows, ...demoPicks(only), prefs: prefsOut(), genres: { movie: demoGenres('movie'), tv: demoGenres('series') }, studios: DEMO_STUDIOS, canRequest: process.env.DEMO_REQUESTS !== 'off' });
+});
+app.get('/api/discover', json(() => ({
+  source: 'tmdb',
+  rows: Object.entries(DEMO_ROWS).map(([id, list]) => ({ id, page: 1, totalPages: 2, items: shown(list.map(demoItem)) })),
+  ...demoPicks(),
+  because: { title: 'Quiet Orbit', type: 'movie', tmdbId: tmdbOf('Quiet Orbit'), items: shown(rotate(ALL, 7).slice(0, 10).map(demoItem)) },
+  prefs: prefsOut(),
+  genres: { movie: demoGenres('movie'), tv: demoGenres('series') },
+  studios: DEMO_STUDIOS,
+  custom: demoRows.rows.map((c) => ({ ...c, items: rotate(MOVIES, 4).slice(0, 10).map(demoItem) })),
+  recent: rotate(ALL, 5).slice(0, 10).map((t, i) => ({ ...demoItem(t, i), status: 'available' })),
+  canRequest: process.env.DEMO_REQUESTS !== 'off',
+})));
+app.get('/api/discover/row/:id', (req, res) => {
+  const list = DEMO_ROWS[req.params.id] ?? [];
+  const page = Number(req.query.page) || 1;
+  res.json({ id: req.params.id, page, totalPages: 2, items: shown(rotate(list, page - 1).map((t, i) => demoItem(t, i + page))) });
+});
+app.get('/api/discover/genre/:type/:id', (req, res) => {
+  const kind = req.params.type === 'tv' ? 'series' : 'movie';
+  const name = demoGenres(kind).find((g) => String(g.id) === req.params.id)?.name;
+  res.json({ page: 1, totalPages: 1, items: ALL.filter((t) => t.kind === kind && (!name || t.genres.includes(name))).map(demoItem) });
+});
+/* Issue reports, watchlists, personal notifications, collections and people (demo). */
+type DemoIssue = { id: number; type: string; tmdbId: number; title: string; poster?: string; season?: number; episode?: number; kind: string; message: string; reportedBy: string; reportedById: string; status: string; createdAt: string; updatedAt: string; resolvedAt?: string; resolvedBy?: string; commentCount: number; comments: { id: number; by: string; byAdmin: boolean; message: string; at: string }[] };
+const demoIssues: DemoIssue[] = [
+  { id: 3, type: 'tv', tmdbId: tmdbOf(SERIES[1]!.title), title: SERIES[1]!.title, poster: poster(SERIES[1]!.title), season: 2, episode: 4, kind: 'audio', message: 'The sound drifts out of sync from about 20 minutes in.', reportedBy: 'Maya', reportedById: 'u-maya', status: 'open', createdAt: iso(5 * HOUR), updatedAt: iso(2 * HOUR), commentCount: 1, comments: [{ id: 1, by: 'Alex', byAdmin: true, message: 'Thanks, looking for a better copy now.', at: iso(2 * HOUR) }] },
+  { id: 2, type: 'movie', tmdbId: tmdbOf(MOVIES[2]!.title), title: MOVIES[2]!.title, poster: poster(MOVIES[2]!.title), kind: 'subtitles', message: 'English subtitles are missing.', reportedBy: 'Jordan', reportedById: 'u-jordan', status: 'open', createdAt: iso(DAY), updatedAt: iso(DAY), commentCount: 0, comments: [] },
+  { id: 1, type: 'movie', tmdbId: tmdbOf(MOVIES[4]!.title), title: MOVIES[4]!.title, poster: poster(MOVIES[4]!.title), kind: 'video', message: 'Blocky picture in the night scenes.', reportedBy: 'Leo', reportedById: 'u-leo', status: 'resolved', createdAt: iso(6 * DAY), updatedAt: iso(4 * DAY), resolvedAt: iso(4 * DAY), resolvedBy: 'Alex', commentCount: 1, comments: [{ id: 2, by: 'Alex', byAdmin: true, message: 'Swapped for the 4K remux.', at: iso(4 * DAY) }] },
+];
+const issueCounts = () => ({ open: demoIssues.filter((i) => i.status === 'open').length, resolved: demoIssues.filter((i) => i.status === 'resolved').length });
+app.get('/api/issues', (req, res) => res.json({ issues: demoIssues.filter((i) => !req.query.status || i.status === req.query.status).map(({ comments: _c, ...i }) => i), counts: issueCounts() }));
+app.get('/api/issues/:id', (req, res) => res.json(demoIssues.find((i) => i.id === Number(req.params.id))));
+app.post('/api/issues', (req, res) => {
+  const i: DemoIssue = { ...req.body, id: demoIssues.length + 1, reportedBy: 'Alex', reportedById: 'u-alex', status: 'open', createdAt: iso(0), updatedAt: iso(0), commentCount: 0, comments: [] };
+  demoIssues.unshift(i);
+  res.json(i);
+});
+app.post('/api/issues/:id/comments', (req, res) => {
+  const i = demoIssues.find((x) => x.id === Number(req.params.id))!;
+  i.comments.push({ id: Date.now(), by: 'Alex', byAdmin: true, message: req.body.message, at: iso(0) });
+  i.commentCount = i.comments.length;
+  res.json(i);
+});
+app.post('/api/issues/:id/status', (req, res) => {
+  const i = demoIssues.find((x) => x.id === Number(req.params.id))!;
+  Object.assign(i, { status: req.body.status, resolvedBy: req.body.status === 'resolved' ? 'Alex' : undefined, resolvedAt: req.body.status === 'resolved' ? iso(0) : undefined });
+  res.json(i);
+});
+const demoWatchlist = [MOVIES[5]!, SERIES[3]!, MOVIES[8]!, SERIES[0]!].map((t, i) => ({ type: t.kind === 'movie' ? 'movie' : 'tv', tmdbId: tmdbOf(t.title), title: t.title, year: t.year, poster: poster(t.title), addedAt: iso((i + 1) * DAY), source: i === 1 ? 'plex' : 'streamforge' }));
+const demoWatchSettings = { autoRequest: true, plex: { enabled: true, lastSync: iso(12 * 60_000) } };
+app.get('/api/watchlist', json(() => ({ items: demoWatchlist, settings: demoWatchSettings, plexAvailable: true })));
+app.post('/api/watchlist', (req, res) => {
+  demoWatchlist.unshift({ ...req.body, addedAt: iso(0), source: 'streamforge' });
+  res.json({ added: true, requested: demoWatchSettings.autoRequest ? { ok: true } : undefined });
+});
+app.delete('/api/watchlist/:type/:id', (req, res) => {
+  const n = demoWatchlist.findIndex((w) => w.tmdbId === Number(req.params.id));
+  if (n >= 0) demoWatchlist.splice(n, 1);
+  res.json({ ok: true });
+});
+app.put('/api/watchlist/settings', (req, res) => {
+  Object.assign(demoWatchSettings, req.body);
+  res.json(demoWatchSettings);
+});
+app.post('/api/watchlist/sync', json(() => ({ added: 1 })));
+const demoPersonal = { channels: { email: 'alex@example.com', ntfyTopic: 'alex-streamforge', events: { ready: true, declined: true, issues: true } }, available: { email: true, ntfy: true, pushover: true, telegram: false, discord: true } };
+app.get('/api/me/notify', json(() => demoPersonal));
+app.put('/api/me/notify', (req, res) => {
+  const { events, ...rest } = req.body ?? {};
+  Object.assign(demoPersonal.channels, rest, { events: { ...demoPersonal.channels.events, ...events } });
+  res.json(demoPersonal);
+});
+app.post('/api/me/notify/test', json(() => ({ sent: 3, failed: [] })));
+const demoShared = { smtp: { host: 'smtp.example.com', port: 587, secure: false, user: 'streamforge', from: 'StreamForge <streamforge@example.com>', passSet: true }, telegram: false, pushover: true, ntfyServer: 'https://ntfy.sh' };
+app.get('/api/notify/personal', json(() => demoShared));
+app.put('/api/notify/personal', json(() => demoShared));
+app.post('/api/requests/blocklist', (req, res) => {
+  const { blocked, ...item } = req.body;
+  ownSettings.blocklist = ownSettings.blocklist.filter((b) => b.tmdbId !== item.tmdbId);
+  if (blocked) ownSettings.blocklist.push(item);
+  res.json({ blocklist: ownSettings.blocklist });
+});
+app.post('/api/requests/bulk', (req, res) => res.json({ requested: req.body.items.length, results: req.body.items.map((i: { tmdbId: number; title?: string }) => ({ ...i, ok: true })) }));
+app.put(/^\/api\/requests\/\d+$/, json(() => ({ ok: true })));
+app.get('/api/discover/collection/:id', json(() => ({
+  id: 7001,
+  name: 'The Lighthouse Collection',
+  overview: 'Three films about the keepers of the last lighthouse on the edge of the map, and the ships that still find it.',
+  poster: poster(MOVIES[0]!.title),
+  backdrop: backdropUrl(MOVIES[0]!.title),
+  items: MOVIES.slice(0, 4).map((t, i) => ({ ...demoItem(t, i), status: (['available', 'available', 'none', 'none'] as const)[i] })),
+})));
+app.get('/api/discover/person/:id', (req, res) => {
+  const n = Math.max(0, Number(req.params.id) - 5000);
+  const name = CAST[n] ?? CAST[0]!;
+  res.json({
+    id: Number(req.params.id),
+    name,
+    department: 'Acting',
+    birthday: '1986-04-12',
+    placeOfBirth: 'Portsmouth, England',
+    biography: `${name} started out in theatre before a run of small film parts led to a breakout role as Captain Vale. Since then they have moved between quiet dramas and big science fiction, and lately behind the camera too.`,
+    credits: rotate(ALL, n + 2).slice(0, 14).map((t, i) => ({ ...demoItem(t, i), role: ['Captain Vale', 'Ada', 'The Keeper', 'Herself', 'Jonas', 'Mira', 'Director'][i % 7] })),
+  });
+});
+app.get('/api/discover/browse/:type', (req, res) => {
+  const kind = req.params.type === 'tv' ? 'series' : 'movie';
+  const g = demoGenres(kind).find((x) => String(x.id) === req.query.genre)?.name;
+  let list = ALL.filter((t) => t.kind === kind && (!g || t.genres.includes(g)) && (!req.query.yearFrom || t.year >= Number(req.query.yearFrom)) && (!req.query.yearTo || t.year <= Number(req.query.yearTo)) && (!req.query.minRating || t.rating >= Number(req.query.minRating)));
+  if (req.query.sort === 'rating') list = [...list].sort((a, b) => b.rating - a.rating);
+  if (req.query.sort === 'newest') list = [...list].sort((a, b) => b.year - a.year);
+  res.json({ page: 1, totalPages: 1, items: list.map(demoItem) });
+});
+const demoRows: { rows: { id: string; name: string; type: string; filters: Record<string, unknown>; keywordName?: string }[] } = { rows: [{ id: 'row1', name: 'Space adventures', type: 'movie', filters: { keyword: 9882, sort: 'popular' }, keywordName: 'space' }] };
+app.get('/api/discover/rows', json(() => demoRows));
+app.put('/api/discover/rows', (req, res) => {
+  demoRows.rows = req.body.rows;
+  res.json(demoRows);
+});
+app.get('/api/discover/keywords', (req, res) => res.json({ keywords: ['space', 'space station', 'spaceship'].filter((k) => k.includes(String(req.query.q ?? '').toLowerCase())).map((name, i) => ({ id: 9882 + i, name })) }));
+
+/* Requests API for apps (demo). */
+const demoAppApi = { enabled: true, key: 'demo-app-key-0123456789abcdefghijklmnop', people: 4, tmdb: true, ownRequests: true };
+app.get('/api/app-api', json(() => demoAppApi));
+app.put('/api/app-api', (req, res) => {
+  demoAppApi.enabled = !!req.body?.enabled;
+  res.json(demoAppApi);
+});
+app.post('/api/app-api/new-key', json(() => demoAppApi));
+
+/* StreamForge accounts (demo). */
+const demoAccounts = {
+  settings: { signIn: true },
+  accounts: [
+    { id: 'sf-1a2b3c4d5e6f7a8b', username: 'robin', name: 'Robin', createdAt: iso(21 * DAY), createdBy: 'Alex', disabled: false, lastLoginAt: iso(2 * HOUR) },
+    { id: 'sf-9f8e7d6c5b4a3210', username: 'grandma.june', name: 'June', createdAt: iso(60 * DAY), createdBy: 'Alex', disabled: false, lastLoginAt: iso(4 * DAY) },
+    { id: 'sf-00aa11bb22cc33dd', username: 'theo', name: 'Theo', createdAt: iso(90 * DAY), createdBy: 'Maya', disabled: true },
+  ],
+  invites: [{ id: 'Zk3pQ9wLx1aB', note: 'Uncle Pete', createdAt: iso(1 * DAY), createdBy: 'Alex', expiresAt: ahead(6 * DAY) }],
+};
+app.get('/api/accounts', json(() => demoAccounts));
+app.put('/api/accounts/settings', (req, res) => {
+  demoAccounts.settings.signIn = !!req.body?.signIn;
+  res.json(demoAccounts);
+});
+app.post('/api/accounts/invites', (req, res) => res.json({ ...demoAccounts, token: 'demo-invite-0123456789abcdefghijklmnopqrstu', kind: 'invite', expiresAt: ahead((req.body?.days ?? 7) * DAY) }));
+app.delete('/api/accounts/invites/:id', (req, res) => {
+  demoAccounts.invites = demoAccounts.invites.filter((i) => i.id !== req.params.id);
+  res.json(demoAccounts);
+});
+app.put('/api/accounts/:id', (req, res) => {
+  const a = demoAccounts.accounts.find((x) => x.id === req.params.id);
+  if (a && req.body?.disabled !== undefined) a.disabled = req.body.disabled;
+  res.json(demoAccounts);
+});
+app.post('/api/accounts/:id/reset', (_req, res) => res.json({ ...demoAccounts, token: 'demo-reset-0123456789abcdefghijklmnopqrstuvw', kind: 'reset', expiresAt: ahead(2 * DAY) }));
+app.delete('/api/accounts/:id', (req, res) => {
+  demoAccounts.accounts = demoAccounts.accounts.filter((x) => x.id !== req.params.id);
+  res.json(demoAccounts);
+});
+app.get('/api/auth/local', json(() => ({ enabled: true })));
+app.get('/api/auth/invite/:token', (req, res) =>
+  res.json(req.params.token.startsWith('demo-reset') ? { valid: true, kind: 'reset', username: 'robin', name: 'Robin', expiresAt: ahead(2 * DAY) } : req.params.token.startsWith('demo') ? { valid: true, kind: 'invite', note: 'Uncle Pete', expiresAt: ahead(6 * DAY) } : { valid: false }),
+);
+app.post('/api/auth/invite/:token', json(() => ({ user: demoUser })));
+app.post('/api/auth/local/login', json(() => ({ user: demoUser })));
+app.post('/api/auth/password', json(() => ({ ok: true })));
+
+const demoTmdb = { keySet: false, builtIn: true, language: 'en-US', region: 'GB' as string | undefined };
+app.get('/api/requests/tmdb/options', json(() => ({
+  languages: ['de-DE', 'en-AU', 'en-GB', 'en-US', 'es-ES', 'es-MX', 'fr-CA', 'fr-FR', 'it-IT', 'ja-JP', 'nl-NL', 'pt-BR', 'pt-PT', 'sv-SE'],
+  countries: [['AU', 'Australia'], ['BR', 'Brazil'], ['CA', 'Canada'], ['DE', 'Germany'], ['ES', 'Spain'], ['FR', 'France'], ['GB', 'United Kingdom'], ['IE', 'Ireland'], ['JP', 'Japan'], ['NL', 'Netherlands'], ['NZ', 'New Zealand'], ['US', 'United States of America'], ['ZA', 'South Africa']].map(([code, name]) => ({ code, name })),
+})));
+app.put('/api/requests/system', (req, res) => {
+  ownSettings.mode = req.body?.system === 'streamforge' ? 'on' : 'off';
+  res.json(ownView());
+});
+app.get('/api/requests/tmdb', json(() => demoTmdb));
+app.put('/api/requests/tmdb', (req, res) => {
+  if (req.body?.key === null) demoTmdb.keySet = false;
+  else if (req.body?.key) demoTmdb.keySet = true;
+  if (req.body?.language) demoTmdb.language = req.body.language;
+  if (req.body?.region !== undefined) demoTmdb.region = req.body.region ?? undefined;
+  res.json(demoTmdb);
+});
+app.put('/api/requests/settings', (req, res) => {
+  Object.assign(ownSettings, req.body);
+  res.json(ownView());
+});
+app.post('/api/requests/import-seerr', json(() => ({ added: 41, skipped: 0, total: 41 })));
+app.get('/api/requests/me', json(() => (OWN_REQUESTS ? { source: 'streamforge', own: true, quota: { exempt: true, days: 7, movies: { used: 1, limit: 0 }, seasons: { used: 2, limit: 0 } }, can4k: { movie: true, tv: false }, canChoose: true, pushDevices: 1 } : { source: 'seerr', own: false })));
+app.get('/api/requests/push-key', json(() => ({ publicKey: 'BDemoDemoDemo' })));
+app.post('/api/requests/push/:action', json(() => ({ subscribed: true, devices: 1 })));
+app.post('/api/requests/:id/cancel', json(() => ({ ok: true })));
 app.get('/api/infinidisk/overview', json(infinidisk));
 
 /* ------------------------- newer features (demo) ------------------------- */
@@ -1377,6 +1733,7 @@ app.get('/api/settings/clients', json(() => ({
   types: [
     { id: 'qbittorrent', name: 'qBittorrent', fields: ['username', 'password', 'apiKey'] },
     { id: 'transmission', name: 'Transmission', fields: ['username', 'password'] },
+    { id: 'biglybt', name: 'BiglyBT', fields: ['username', 'password'] },
     { id: 'sabnzbd', name: 'SABnzbd', fields: ['apiKey'] },
     { id: 'nzbget', name: 'NZBGet', fields: ['username', 'password'] },
   ],
@@ -1494,7 +1851,7 @@ app.get('/api/me/overview', json(() => ({
   month: { plays: 46, watchedMs: 38 * HOUR },
   requestsAvailable: true,
 })));
-app.get('/api/me/requests', json(() => ({ linked: true, requests: seerr().recent.slice(0, 5) })));
+app.get('/api/me/requests', json(() => ({ linked: true, requests: (OWN_REQUESTS ? ownOverview() : seerr()).recent.slice(0, 5) })));
 app.get('/api/digest', json(() => ({
   from: iso(7 * DAY),
   to: iso(0),
@@ -1801,7 +2158,7 @@ app.get('/api/media/:type/:id', (req, res) => {
     poster: poster(t.title),
     backdrop: backdropUrl(t.title),
     trailer: 'https://www.youtube.com/watch?v=demo',
-    cast: CAST.slice(0, 8).map((name, i) => ({ name, character: ['Captain Vale', 'Ada', 'The Keeper', 'Jonas', 'Mira', 'Elias', 'Doctor Wren', 'Sol'][i] })),
+    cast: CAST.slice(0, 8).map((name, i) => ({ id: 5000 + i, name, character: ['Captain Vale', 'Ada', 'The Keeper', 'Jonas', 'Mira', 'Elias', 'Doctor Wren', 'Sol'][i] })),
     seasons,
     availability: !inLib ? (pending.length ? 'requested' : 'none') : tv && seasons!.some((x) => x.status !== 'available') ? 'partial' : 'available',
     jellyfin: inLib ? { itemId: slug(t.title), url: 'https://jellyfin.example.com/web/#/details?id=demo' } : undefined,
@@ -1895,6 +2252,11 @@ app.get('/api/media/:type/:id', (req, res) => {
     requests: pending.map((q) => ({ id: q.id, status: q.status, requestedBy: q.requestedBy, createdAt: q.createdAt, is4k: q.is4k, seasons: q.seasons })),
     can: { request: !inLib || (tv && seasons!.some((x) => x.status !== 'available')), add: !inLib, search: inLib, approve: true },
     sources: { seerr: true, jellyfin: inLib },
+    requestSource: OWN_REQUESTS ? 'streamforge' : 'seerr',
+    onWatchlist: demoWatchlist.some((w) => w.tmdbId === Number(req.params.id)),
+    blocked: ownSettings.blocklist.some((b) => b.tmdbId === Number(req.params.id)),
+    collection: !tv && t.title.length % 3 === 0 ? { id: 7001, name: 'The Lighthouse Collection' } : undefined,
+    tvdbId: tv ? 70_000 + tmdbOf(t.title) : undefined,
     // More like this: other demo titles, some in the library and one requested.
     similar: OSCAR_TITLES.filter((x) => x !== t.title)
       .slice(0, 10)
@@ -1932,7 +2294,7 @@ app.get('/api/media/:type/:id', (req, res) => {
   });
 });
 app.post('/api/media/search', (_req, res) => res.json({ ok: true, instance: 'Radarr' }));
-app.post('/api/search/request', (_req, res) => res.json({ ok: true, asSelf: true }));
+app.post('/api/search/request', (_req, res) => res.json({ ok: true, asSelf: true, status: OWN_REQUESTS ? 2 : 1 }));
 app.post('/api/search/add', (_req, res) => res.json({ ok: true, title: 'Demo', instance: 'Radarr' }));
 app.get('/api/search', (req, res) => {
   const q = String(req.query.q ?? '').toLowerCase();
@@ -2057,6 +2419,19 @@ app.get('/api/storage/forecast', json(() => {
   };
   return { alertPercent: 90, volumes: [vol('inf:pool', 'Media pool', 48, 33.6, 61), vol('host:/mnt/downloads', '/mnt/downloads', 4, 1.1, 0), vol('host:/', '/', 1, 0.31, 2)] };
 }));
+app.get('/api/storage/volumes', json(() => {
+  const vol = (id: string, name: string, mount: string, totalTb: number, usedTb: number, source: 'library' | 'arr' | 'host', libraries?: string[]) => ({
+    id, name, mount, total: totalTb * TB, used: usedTb * TB, free: (totalTb - usedTb) * TB, usage: usedTb / totalTb, source, libraries,
+  });
+  return {
+    volumes: [
+      vol('lib:1', 'Movies · TV Shows', '/mnt/media/movies', 48, 33.6, 'library', ['Movies', 'TV Shows']),
+      vol('lib:2', 'Music', '/mnt/music', 8, 2.4, 'library', ['Music']),
+      vol('arr:sonarr:/downloads', '/downloads', 'Sonarr · /downloads', 4, 1.1, 'arr'),
+    ],
+    unmounted: [],
+  };
+}));
 app.put('/api/storage/alert', (_req, res) => res.json({ ok: true }));
 const notifications: NotificationsStatus = {
   channels: [
@@ -2117,6 +2492,7 @@ app.get('/api/demo/art/:shape/:file', (req, res) => {
   sendSvg(res, artFor(key, req.params.shape === 'poster' ? 'Primary' : 'Backdrop'));
 });
 app.get('/api/jellyfin/image/users/:id', (_req, res) => res.status(404).end());
+mountConfigure(app);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
 
 app.listen(PORT, () => {

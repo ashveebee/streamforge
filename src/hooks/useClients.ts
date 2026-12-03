@@ -3,7 +3,7 @@ import { api } from '@/lib/api';
 import type { ConnectionTest } from '@/lib/types';
 import { useServiceConfig } from './queries';
 
-export type ClientType = 'qbittorrent' | 'transmission' | 'sabnzbd' | 'nzbget';
+export type ClientType = 'qbittorrent' | 'transmission' | 'biglybt' | 'sabnzbd' | 'nzbget';
 export type ItemState = 'downloading' | 'seeding' | 'paused' | 'queued' | 'checking' | 'stalled' | 'completed' | 'error';
 export type ItemAction = 'pause' | 'resume' | 'remove' | 'remove-data';
 

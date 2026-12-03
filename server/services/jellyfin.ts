@@ -724,14 +724,26 @@ export async function playbackEntries(ctx: JfCtx, since: Date) {
   });
 }
 
+/** An admin user, for item queries made with the server's API key (see `remoteAdminId`). */
+async function serverAdminId(token: string): Promise<string | undefined> {
+  if (!token) return undefined;
+  return cache.get('jf:adminId', 60 * 60_000, async () => {
+    const users = await jf<JfUser[]>('/Users', token, 'streamforge-server').catch(() => [] as JfUser[]);
+    const live = users.filter((u) => !u.Policy?.IsDisabled);
+    return (live.find((u) => u.Policy?.IsAdministrator) ?? live[0])?.Id;
+  });
+}
+
 /** Every series and movie with its external ids, for cross-checking with Sonarr/Radarr. */
 export async function libraryItems(ctx: JfCtx) {
   return cache.get(`jf:libitems:${ctx.userId}`, 10 * 60_000, async () => {
+    // With only the API key and no user, Jellyfin can leave whole libraries out, so ask as an admin who sees everything.
+    const userId = ctx.userId || (await serverAdminId(ctx.token));
     const res = await jf<{ Items: { Id: string; Name: string; Type: string; ProductionYear?: number; ProviderIds?: Record<string, string> }[] }>(
       '/Items',
       ctx.token,
       ctx.deviceId,
-      { IncludeItemTypes: 'Series,Movie', Recursive: true, Fields: 'ProviderIds', UserId: ctx.userId, EnableImages: false },
+      { IncludeItemTypes: 'Series,Movie', Recursive: true, Fields: 'ProviderIds', UserId: userId || undefined, EnableImages: false },
     );
     return res.Items.map((i) => ({
       id: i.Id,
@@ -1135,4 +1147,18 @@ export async function remoteCollectionItems(srv: JfServerTarget, collectionId: s
     tvdb: i.ProviderIds?.Tvdb,
     poster: i.ImageTags?.Primary ? { itemId: i.Id, type: 'Primary' as const, tag: i.ImageTags.Primary, server: srv.id } : undefined,
   }));
+}
+
+/** Library folders on an Emby (or extra Jellyfin) server, for measuring their disks. */
+export async function remoteLibraryFolders(srv: JfServerTarget) {
+  const list = await remote<JfVirtualFolder[]>(srv, '/Library/VirtualFolders');
+  return list.flatMap((f) => (f.Locations ?? []).map((p) => ({ library: f.Name, path: p })));
+}
+
+/** Library folders on the Jellyfin server, via the server API key. */
+export async function serverLibraryFolders() {
+  const key = serverApiKey();
+  if (!key) return [];
+  const list = await jf<JfVirtualFolder[]>('/Library/VirtualFolders', key, 'streamforge-server');
+  return list.flatMap((f) => (f.Locations ?? []).map((p) => ({ library: f.Name, path: p })));
 }

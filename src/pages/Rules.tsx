@@ -140,19 +140,18 @@ function RuleRow({ meta, r }: { meta: RulesStatus; r: Rule }) {
   );
 }
 
-export default function RulesPage() {
+/** Rules, as a page of its own or (embedded) inside Settings. */
+export default function RulesPage({ embedded }: { embedded?: boolean } = {}) {
   const { user } = useAuth();
   const q = useRules();
   const [adding, setAdding] = useState<RuleInput | null>(null);
   if (!user?.isAdmin) return <Card><EmptyState icon={ShieldAlert} title={t('settings.adminsOnly')} /></Card>;
   return (
     <>
-      <PageHeader
-        eyebrow={t('admin.rules.eyebrow')}
-        title={t('nav.rules')}
-        description={t('admin.rules.description')}
-        actions={!adding && <Button variant="primary" size="sm" onClick={() => setAdding({ name: '', enabled: true, condition: 'disk_usage', value: 90, actions: ['notify'], cooldownHours: 24 })}><Plus className="size-3.5" /> {t('admin.rules.new')}</Button>}
-      />
+      {(() => {
+        const add = !adding && <Button variant="primary" size="sm" onClick={() => setAdding({ name: '', enabled: true, condition: 'disk_usage', value: 90, actions: ['notify'], cooldownHours: 24 })}><Plus className="size-3.5" /> {t('admin.rules.new')}</Button>;
+        return embedded ? <div className="mb-4 flex justify-end empty:hidden">{add}</div> : <PageHeader eyebrow={t('admin.rules.eyebrow')} title={t('nav.rules')} description={t('admin.rules.description')} actions={add} />;
+      })()}
       <QueryState query={q} skeleton={<PageLoader label={t('admin.rules.loading')} />}>
         {(d) => (
           <div className="space-y-5">

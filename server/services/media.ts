@@ -12,6 +12,10 @@ import { allLibraryItems, idKeys, mainSilo, notJellyfinMain, openLink, type Libr
 import { seerr, seerrUserFor } from './seerr.js';
 import { seasonWatch, type Me } from './watchState.js';
 import { requestSource, siloRequests } from './requestSource.js';
+import * as own from './requests.js';
+import * as tmdb from './tmdb.js';
+import { inWatchlist } from './watchlist.js';
+import { seasonDetails as tmdbSeason, tmdbReady } from './tmdb.js';
 
 /*
  * Title details: everything StreamForge knows about one movie or series,
@@ -43,7 +47,8 @@ interface SeerrDetails {
   status?: string;
   networks?: { name: string }[];
   productionCompanies?: { name: string }[];
-  credits?: { cast?: { name: string; character?: string; profilePath?: string }[] };
+  credits?: { cast?: { id?: number; name: string; character?: string; profilePath?: string }[] };
+  collection?: { id: number; name: string };
   relatedVideos?: { site?: string; key?: string; type?: string; url?: string; name?: string }[];
   externalIds?: { tvdbId?: number; imdbId?: string };
   seasons?: { seasonNumber: number; episodeCount?: number; name?: string; airDate?: string }[];
@@ -112,13 +117,14 @@ async function seerrDetails(type: MediaType, tmdbId: number) {
   // Silo's own requests, when in use, give the same TMDb details and request state.
   const si = await siloRequests();
   if (si) return (await silo.titleDetail(si, type, tmdbId)) as SeerrDetails | undefined;
-  if (!isConfigured('seerr')) return undefined;
+  // Without Seerr, TMDB directly when a key is set.
+  if (!isConfigured('seerr')) return tmdbReady() ? ((await tmdb.titleDetails(type, tmdbId).catch(() => undefined)) as SeerrDetails | undefined) : undefined;
   return cache.get(`seerr:details:${type}:${tmdbId}`, 60_000, () => seerr()!.get<SeerrDetails>(`/api/v1/${type}/${tmdbId}`)).catch(() => undefined);
 }
 
 /** Titles like this one (TMDb recommendations) from Seerr, with whether each is in the library or requested. */
 async function seerrSimilar(type: MediaType, tmdbId: number) {
-  if (!isConfigured('seerr')) return [];
+  if (!isConfigured('seerr')) return tmdbSimilar(type, tmdbId);
   type R = { id: number; mediaType?: string; title?: string; name?: string; releaseDate?: string; firstAirDate?: string; posterPath?: string; mediaInfo?: { status?: number } };
   const res = await cache
     .get(`seerr:similar:${type}:${tmdbId}`, 30 * 60_000, () => seerr()!.get<{ results?: R[] }>(`/api/v1/${type}/${tmdbId}/recommendations`, { page: 1 }))
@@ -133,6 +139,25 @@ async function seerrSimilar(type: MediaType, tmdbId: number) {
       year: date ? Number(date.slice(0, 4)) || undefined : undefined,
       poster: r.posterPath ? `${TMDB}/w342${r.posterPath}` : undefined,
       status: (st === 5 ? 'available' : st === 4 ? 'partial' : st === 2 || st === 3 ? 'requested' : 'none') as 'available' | 'partial' | 'requested' | 'none',
+    };
+  });
+}
+
+/** TMDB recommendations, when there's no Seerr but a TMDB key. */
+async function tmdbSimilar(type: MediaType, tmdbId: number) {
+  if (!tmdbReady()) return [];
+  const d = await tmdb.titleDetails(type, tmdbId).catch(() => undefined);
+  const open = own.openRequestKeys();
+  return (d?.recommendations ?? []).slice(0, 20).map((r) => {
+    const t = (r.media_type === 'tv' ? 'tv' : r.media_type === 'movie' ? 'movie' : type) as MediaType;
+    const date = r.release_date ?? r.first_air_date;
+    return {
+      type: t,
+      tmdbId: r.id,
+      title: r.title ?? r.name ?? 'Untitled',
+      year: date ? Number(date.slice(0, 4)) || undefined : undefined,
+      poster: r.poster_path ? `${TMDB}/w342${r.poster_path}` : undefined,
+      status: (open.has(`${t}:${r.id}`) ? 'requested' : 'none') as 'available' | 'partial' | 'requested' | 'none',
     };
   });
 }
@@ -235,8 +260,10 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
     ...jfSeasons.map((x) => x.number),
     ...(srvMeta?.seasons ?? []).map((x) => x.number),
   ]);
+  const source = await requestSource();
   const requestedSeasons = new Set<number>();
   for (const r of s?.mediaInfo?.requests ?? []) if (r.status === 1 || r.status === 2) for (const x of r.seasons ?? []) requestedSeasons.add(x.seasonNumber);
+  if (source === 'streamforge' && type === 'tv') for (const n of own.requestedSeasons(tmdbId)) requestedSeasons.add(n);
   const seasons =
     type === 'tv'
       ? [...seasonNumbers]
@@ -271,6 +298,8 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
   if ((jfItem || availableOn.length) && availability === 'none') availability = 'available';
   if (type === 'movie' && arr.some((a) => a.movie?.hasFile)) availability = 'available';
   if (type === 'movie' && availability === 'none' && arr.some((a) => a.movie?.monitored && !a.movie.hasFile)) availability = 'missing';
+  // StreamForge's own requests: a movie someone already asked for is requested, not requestable again.
+  if (source === 'streamforge' && type === 'movie' && (availability === 'none' || availability === 'missing') && own.hasOpenRequest('movie', tmdbId)) availability = 'requested';
   if (type === 'tv' && seasons?.length) {
     const have = seasons.filter((x) => x.status === 'available').length;
     if (have === seasons.length) availability = 'available';
@@ -286,8 +315,12 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
     is4k: !!r.is4k,
     seasons: (r.seasons ?? []).map((x) => x.seasonNumber),
   }));
-  const source = await requestSource();
-  if (!canSeeRequests) {
+  if (source === 'streamforge') {
+    const mine = await own.titleRequests(type, tmdbId);
+    requests = mine
+      .filter((r) => canSeeRequests || r.requestedById === ctx.userId)
+      .map((r) => ({ id: r.id, status: r.status, requestedBy: r.requestedBy, createdAt: r.createdAt, is4k: r.is4k, seasons: r.seasons }));
+  } else if (!canSeeRequests) {
     // Members only see their own requests.
     const si = source === 'silo' ? mainSilo() : undefined;
     const myName = si
@@ -316,7 +349,7 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
     backdrop: s?.backdropPath ? `${TMDB}/w1280${s.backdropPath}` : (remote(meta?.images, 'fanart') ?? (jfItem ? `/api/jellyfin/image/items/${jfItem.id}/Backdrop?w=1600` : srvMeta?.backdrop)),
     trailer: trailer ? `https://www.youtube.com/watch?v=${encodeURIComponent(trailer.key!)}` : meta?.youTubeTrailerId ? `https://www.youtube.com/watch?v=${encodeURIComponent(meta.youTubeTrailerId)}` : undefined,
     cast: s?.credits?.cast?.length
-      ? s.credits.cast.slice(0, 20).map((c) => ({ name: c.name, character: c.character, image: c.profilePath ? `${TMDB}/w185${c.profilePath}` : undefined }))
+      ? s.credits.cast.slice(0, 20).map((c) => ({ id: c.id, name: c.name, character: c.character, image: c.profilePath ? `${TMDB}/w185${c.profilePath}` : undefined }))
       : (library?.cast ?? srvMeta?.cast ?? []),
     seasons,
     availability,
@@ -344,14 +377,24 @@ export async function mediaDetails(ctx: JfCtx, type: MediaType, tmdbId: number, 
     })),
     requests,
     can: {
-      request: canRequestArea && !!source && (type === 'movie' ? availability === 'none' || availability === 'missing' : missingSeasons > 0 || availability === 'none'),
+      request: canRequestArea && !!source && !(source === 'streamforge' && own.isBlocked(type, tmdbId)) && (type === 'movie' ? availability === 'none' || (availability === 'missing' && source !== 'streamforge') : missingSeasons > 0 || availability === 'none'),
       add: opts.isAdmin && arr.length === 0 && arrInstances(type === 'movie' ? 'radarr' : 'sonarr').length > 0,
       search: opts.isAdmin && arr.length > 0,
       approve: opts.isAdmin && !!source,
     },
     sources: { seerr: !!s, jellyfin: !!jfItem },
+    /** For requests: Sonarr matches series by TVDB id. */
+    tvdbId: s?.externalIds?.tvdbId ?? (meta as { tvdbId?: number } | undefined)?.tvdbId ?? (sonarr as { tvdbId?: number } | undefined)?.tvdbId,
+    /** Which request system is in use, so the page can offer season and 4K choices with StreamForge's own. */
+    requestSource: source,
+    /** The film series it's part of (TMDB), for "request the whole collection". */
+    collection: type === 'movie' && s?.collection ? { id: s.collection.id, name: s.collection.name } : undefined,
+    /** On the signed-in person's watchlist. */
+    onWatchlist: inWatchlist(ctx.userId, type, tmdbId),
+    /** Hidden from requests by an admin (StreamForge's own requests). */
+    blocked: source === 'streamforge' && own.isBlocked(type, tmdbId),
     /** More like this: TMDb recommendations from Silo or Seerr. */
-    similar: source === 'silo' ? ((s as { similar?: unknown[] } | undefined)?.similar ?? []) : source === 'seerr' ? await seerrSimilar(type, tmdbId) : [],
+    similar: source === 'silo' ? ((s as { similar?: unknown[] } | undefined)?.similar ?? []) : source === 'seerr' || tmdbReady() ? await seerrSimilar(type, tmdbId) : [],
   };
 }
 
@@ -702,7 +745,7 @@ export type EpisodeStatus = 'available' | 'missing' | 'unaired' | 'unmonitored';
 
 /**
  * Every episode of one season, including the ones you don't have: titles and
- * stills from Seerr (TMDB), files and monitoring from Sonarr, watch state and
+ * stills from Seerr or TMDB, files and monitoring from Sonarr, watch state and
  * playback from Jellyfin, merged by episode number.
  */
 export async function seasonEpisodes(ctx: JfCtx, tmdbId: number, season: number, opts: { isAdmin: boolean; can: (area: string) => boolean; me?: Me }) {
@@ -712,9 +755,12 @@ export async function seasonEpisodes(ctx: JfCtx, tmdbId: number, season: number,
   const sonarr = arr.find((a) => a.series);
   const tvdb = s?.externalIds?.tvdbId ?? sonarr?.series?.tvdbId;
   const [tmdb, son, jfe, watch] = await Promise.all([
+    // Episode titles and stills: from Seerr when it's on, otherwise from TMDB directly.
     isConfigured('seerr')
       ? cache.get(`seerr:season:${tmdbId}:${season}`, 10 * 60_000, () => seerr()!.get<SeerrSeason>(`/api/v1/tv/${tmdbId}/season/${season}`)).catch(() => undefined)
-      : undefined,
+      : tmdbReady()
+        ? (tmdbSeason(tmdbId, season).catch(() => undefined) as Promise<SeerrSeason | undefined>)
+        : undefined,
     sonarr
       ? cache
           .get(`${sonarr.inst.id}:episodes:${sonarr.series!.id}:${season}`, 30_000, () =>

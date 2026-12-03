@@ -12,6 +12,11 @@ Go to **Settings → Notifications**, click **Add a channel**, and pick a type:
 | **Discord** | A webhook URL: in Discord, Channel settings → Integrations → Webhooks → New Webhook → Copy Webhook URL |
 | **ntfy** | A topic name, such as `streamforge-alerts`. Optionally your own server (default `https://ntfy.sh`) and an access token for protected topics |
 | **Pushover** | Your user key, and an application token (create an application at pushover.net) |
+| **Slack** | An incoming webhook URL: in Slack, Apps → Incoming Webhooks → Add to a channel |
+| **Telegram** | A bot token from @BotFather, and the chat id to post in (a group's id starts with `-100`). Optionally a topic (thread) id |
+| **Gotify** | Your Gotify server's address and an application token (Apps → Create application) |
+| **Pushbullet** | An access token from pushbullet.com → Settings → Account. Optionally a channel tag |
+| **Email** | The address to send to. Uses the mail server set up under [people's own notifications](#peoples-own-notifications) |
 | **Webhook** | Any URL that accepts a JSON `POST`. Optionally a signing secret, which adds an `X-StreamForge-Signature` HMAC header |
 | **Push** | Nothing: click **Push to this device** in the browser or installed app you want alerts on. Needs HTTPS |
 
@@ -33,12 +38,19 @@ that one is saved.
 | **Import failed or gave up** | An import failed, or auto-import gave up |
 | **Stalled download removed** | Stalled download cleanup removed something |
 | **New request to approve** | Someone made a request in Seerr (or in Silo, when Silo's own requests are on) |
+| **Problem reported** | Someone reported a problem with a title, or replied to their report (see [reporting problems](requests.md#reporting-problems)) |
 | **Transcode and bandwidth alerts** | Too many transcodes, too much bandwidth, or a 4K file transcoding |
 | **Weekly digest** | Every week: what was added and what people watched |
 | **StreamForge update available** | A new release is out |
 | **Kometa errors** | A Kometa run hit an error (needs [Kometa webhooks](kometa.md#part-1-run-reports-webhooks)) |
 | **Kometa run finished** | A Kometa run ended, with what changed |
-| **Rule alerts** | A rule you made under **Rules** fired with a "notify" action |
+| **Rule alerts** | A rule you made under **Settings → Rules** fired with a "notify" action |
+
+## People's own notifications
+
+These channels are for you, the admin. Everyone can also be told about their
+own requests and problem reports by email, ntfy, Pushover, Telegram or
+Discord: see [Beyond this browser](requests.md#beyond-this-browser).
 
 ## Push notifications on your phone
 

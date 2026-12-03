@@ -17,13 +17,15 @@ export interface Session {
   deviceId: string;
   serverId?: string;
   /** How the user signed in. */
-  method?: 'password' | 'oidc' | 'plex' | 'emby' | 'silo';
+  method?: 'password' | 'oidc' | 'plex' | 'emby' | 'silo' | 'local';
   createdAt: number;
   expiresAt: number;
   lastValidatedAt: number;
   /** Last request seen, for the "signed-in devices" list. */
   lastSeenAt?: number;
   userAgent?: string;
+  /** Made through the requests API for apps (like Moonfin): only works there. */
+  client?: 'app';
 }
 
 export const SESSION_COOKIE = 'sf_session';

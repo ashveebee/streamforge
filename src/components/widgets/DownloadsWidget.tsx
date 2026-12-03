@@ -1,7 +1,8 @@
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AnimatePresence, motion } from 'motion/react';
 import { Ban, CircleAlert, Download, LoaderCircle, Pause, RefreshCw, Trash2, Zap } from 'lucide-react';
-import { useDownloads, useArrAll, useQueueAction, type QueueActionName } from '@/hooks/queries';
+import { useDownloads, useArrAll, useCanSee, useQueueAction, useServiceConfig, type QueueActionName } from '@/hooks/queries';
+import { useMusic, useMusicQueueRemove, type MusicKind, type MusicOverview } from '@/hooks/useServices';
 import { useAuth } from '@/hooks/useAuth';
 import { bytes, duration, speed } from '@/lib/format';
 import type { QueueItem } from '@/lib/types';
@@ -21,13 +22,54 @@ const CONFIRM: Partial<Record<QueueActionName, MessageKey>> = {
   'blocklist-search': 'widgets.queue.confirmBlocklistSearch',
 };
 
+const isMusic = (source: QueueItem['source']): source is MusicKind => source === 'lidarr' || source === 'readarr';
+
+/** Lidarr/Readarr queue entries in the shape the download list uses. */
+function musicItems(kind: MusicKind, data?: MusicOverview): QueueItem[] {
+  return (data?.queue ?? []).map((q) => ({
+    ...q,
+    source: kind,
+    instance: kind,
+    instanceName: kind === 'lidarr' ? 'Lidarr' : 'Readarr',
+    trackedStatus: q.errorMessage ? 'error' : undefined,
+    warnings: [],
+  }));
+}
+
+/** Admin actions for a Lidarr/Readarr item: those apps only support removing. */
+function MusicQueueMenu({ item, kind }: { item: QueueItem; kind: MusicKind }) {
+  const act = useMusicQueueRemove(kind);
+  const run = (blocklist: boolean) => {
+    if (!confirm(`${t(blocklist ? 'widgets.queue.confirmBlocklist' : 'widgets.queue.confirmRemove')}\n\n${item.releaseTitle}`)) return;
+    act.mutate({ id: item.id, blocklist });
+  };
+  const items: MenuItem[] = [
+    { label: t('widgets.queue.blocklist'), icon: Ban, hint: t('widgets.queue.blocklistHint'), onSelect: () => run(true) },
+    { label: t('widgets.queue.remove'), icon: Trash2, danger: true, onSelect: () => run(false) },
+  ];
+  return (
+    <div className="flex items-center" title={act.error ? (act.error as Error).message : undefined}>
+      {act.isPending ? (
+        <LoaderCircle className="m-1.5 size-4 animate-spin text-ink-4" />
+      ) : (
+        <Menu items={items} label={t('ui.actionsFor', { title: item.title })} trigger={act.isError ? <CircleAlert className="size-4 text-bad" /> : undefined} />
+      )}
+    </div>
+  );
+}
+
 /** Admin actions for one queue item. */
 function QueueMenu({ item }: { item: QueueItem }) {
+  if (isMusic(item.source)) return <MusicQueueMenu item={item} kind={item.source} />;
+  return <ArrQueueMenu item={item} kind={item.source} />;
+}
+
+function ArrQueueMenu({ item, kind }: { item: QueueItem; kind: 'sonarr' | 'radarr' }) {
   const act = useQueueAction();
   const run = (action: QueueActionName) => {
     const key = CONFIRM[action];
     if (key && !confirm(`${t(key)}\n\n${item.releaseTitle}`)) return;
-    act.mutate({ kind: item.source, instance: item.instance, id: item.id, action });
+    act.mutate({ kind, instance: item.instance, id: item.id, action });
   };
   const delayed = item.status === 'delay' || item.status === 'pending';
   const items: MenuItem[] = [
@@ -53,7 +95,7 @@ export function QueueRow({ item, speedBps, stalledSince, actions = true }: { ite
   const failed = item.trackedStatus === 'error' || item.status === 'failed' || !!item.errorMessage;
   const warn = item.trackedStatus === 'warning';
   const paused = item.status === 'paused';
-  const color = item.source === 'sonarr' ? 'var(--color-sonarr)' : 'var(--color-radarr)';
+  const color = `var(--color-${item.source})`;
   return (
     <motion.li
       layout
@@ -106,12 +148,31 @@ export function QueueRow({ item, speedBps, stalledSince, actions = true }: { ite
 
 export function DownloadsWidget({ limit = 5 }: { limit?: number }) {
   const dl = useDownloads();
+  const { data: cfg } = useServiceConfig();
+  const canSee = useCanSee();
+  // Only ask for a music queue once the server says the app is set up and visible.
+  const hasMusic = (k: MusicKind) => cfg?.services[k] === true && (cfg.enabled?.[k] ?? true) && canSee(k);
+  const showLidarr = hasMusic('lidarr');
+  const showReadarr = hasMusic('readarr');
   const all = [...useArrAll('sonarr'), ...useArrAll('radarr')];
-  const items = all.flatMap((r) => r.data?.queue.items ?? []).sort(
-    (a, b) => Number(b.status === 'downloading') - Number(a.status === 'downloading') || b.progress - a.progress,
-  );
-  const total = all.reduce((n, r) => n + (r.data?.queue.total ?? 0), 0);
-  const loading = all.some((r) => r.isPending && r.fetchStatus !== 'idle');
+  const music = [useMusic('lidarr', showLidarr), useMusic('readarr', showReadarr)] as const;
+  const items = [
+    ...all.flatMap((r) => r.data?.queue.items ?? []),
+    ...(showLidarr ? musicItems('lidarr', music[0].data) : []),
+    ...(showReadarr ? musicItems('readarr', music[1].data) : []),
+  ].sort((a, b) => Number(b.status === 'downloading') - Number(a.status === 'downloading') || b.progress - a.progress);
+  const total =
+    all.reduce((n, r) => n + (r.data?.queue.total ?? 0), 0) +
+    (showLidarr ? (music[0].data?.queue.length ?? 0) : 0) +
+    (showReadarr ? (music[1].data?.queue.length ?? 0) : 0);
+  const loading = [...all, ...music].some((r) => r.isPending && r.fetchStatus !== 'idle');
+  const series = [
+    { key: 'sonarr', label: 'Sonarr', color: SERIES.sonarr, show: !cfg || cfg.instances.some((i) => i.kind === 'sonarr') },
+    { key: 'radarr', label: 'Radarr', color: SERIES.radarr, show: !cfg || cfg.instances.some((i) => i.kind === 'radarr') },
+    { key: 'lidarr', label: 'Lidarr', color: SERIES.lidarr, show: showLidarr },
+    { key: 'readarr', label: 'Readarr', color: SERIES.readarr, show: showReadarr },
+  ] as const;
+  const shown = series.filter((s) => s.show);
   const remaining = items.reduce((a, i) => a + i.sizeLeft, 0);
   const latest = dl.data?.history.at(-1);
 
@@ -133,25 +194,22 @@ export function DownloadsWidget({ limit = 5 }: { limit?: number }) {
                 </div>
               </div>
               <Legend
-                items={[
-                  { label: 'Sonarr', color: SERIES.sonarr, value: latest ? speed(latest.sonarr) : undefined },
-                  { label: 'Radarr', color: SERIES.radarr, value: latest ? speed(latest.radarr) : undefined },
-                ]}
+                items={shown.map((s) => ({ label: s.label, color: s.color, value: latest ? speed(latest[s.key] ?? 0) : undefined }))}
               />
             </div>
             <div className="mt-3 h-24">
               <ResponsiveContainer>
                 <AreaChart data={dl.data?.history ?? []} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
                   <defs>
-                    <AreaGradient id="g-sonarr" color={SERIES.sonarr} />
-                    <AreaGradient id="g-radarr" color={SERIES.radarr} />
+                    {shown.map((s) => <AreaGradient key={s.key} id={`g-${s.key}`} color={s.color} />)}
                   </defs>
                   <CartesianGrid {...gridProps} />
                   <XAxis dataKey="t" hide />
                   <YAxis {...axisProps} hide />
                   <Tooltip content={<ChartTooltip formatValue={(v) => speed(v)} formatLabel={timeLabel} />} cursor={{ stroke: 'rgb(255 255 255 / 0.15)' }} />
-                  <Area type="monotone" stackId="1" dataKey="sonarr" name="Sonarr" stroke={SERIES.sonarr} strokeWidth={2} fill="url(#g-sonarr)" isAnimationActive={false} />
-                  <Area type="monotone" stackId="1" dataKey="radarr" name="Radarr" stroke={SERIES.radarr} strokeWidth={2} fill="url(#g-radarr)" isAnimationActive={false} />
+                  {shown.map((s) => (
+                    <Area key={s.key} type="monotone" stackId="1" dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2} fill={`url(#g-${s.key})`} isAnimationActive={false} />
+                  ))}
                 </AreaChart>
               </ResponsiveContainer>
             </div>

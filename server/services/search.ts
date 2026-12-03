@@ -11,6 +11,7 @@ import * as plex from './plex.js';
 import * as silo from './silo.js';
 import { creatorName, musicLibrary } from './music.js';
 import { seerr, seerrUserFor } from './seerr.js';
+import { blockedKeys, openRequestKeys } from './requests.js';
 import { requestSource } from './requestSource.js';
 
 /*
@@ -216,7 +217,7 @@ async function lookupHits(inst: ArrInstance, q: string): Promise<SearchHit[]> {
   }));
 }
 
-export async function search(ctx: JfCtx, q: string, can: (area: string) => boolean, isAdmin: boolean) {
+export async function search(ctx: JfCtx, q: string, can: (area: string) => boolean, isAdmin: boolean, local = false) {
   // A failing service drops out of the results, but the palette says which one and why.
   const errors: Record<string, string> = {};
   const settle = (name: string) => async (p: Promise<SearchHit[]>) =>
@@ -231,11 +232,14 @@ export async function search(ctx: JfCtx, q: string, can: (area: string) => boole
   const si = mainSilo();
   // The sign-in server first, then every other media server, each labelled with where it is.
   const library: Promise<SearchHit[]>[] = [];
-  if (main) library.push(settle('Plex')(plex.search(main, q, PER_SOURCE * 2)));
+  // StreamForge accounts have no media server account: no library search on their behalf.
+  if (local) {
+    /* nothing */
+  } else if (main) library.push(settle('Plex')(plex.search(main, q, PER_SOURCE * 2)));
   else if (si) library.push(settle('Silo')(silo.search(si, q, PER_SOURCE * 2)));
   else if (emby) library.push(settle('Emby')(jellyfinHits(ctx, q, emby)));
   else if (isConfigured('jellyfin')) library.push(settle('Jellyfin')(jellyfinHits(ctx, q)));
-  const others = mediaServers().filter((s) => s.id !== (main ?? si ?? emby)?.id);
+  const others = local ? [] : mediaServers().filter((s) => s.id !== (main ?? si ?? emby)?.id);
   for (const srv of others) {
     const hits = srv.type === 'plex' ? plex.search(srv, q, PER_SOURCE) : srv.type === 'silo' ? silo.search(srv, q, PER_SOURCE) : jellyfinHits(ctx, q, srv, true);
     library.push(settle(srv.name)(hits.then((list) => list.slice(0, PER_SOURCE).map((h) => ({ ...h, subtitle: [h.subtitle, srv.name].filter(Boolean).join(' · ') })))));
@@ -250,7 +254,15 @@ export async function search(ctx: JfCtx, q: string, can: (area: string) => boole
   const siReq = source === 'silo' ? mainSilo() : undefined;
   if (siReq && (canRequest || can('seerr'))) jobs.discover = settle('Silo requests')(silo.searchRequestable(siReq, q, PER_SOURCE * 2));
   else if (source === 'seerr' && (canRequest || can('seerr'))) jobs.discover = settle('Seerr')(seerrHits(q));
-  else if (isAdmin) {
+  else if (source === 'streamforge' && canRequest) {
+    // StreamForge's own requests: Sonarr/Radarr's lookup, marked with what's already requested.
+    const inst = [arrInstance('radarr'), arrInstance('sonarr')].filter(Boolean) as ArrInstance[];
+    const open = openRequestKeys();
+    const blocked = blockedKeys();
+    jobs.discover = Promise.all(inst.map((i) => settle(`${i.name} lookup`)(lookupHits(i, q)))).then((l) =>
+      l.flat().filter((h) => !(h.tmdbId && blocked.has(`${h.mediaType}:${h.tmdbId}`))).map((h) => (h.status === 'none' && h.tmdbId && open.has(`${h.mediaType}:${h.tmdbId}`) ? { ...h, status: 'requested' } : h)),
+    );
+  } else if (isAdmin) {
     const inst = [arrInstance('radarr'), arrInstance('sonarr')].filter(Boolean) as ArrInstance[];
     jobs.discover = Promise.all(inst.map((i) => settle(`${i.name} lookup`)(lookupHits(i, q)))).then((l) => l.flat());
   }

@@ -2,7 +2,7 @@ import { CalendarDays, CheckCircle2 } from 'lucide-react';
 import { useArrAll } from '@/hooks/queries';
 import { dayLabel, timeOfDay } from '@/lib/format';
 import type { UpcomingItem } from '@/lib/types';
-import { Card, CardBody, CardHeader } from '../ui/Card';
+import { Card, CardHeader } from '../ui/Card';
 import { FadeImage } from '../ui/Image';
 import { EmptyState, SkeletonRows } from '../ui/States';
 import { TitleLink, arrTitlePath } from '@/components/ui/TitleLink';
@@ -81,15 +81,20 @@ export function UpcomingWidget() {
   return (
     <Card className="flex h-full flex-col">
       <CardHeader icon={CalendarDays} title={t('dashboard.widgets.upcoming')} subtitle={t('widgets.upcoming.subtitle')} />
-      <CardBody className="max-h-[440px] flex-1 overflow-y-auto">
-        {none ? (
-          <EmptyState icon={CalendarDays} title={t('states.notConnected')} description={t('widgets.upcoming.connect')} />
-        ) : loading && !items.length ? (
-          <SkeletonRows rows={5} />
-        ) : (
-          <UpcomingList items={items} limit={14} />
-        )}
-      </CardBody>
+      {/* The scroller is absolutely positioned so the list adds a fixed 440px to the
+          grid row instead of its full length, but still fills the card when a
+          neighbouring widget makes the row taller. */}
+      <div className="relative min-h-[440px] flex-1">
+        <div className="absolute inset-0 overflow-y-auto px-5 pb-5">
+          {none ? (
+            <EmptyState icon={CalendarDays} title={t('states.notConnected')} description={t('widgets.upcoming.connect')} />
+          ) : loading && !items.length ? (
+            <SkeletonRows rows={5} />
+          ) : (
+            <UpcomingList items={items} limit={14} />
+          )}
+        </div>
+      </div>
     </Card>
   );
 }

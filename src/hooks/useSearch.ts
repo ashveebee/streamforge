@@ -36,7 +36,7 @@ export const useGlobalSearch = (q: string) =>
   });
 
 export const useRequestMedia = () =>
-  useMutation({ mutationFn: (b: { mediaType: 'movie' | 'tv'; tmdbId: number; title: string }) => api<{ ok: boolean; asSelf?: boolean }>('/search/request', { method: 'POST', body: b }) });
+  useMutation({ mutationFn: (b: { mediaType: 'movie' | 'tv'; tmdbId: number; tvdbId?: number; title: string; seasons?: number[]; is4k?: boolean; instance?: string; profileId?: number; rootFolder?: string }) => api<{ ok: boolean; asSelf?: boolean }>('/search/request', { method: 'POST', body: b }) });
 
 export const useAddMedia = () =>
   useMutation({

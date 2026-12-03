@@ -1,5 +1,5 @@
 import { HardDrive, Thermometer } from 'lucide-react';
-import { useConfigured, useHost, useInfinidisk } from '@/hooks/queries';
+import { useConfigured, useInfinidisk, useStorageVolumes } from '@/hooks/queries';
 import { bytes, pct } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import type { DriveHealth } from '@/lib/types';
@@ -27,6 +27,7 @@ interface Vol {
   health?: DriveHealth;
   detail?: string;
   temperature?: number;
+  source?: string;
 }
 
 export function VolumeRow({ v }: { v: Vol }) {
@@ -61,23 +62,23 @@ export function VolumeRow({ v }: { v: Vol }) {
 export function StorageWidget() {
   const infinidiskOn = useConfigured('infinidisk');
   const inf = useInfinidisk();
-  const host = useHost();
-
   const fromInf = infinidiskOn && inf.data && inf.data.drives.length > 0;
+  // Media folders, Sonarr/Radarr disks and host filesystems, when Infinidisk has nothing.
+  const local = useStorageVolumes(!fromInf);
+
   const vols: Vol[] = fromInf
     ? inf.data!.drives.map((d) => ({ ...d, detail: d.healthDetail }))
-    : (host.data?.filesystems ?? []).map((f) => ({
-        id: f.fs,
-        name: f.mount,
-        mount: f.fs,
-        total: f.size,
-        used: f.used,
-        free: f.available,
-        usage: f.usage,
-      }));
+    : (local.data?.volumes ?? []);
   const totals = vols.reduce((a, v) => ({ total: a.total + v.total, used: a.used + v.used, free: a.free + v.free }), { total: 0, used: 0, free: 0 });
   const usage = totals.total ? totals.used / totals.total : 0;
-  const loading = (infinidiskOn && inf.isPending) || (!fromInf && host.isPending);
+  const loading = (infinidiskOn && inf.isPending) || (!fromInf && local.isPending);
+  // Point at the missing mount when no media disk could be found at all.
+  const unmounted = !fromInf && !vols.some((v) => v.source === 'library' || v.source === 'arr') ? (local.data?.unmounted ?? []) : [];
+  const subtitle = fromInf
+    ? t('widgets.storage.drives', { count: vols.length })
+    : vols.some((v) => v.source !== 'host')
+      ? t('widgets.storage.volumes', { count: vols.length })
+      : t('widgets.storage.host');
 
   return (
     <Card className="h-full">
@@ -85,15 +86,18 @@ export function StorageWidget() {
         icon={HardDrive}
         accent="var(--color-infinidisk)"
         title={t('widgets.storage.title')}
-        subtitle={fromInf ? t('widgets.storage.drives', { count: vols.length }) : t('widgets.storage.host')}
+        subtitle={subtitle}
       />
       <CardBody>
         {loading ? (
           <Skeleton className="h-48" />
-        ) : infinidiskOn && inf.isError && !host.data?.filesystems.length ? (
+        ) : infinidiskOn && inf.isError && !local.data?.volumes.length ? (
           <ErrorState error={inf.error} onRetry={() => void inf.refetch()} />
         ) : vols.length === 0 ? (
-          <EmptyState icon={HardDrive} title={t('widgets.storage.none')} description={t('widgets.storage.noneHint')} />
+          <>
+            <EmptyState icon={HardDrive} title={t('widgets.storage.none')} description={t('widgets.storage.noneHint')} />
+            {unmounted.length > 0 && <UnmountedHint folders={unmounted} />}
+          </>
         ) : (
           <>
             <div className="flex items-center gap-5">
@@ -112,9 +116,25 @@ export function StorageWidget() {
             <ul className="mt-3 divide-y divide-line border-t border-line">
               {vols.slice(0, 5).map((v) => <VolumeRow key={v.id} v={v} />)}
             </ul>
+            {unmounted.length > 0 && <UnmountedHint folders={unmounted} />}
           </>
         )}
       </CardBody>
     </Card>
+  );
+}
+
+/** Library folders StreamForge can't see, with how to fix it. */
+function UnmountedHint({ folders }: { folders: { library: string; path: string }[] }) {
+  const paths = [...new Set(folders.map((f) => f.path))];
+  return (
+    <div className="mt-3 rounded-lg border border-line bg-surface-2/50 px-3 py-2 text-[11px] leading-relaxed text-ink-3">
+      <p>{t('widgets.storage.unmounted', { count: paths.length })}</p>
+      <ul className="mt-1 space-y-0.5 font-mono text-ink-2">
+        {paths.slice(0, 4).map((p) => <li key={p} className="truncate" title={p}>{p}</li>)}
+      </ul>
+      <p className="mt-1">{t('widgets.storage.unmountedHint')}</p>
+      <code className="mt-1 block truncate font-mono text-ink-2" title={`- /path/on/host:${paths[0]}:ro`}>- /path/on/host:{paths[0]}:ro</code>
+    </div>
   );
 }

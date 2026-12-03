@@ -81,6 +81,18 @@ export function sabnzbd(c: ClientConfig): ClientAdapter {
       if (action === 'pause' || action === 'resume') await api({ mode: 'queue', name: action, value: id });
       else await api({ mode: 'queue', name: 'delete', value: id, del_files: action === 'remove-data' ? '1' : '0' });
     },
+    settings: {
+      categories: {
+        async list() {
+          const r = await api<{ config: { categories: { name: string; dir?: string }[] } }>({ mode: 'get_config', section: 'categories' });
+          // `*` is SABnzbd's default category; it can't be renamed or removed.
+          return (r.config?.categories ?? []).filter((x) => x.name !== '*').map((x) => ({ name: x.name, savePath: x.dir ?? '' }));
+        },
+        create: (x) => api({ mode: 'set_config', section: 'categories', keyword: x.name, name: x.name, dir: x.savePath }).then(() => undefined),
+        update: (x) => api({ mode: 'set_config', section: 'categories', keyword: x.name, dir: x.savePath }).then(() => undefined),
+        remove: (name) => api({ mode: 'del_config', section: 'categories', keyword: name }).then(() => undefined),
+      },
+    },
     // 100% of the configured maximum is "no limit"; absolute values take a K suffix.
     setLimits: (down) => api({ mode: 'config', name: 'speedlimit', value: down > 0 ? `${Math.max(1, Math.round(down / 1024))}K` : '100' }).then(() => undefined),
   };

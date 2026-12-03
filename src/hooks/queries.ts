@@ -15,6 +15,7 @@ import type {
   PlaybackStats,
   LibraryHealth,
   StorageForecast,
+  StorageVolumes,
   NotificationsStatus,
   AutoImportEntry,
   CleanupEntry,
@@ -70,7 +71,12 @@ export const useServiceConfig = () =>
         downloadClients?: boolean;
         moonfin?: { openIn: 'web' | 'app'; web?: string };
         /** Where requests go: Seerr, or Silo's own request system. */
-        requests?: 'seerr' | 'silo';
+        requests?: 'seerr' | 'silo' | 'streamforge';
+        /** The Discover page has a source (TMDB key or Seerr) and this person can request. */
+        discover?: boolean;
+        openIssues?: number;
+        /** Problem reports are on (StreamForge's own requests). */
+        issues?: boolean;
       }>('/config'),
     staleTime: Infinity,
   });
@@ -199,6 +205,8 @@ function useSettingsChanged() {
   return () => {
     void qc.invalidateQueries({ queryKey: ['settings'] });
     void qc.invalidateQueries({ queryKey: ['config'] });
+    // Switching Seerr on or off changes the request system.
+    void qc.invalidateQueries({ queryKey: ['requests'] });
     // Give the server's immediate re-check a moment before refreshing health.
     setTimeout(() => void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'settings' }), 1500);
   };
@@ -457,8 +465,8 @@ export function useSearch(kind: ArrKind | 'lidarr' | 'readarr') {
 export function useDecideRequest() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, decision }: { id: number | string; decision: 'approve' | 'decline' }) =>
-      api<{ ok: true }>(`/seerr/requests/${id}/${decision}`, { method: 'POST' }),
+    mutationFn: ({ id, decision, choices, reason }: { id: number | string; decision: 'approve' | 'decline'; choices?: { instance?: string; profileId?: number; rootFolder?: string }; reason?: string }) =>
+      api<{ ok: true }>(`/seerr/requests/${id}/${decision}`, { method: 'POST', body: { ...choices, ...(reason?.trim() ? { reason: reason.trim() } : {}) } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['seerr'] }),
   });
 }
@@ -482,6 +490,8 @@ export const usePlaybackStats = (days: number, server = '') =>
 
 /* ---------------------------- storage forecast ---------------------------- */
 
+export const useStorageVolumes = (enabled = true) =>
+  useQuery(poll<StorageVolumes>(['storage', 'volumes'], '/storage/volumes', 60 * SECOND, enabled));
 export const useStorageForecast = () => useQuery(poll<StorageForecast>(['storage', 'forecast'], '/storage/forecast', 10 * 60 * SECOND));
 
 export function useSetDiskAlert() {

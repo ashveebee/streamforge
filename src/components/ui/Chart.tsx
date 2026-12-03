@@ -7,10 +7,13 @@ import { getLocale } from '@/i18n';
 export const SERIES = {
   sonarr: '#0284c7',
   radarr: '#d97706',
+  lidarr: '#16a34a',
+  readarr: '#dc2626',
   rx: '#8b5cf6',
   tx: '#0d9488',
   cpu: '#8b5cf6',
   mem: '#0d9488',
+  gpu: '#d97706',
   plays: '#8b5cf6',
 };
 

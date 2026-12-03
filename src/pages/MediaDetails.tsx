@@ -46,6 +46,9 @@ import {
 } from '@/hooks/useMedia';
 import { useRequestMedia } from '@/hooks/useSearch';
 import { AddToArrDialog } from '@/components/media/AddToArrDialog';
+import { RequestDialog } from '@/components/media/RequestDialog';
+import { DeclineDialog } from '@/components/media/RequestChoices';
+import { CollectionCard, HideFromRequests, ReportProblemButton, WatchlistButton } from '@/components/media/TitleExtras';
 import { bytes, dayLabel, relative } from '@/lib/format';
 import { History as HistoryIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -158,19 +161,28 @@ function MoreLikeThis({ items }: { items: SimilarTitle[] }) {
 }
 
 function Cast({ cast }: { cast: CastMember[] }) {
+  const personPages = useServiceConfig().data?.discover === true;
   if (!cast.length) return null;
   return (
     <Card>
       <CardHeader icon={Users} accent="var(--color-seerr)" title={t('media.cast')} />
       <CardBody>
         <ScrollRow label={t('media.castLabel')}>
-          {cast.map((c, i) => (
-            <div key={`${c.name}-${i}`} className="w-24 shrink-0 snap-start text-center">
-              <FadeImage src={c.image} alt="" className="mx-auto aspect-[2/3] w-24 rounded-lg ring-1 ring-white/10" fallback={<div className="grid size-full place-items-center bg-surface-3 text-lg font-semibold text-ink-4">{c.name.charAt(0)}</div>} />
-              <div className="mt-1.5 truncate text-[12px] font-medium" title={c.name}>{c.name}</div>
-              {c.character && <div className="truncate text-[11px] text-ink-4" title={c.character}>{c.character}</div>}
-            </div>
-          ))}
+          {cast.map((c, i) => {
+            const body = (
+              <>
+                <FadeImage src={c.image} alt="" className="mx-auto aspect-[2/3] w-24 rounded-lg ring-1 ring-white/10 transition group-hover:ring-white/30" fallback={<div className="grid size-full place-items-center bg-surface-3 text-lg font-semibold text-ink-4">{c.name.charAt(0)}</div>} />
+                <div className="mt-1.5 truncate text-[12px] font-medium transition group-hover:text-brand" title={c.name}>{c.name}</div>
+                {c.character && <div className="truncate text-[11px] text-ink-4" title={c.character}>{c.character}</div>}
+              </>
+            );
+            // With TMDB (or Seerr) behind Discover, each person has a page of what else they're in.
+            return c.id && personPages ? (
+              <Link key={`${c.name}-${i}`} to={`/person/${c.id}`} className="group w-24 shrink-0 snap-start text-center">{body}</Link>
+            ) : (
+              <div key={`${c.name}-${i}`} className="w-24 shrink-0 snap-start text-center">{body}</div>
+            );
+          })}
         </ScrollRow>
       </CardBody>
     </Card>
@@ -223,6 +235,10 @@ function allCopies(d: Details): { files: MediaFile[]; subtitle?: string } {
 function Actions({ d }: { d: Details }) {
   const request = useRequestMedia();
   const [adding, setAdding] = useState(false);
+  // StreamForge's own requests ask which seasons, and 4K where allowed.
+  const [asking, setAsking] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const own = d.requestSource === 'streamforge';
   const [added, setAdded] = useState(false);
   const refresh = useInvalidateMedia();
   const done = () => refresh(d.type, d.tmdbId);
@@ -235,9 +251,13 @@ function Actions({ d }: { d: Details }) {
       )}
       <PlayOnServer d={d} />
       {d.can.request && (
-        <Button variant="primary" disabled={request.isPending || request.isSuccess} onClick={() => request.mutate({ mediaType: d.type, tmdbId: d.tmdbId, title: d.title }, { onSuccess: done })}>
-          {request.isPending ? <LoaderCircle className="size-4 animate-spin" /> : request.isSuccess ? <Check className="size-4" /> : <Send className="size-4" />}
-          {request.isSuccess ? (
+        <Button
+          variant="primary"
+          disabled={request.isPending || request.isSuccess || asked}
+          onClick={() => (own ? setAsking(true) : request.mutate({ mediaType: d.type, tmdbId: d.tmdbId, tvdbId: d.tvdbId, title: d.title }, { onSuccess: done }))}
+        >
+          {request.isPending ? <LoaderCircle className="size-4 animate-spin" /> : request.isSuccess || asked ? <Check className="size-4" /> : <Send className="size-4" />}
+          {request.isSuccess || asked ? (
             t('palette.requested')
           ) : partial ? (
             <>
@@ -255,6 +275,16 @@ function Actions({ d }: { d: Details }) {
           {added ? t('media.added') : t('media.addTo', { app: d.type === 'tv' ? 'Sonarr' : 'Radarr' })}
         </Button>
       )}
+      {asking && (
+        <RequestDialog
+          d={d}
+          onClose={() => setAsking(false)}
+          onDone={() => {
+            setAsked(true);
+            done();
+          }}
+        />
+      )}
       {adding && (
         <AddToArrDialog
           kind={d.type === 'tv' ? 'sonarr' : 'radarr'}
@@ -266,6 +296,10 @@ function Actions({ d }: { d: Details }) {
           }}
         />
       )}
+      <WatchlistButton key={`w-${d.onWatchlist}`} d={d} />
+      {/* Problem reports are part of StreamForge's own requests. */}
+      {(d.requestSource === 'streamforge' || d.requestSource === 'seerr') && (d.availability === 'available' || d.availability === 'partial' || !!d.library) && <ReportProblemButton d={d} />}
+      <HideFromRequests d={d} />
       {d.trailer && (
         <a href={d.trailer} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/[0.06] px-4 text-sm font-medium text-white transition hover:bg-white/[0.12]">
           <Play className="size-4" /> {t('media.trailer')}
@@ -515,12 +549,14 @@ function InYourApps({ d }: { d: Details }) {
 
 function Requests({ d }: { d: Details }) {
   const decide = useDecideRequest();
+  const [declining, setDeclining] = useState<(typeof d.requests)[number]>();
   const refresh = useInvalidateMedia();
-  const silo = useServiceConfig().data?.requests === 'silo';
+  const source = useServiceConfig().data?.requests;
+  const silo = source === 'silo';
   if (!d.requests.length) return null;
   return (
     <Card>
-      <CardHeader icon={Inbox} accent={silo ? 'var(--color-silo)' : 'var(--color-seerr)'} title={t('nav.requests')} subtitle={t('media.from', { server: silo ? 'Silo' : 'Seerr' })} />
+      <CardHeader icon={Inbox} accent={silo ? 'var(--color-silo)' : source === 'streamforge' ? 'var(--color-brand)' : 'var(--color-seerr)'} title={t('nav.requests')} subtitle={t('media.from', { server: silo ? 'Silo' : source === 'streamforge' ? 'StreamForge' : 'Seerr' })} />
       <CardBody>
         <ul className="divide-y divide-line">
           {d.requests.map((r) => (
@@ -539,7 +575,7 @@ function Requests({ d }: { d: Details }) {
                   <Button size="sm" variant="primary" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, decision: 'approve' }, { onSuccess: () => refresh(d.type, d.tmdbId) })}>
                     <Check className="size-3.5" /> {t('widgets.requests.approve')}
                   </Button>
-                  <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, decision: 'decline' }, { onSuccess: () => refresh(d.type, d.tmdbId) })}>
+                  <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => setDeclining(r)}>
                     <X className="size-3.5" /> {t('widgets.requests.decline')}
                   </Button>
                 </div>
@@ -548,6 +584,7 @@ function Requests({ d }: { d: Details }) {
           ))}
         </ul>
         {decide.error && <p className="mt-2 text-xs text-bad">{(decide.error as Error).message}</p>}
+        {declining && <DeclineDialog id={declining.id} title={d.title} by={declining.requestedBy} onClose={() => setDeclining(undefined)} onDone={() => refresh(d.type, d.tmdbId)} />}
       </CardBody>
     </Card>
   );
@@ -646,6 +683,7 @@ function Facts({ items }: { items: (React.ReactNode | undefined | false)[] }) {
 
 function DetailsView({ d }: { d: Details }) {
   const a = AVAILABILITY[d.availability];
+  const useDiscover = useServiceConfig().data?.discover === true;
   return (
     <>
       <Hero
@@ -704,6 +742,7 @@ function DetailsView({ d }: { d: Details }) {
           {d.library && <WillItPlay itemId={d.library.itemId} />}
           {d.library && <TitleInfo lib={d.library} />}
           <InYourApps d={d} />
+          {d.collection && useDiscover && <CollectionCard c={d.collection} />}
           <Requests d={d} />
           {!d.sources.seerr && (
             <p className="flex items-start gap-1.5 text-[11px] text-ink-4">

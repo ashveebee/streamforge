@@ -181,6 +181,8 @@ export default {
       import_failed: 'Import failed or gave up',
       download_removed: 'Stalled download removed',
       request_pending: 'New request to approve',
+      request_available: 'A request is ready to watch',
+      issue_reported: 'Problem reported',
       playback_alert: 'Transcode and bandwidth alerts',
       weekly_digest: 'Weekly digest',
       update_available: 'StreamForge update available',

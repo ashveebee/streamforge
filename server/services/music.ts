@@ -81,15 +81,21 @@ function need(kind: BookOrMusic): ServiceClient {
   return c;
 }
 
+/** The raw download queue, shared by the music page and the download sampler. */
+export function musicQueue(kind: BookOrMusic) {
+  const client = need(kind);
+  return cache.get(`${kind}:queue`, 4_000, () =>
+    client.get<{ totalRecords: number; records: QueueRecord[] }>('/api/v1/queue', { pageSize: 50, ...words(kind).include }),
+  );
+}
+
 export async function musicOverview(kind: BookOrMusic) {
   const client = need(kind);
   const w = words(kind);
   const now = new Date();
   const [creators, queue, upcoming] = await Promise.all([
     cache.get(`${kind}:library`, 60_000, () => client.get<Artist[]>(w.library)),
-    cache.get(`${kind}:queue`, 5_000, () =>
-      client.get<{ totalRecords: number; records: QueueRecord[] }>('/api/v1/queue', { pageSize: 50, ...w.include }),
-    ),
+    musicQueue(kind),
     cache.get(`${kind}:calendar`, 300_000, () =>
       client.get<Release[]>('/api/v1/calendar', {
         start: new Date(now.getTime() - 86_400_000).toISOString(),

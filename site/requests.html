@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StreamForge Requests — movie and series requests, built in</title>
+  <meta name="description" content="StreamForge has its own request system: people find something on Discover, ask for it, an admin approves it (or it's approved straight away), it goes to Sonarr or Radarr, and the person who asked is told when it's ready to watch. Picks from your watch history, quotas, 4K, routing rules, per-person rules and personal notifications, with no Seerr needed.">
+  <meta name="theme-color" content="#0b0c12">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="StreamForge Requests — movie and series requests, built in">
+  <meta property="og:description" content="Discover, request, approve and follow every movie and series until it's ready to watch, straight into Sonarr and Radarr. No Seerr needed.">
+  <meta property="og:image" content="https://ashveebee.github.io/streamforge/screenshots/requests.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0c12;
+      --surface: #12141d;
+      --surface-2: #181b26;
+      --line: rgb(255 255 255 / 0.08);
+      --line-strong: rgb(255 255 255 / 0.14);
+      --ink: #f4f5fb;
+      --ink-2: #c6c9d8;
+      --ink-3: #8b90a6;
+      --violet: #a78bfa;
+      --fuchsia: #e879f9;
+      --cyan: #22d3ee;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --bad: #fb7185;
+      --grad: linear-gradient(100deg, #8b5cf6, #d946ef 45%, #22d3ee);
+      --sonarr: #35c5f4;
+      --radarr: #ffc230;
+      --seerr: #6d6af8;
+      --plex: #e5a00d;
+      --jellyfin: #aa5cc3;
+      --radius: 20px;
+      --max: 1160px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; scroll-padding-top: 80px; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+    html, body { overflow-x: clip; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.6 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    img { max-width: 100%; display: block; }
+    a { color: inherit; }
+    :focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; border-radius: 8px; }
+    .wrap { max-width: var(--max); margin: 0 auto; padding: 0 16px; }
+    @media (min-width: 720px) { .wrap { padding: 0 32px; } }
+
+    .ambient { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+    .ambient::before, .ambient::after { content: ""; position: absolute; width: 900px; height: 900px; border-radius: 50%; filter: blur(140px); opacity: .22; }
+    .ambient::before { background: #7c3aed; top: -420px; left: -260px; }
+    .ambient::after { background: #0891b2; top: -380px; right: -360px; opacity: .16; }
+    .grid-bg { position: absolute; inset: 0 0 auto 0; height: 900px; z-index: -1; pointer-events: none;
+      background-image: linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px);
+      background-size: 56px 56px; mask-image: radial-gradient(60% 55% at 50% 30%, #000, transparent); -webkit-mask-image: radial-gradient(60% 55% at 50% 30%, #000, transparent); }
+
+    /* Nav */
+    header.nav { position: sticky; top: 0; z-index: 20; backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); background: rgb(11 12 18 / .7); border-bottom: 1px solid var(--line); }
+    .nav .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; text-decoration: none; font-size: 17px; }
+    .nav nav { display: none; gap: 4px; margin-left: auto; }
+    .nav nav a { color: var(--ink-3); text-decoration: none; font-size: 14px; font-weight: 500; padding: 8px 12px; border-radius: 10px; transition: color .2s, background .2s; }
+    .nav nav a:hover, .nav nav a[aria-current="page"] { color: var(--ink); background: rgb(255 255 255 / .05); }
+    @media (min-width: 900px) { .nav nav { display: flex; } }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 12px; font-weight: 600; font-size: 15px; text-decoration: none; transition: transform .15s, filter .2s, background .2s, border-color .2s; white-space: nowrap; }
+    .btn:active { transform: scale(.98); }
+    .btn-primary { background: var(--grad); color: #fff; box-shadow: 0 12px 32px -12px rgb(168 85 247 / .8); }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-ghost { border: 1px solid var(--line-strong); background: rgb(255 255 255 / .03); color: var(--ink); }
+    .btn-ghost:hover { background: rgb(255 255 255 / .07); }
+    .btn-sm { height: 36px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
+    .nav .btn { margin-left: auto; }
+    @media (min-width: 900px) { .nav .btn { margin-left: 8px; } }
+    svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* Section jump bar */
+    .jump { position: sticky; top: 64px; z-index: 15; background: rgb(11 12 18 / .82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+    .jump .wrap { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-top: 8px; padding-bottom: 8px; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+    .jump .wrap::-webkit-scrollbar { display: none; }
+    @media (min-width: 1100px) { .jump .wrap { justify-content: center; -webkit-mask-image: none; mask-image: none; } }
+    .jump a { flex: none; font-size: 13px; font-weight: 500; color: var(--ink-3); text-decoration: none; padding: 6px 12px; border-radius: 999px; border: 1px solid transparent; transition: color .2s, border-color .2s, background .2s; }
+    .jump a:hover { color: var(--ink); }
+    .jump a.on { color: var(--ink); border-color: var(--line-strong); background: var(--surface-2); }
+
+    /* Hero */
+    .hero { position: relative; padding: 64px 0 32px; text-align: center; }
+    @media (min-width: 720px) { .hero { padding: 96px 0 48px; } }
+    .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: rgb(255 255 255 / .04); color: var(--ink-2); font-size: 13px; font-weight: 500; }
+    .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    h1 { font-size: clamp(36px, 7vw, 68px); line-height: 1.04; letter-spacing: -.035em; font-weight: 800; margin: 24px auto 0; max-width: 900px; }
+    .grad-text { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lede { font-size: clamp(17px, 2.2vw, 20px); color: var(--ink-3); max-width: 700px; margin: 22px auto 0; }
+    .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 34px; }
+    .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 32px; }
+    .chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 500; color: var(--ink-2); }
+    .chip svg.i { width: 14px; height: 14px; color: var(--c, var(--violet)); }
+    .frame { position: relative; margin: 52px auto 0; max-width: 1080px; border-radius: 22px; padding: 10px; background: linear-gradient(180deg, rgb(255 255 255 / .1), rgb(255 255 255 / .02)); border: 1px solid var(--line-strong); box-shadow: 0 60px 120px -40px rgb(0 0 0 / .9), 0 0 0 1px rgb(0 0 0 / .4); }
+    .frame::before { content: ""; position: absolute; inset: -60px -40px auto; height: 70%; z-index: -1; background: radial-gradient(50% 60% at 50% 40%, rgb(139 92 246 / .45), transparent 70%); filter: blur(30px); }
+    .frame .bar { display: flex; gap: 6px; padding: 4px 6px 10px; }
+    .frame .bar span { width: 10px; height: 10px; border-radius: 50%; background: rgb(255 255 255 / .15); }
+    .frame img { border-radius: 14px; width: 100%; height: auto; }
+
+    /* Sections */
+    section { padding: 72px 0; }
+    @media (min-width: 720px) { section { padding: 96px 0; } }
+    section + section { padding-top: 0; }
+    .eyebrow { color: var(--violet); font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    h2 { font-size: clamp(28px, 4.4vw, 44px); line-height: 1.1; letter-spacing: -.03em; margin: 10px 0 0; font-weight: 800; }
+    .section-lede { color: var(--ink-3); font-size: 18px; max-width: 680px; margin: 14px 0 0; }
+    .center { text-align: center; }
+    .center .section-lede { margin-left: auto; margin-right: auto; }
+    b, strong { color: var(--ink); font-weight: 600; }
+
+    .grid3 { display: grid; gap: 16px; margin-top: 44px; grid-template-columns: 1fr; }
+    @media (min-width: 640px) { .grid3 { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 980px) { .grid3 { grid-template-columns: repeat(3, 1fr); } }
+    .grid2 { display: grid; gap: 16px; margin-top: 44px; grid-template-columns: 1fr; }
+    @media (min-width: 760px) { .grid2 { grid-template-columns: repeat(2, 1fr); } }
+    .card { position: relative; border-radius: var(--radius); border: 1px solid var(--line); background: linear-gradient(180deg, var(--surface-2), var(--surface)); padding: 24px; overflow: hidden; transition: border-color .25s, transform .25s; }
+    .card:hover { border-color: var(--line-strong); }
+    .card .ico { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--line-strong); background: rgb(255 255 255 / .04); color: var(--c, var(--violet)); box-shadow: inset 0 0 18px -6px var(--c, var(--violet)); }
+    .card .ico svg.i { width: 20px; height: 20px; }
+    .card h3 { margin: 16px 0 6px; font-size: 18px; letter-spacing: -.01em; }
+    .card p { margin: 0; color: var(--ink-3); font-size: 15px; }
+    .card p + p { margin-top: 8px; }
+    .card ul { margin: 10px 0 0; padding-left: 18px; color: var(--ink-3); font-size: 14.5px; }
+    .card li + li { margin-top: 4px; }
+
+    /* Flow: how a request travels */
+    .flow { list-style: none; padding: 0; margin: 48px 0 0; display: grid; gap: 14px; counter-reset: step; }
+    @media (min-width: 1000px) { .flow { grid-template-columns: repeat(5, 1fr); gap: 12px; } }
+    .flow li { counter-increment: step; position: relative; border-radius: 18px; border: 1px solid var(--line); background: linear-gradient(180deg, var(--surface-2), var(--surface)); padding: 20px; }
+    .flow li::before { content: counter(step); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--grad); color: #fff; font-weight: 700; font-size: 14px; }
+    @media (min-width: 1000px) {
+      .flow li:not(:last-child)::after { content: ""; position: absolute; top: 34px; right: -13px; width: 14px; height: 2px; background: linear-gradient(90deg, rgb(167 139 250 / .7), rgb(34 211 238 / .7)); }
+    }
+    .flow h3 { font-size: 16px; margin: 14px 0 6px; letter-spacing: -.01em; }
+    .flow p { margin: 0; color: var(--ink-3); font-size: 14px; }
+    .flow .who { display: inline-block; margin-top: 12px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--c, var(--violet)); }
+
+    /* Show: text next to a screenshot */
+    .show { display: grid; gap: 32px; align-items: center; margin-top: 48px; }
+    @media (min-width: 900px) { .show { grid-template-columns: 5fr 7fr; gap: 56px; } .show.flip { grid-template-columns: 7fr 5fr; } .show.flip .txt { order: 2; } }
+    .show .shot { display: block; border-radius: 16px; border: 1px solid var(--line-strong); overflow: hidden; box-shadow: 0 40px 80px -40px rgb(0 0 0 / .9); background: var(--surface); }
+    .show .shot img { width: 100%; height: auto; }
+    .show .shot.tall img { aspect-ratio: 16 / 11; object-fit: cover; object-position: top; }
+    .show h3 { font-size: clamp(22px, 3vw, 30px); letter-spacing: -.02em; margin: 10px 0 0; line-height: 1.2; }
+    .show p { color: var(--ink-3); margin: 14px 0 0; }
+    .show .card h3 { font-size: 18px; margin: 16px 0 6px; letter-spacing: -.01em; }
+    .show .card p { margin: 0; font-size: 15px; }
+    .ticks { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 10px; }
+    .ticks li { display: flex; gap: 10px; color: var(--ink-2); font-size: 15px; }
+    .ticks svg.i { color: var(--ok); margin-top: 3px; width: 16px; height: 16px; }
+    .new { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; vertical-align: 2px; color: #0b0c12; background: var(--grad); }
+
+    /* Pretend poster row: picks from watch history */
+    .picks { margin-top: 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); padding: 16px; }
+    .picks .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .picks .head b { font-size: 14px; }
+    .picks .head span { font-size: 12px; color: var(--ink-3); }
+    .posters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+    .poster { min-width: 0; }
+    .poster .art { aspect-ratio: 2 / 3; border-radius: 10px; background: var(--g); position: relative; overflow: hidden; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
+    .poster .art::after { content: ""; position: absolute; left: 50%; top: 28%; width: 30%; aspect-ratio: 1; border-radius: 50%; transform: translateX(-50%); background: rgb(255 255 255 / .75); box-shadow: 0 0 30px rgb(255 255 255 / .6); }
+    .poster .art::before { content: ""; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(180deg, transparent, rgb(0 0 0 / .55)); clip-path: polygon(0 40%, 18% 10%, 34% 38%, 52% 0, 70% 34%, 86% 12%, 100% 30%, 100% 100%, 0 100%); }
+    .poster b { display: block; font-size: 12px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .poster span { display: block; font-size: 10.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hide-demo { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+    .hide-demo button { height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line-strong); background: rgb(255 255 255 / .03); color: var(--ink-3); font: 500 13px Inter, sans-serif; cursor: pointer; }
+    .hide-demo button[aria-pressed="true"] { color: var(--ink); border-color: rgb(167 139 250 / .5); background: rgb(167 139 250 / .14); }
+    .poster .badge { position: absolute; top: 6px; left: 6px; z-index: 1; font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 4px; color: #0b0c12; }
+    .badge.lib { background: var(--ok); }
+    .badge.req { background: var(--warn); }
+    .badge.part { background: #38bdf8; }
+    .poster[hidden] { display: none; }
+
+    /* Rule card */
+    .rule { margin-top: 18px; border-radius: 16px; border: 1px solid var(--line-strong); background: #07080c; padding: 18px; font-size: 14px; }
+    .rule .row { display: grid; grid-template-columns: 92px 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+    .rule .row:last-child { border-bottom: 0; }
+    .rule .k { color: var(--ink-3); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; padding-top: 2px; }
+    .tag { display: inline-flex; align-items: center; margin: 0 4px 4px 0; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 7px; border: 1px solid var(--line-strong); background: rgb(255 255 255 / .05); color: var(--ink-2); }
+    .tag.v { color: var(--violet); border-color: rgb(167 139 250 / .4); background: rgb(167 139 250 / .1); }
+    .tag.c { color: var(--cyan); border-color: rgb(34 211 238 / .35); background: rgb(34 211 238 / .08); }
+    code { font: 0.88em "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; background: rgb(255 255 255 / .06); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; color: var(--ink-2); }
+
+    /* Approval ladder */
+    .ladder { display: grid; gap: 10px; margin-top: 18px; }
+    .ladder div { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+    .ladder .n { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--c); border: 1px solid currentColor; }
+    .ladder b { display: block; font-size: 14.5px; }
+    .ladder span { display: block; font-size: 13.5px; color: var(--ink-3); margin-top: 2px; }
+
+    /* Status timeline */
+    .status { margin-top: 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); padding: 18px; display: grid; gap: 0; }
+    .status div { display: grid; grid-template-columns: 18px 1fr; gap: 12px; position: relative; padding-bottom: 16px; }
+    .status div:last-child { padding-bottom: 0; }
+    .status div::before { content: ""; width: 12px; height: 12px; margin-top: 5px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+    .status div:not(:last-child)::after { content: ""; position: absolute; left: 5px; top: 20px; bottom: 0; width: 2px; background: var(--line-strong); }
+    .status b { font-size: 14.5px; }
+    .status span { display: block; font-size: 13.5px; color: var(--ink-3); }
+
+    /* Channels */
+    .channels { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+
+    /* Steps (moving from Seerr) */
+    .steps { list-style: none; padding: 0; margin: 40px 0 0; display: grid; gap: 16px; counter-reset: s; }
+    @media (min-width: 900px) { .steps { grid-template-columns: repeat(3, 1fr); } }
+    .steps li { counter-increment: s; }
+    .steps li::before { content: counter(s); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--grad); color: #fff; font-weight: 700; font-size: 15px; }
+
+    /* FAQ */
+    .faq { margin: 40px auto 0; max-width: 820px; display: grid; gap: 10px; }
+    .faq details { border-radius: 16px; border: 1px solid var(--line); background: var(--surface); padding: 0 20px; transition: border-color .2s; }
+    .faq details[open] { border-color: var(--line-strong); }
+    .faq summary { cursor: pointer; list-style: none; padding: 18px 0; font-weight: 600; display: flex; justify-content: space-between; gap: 16px; }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after { content: "+"; color: var(--ink-3); font-weight: 400; font-size: 20px; line-height: 1; }
+    .faq details[open] summary::after { content: "−"; }
+    .faq details p { margin: 0 0 18px; color: var(--ink-3); }
+    .faq a { color: var(--violet); }
+
+    .final { border-radius: 24px; border: 1px solid var(--line-strong); padding: 40px 24px; text-align: center; background: radial-gradient(80% 120% at 0% 0%, rgb(139 92 246 / .22), transparent 60%), radial-gradient(80% 120% at 100% 100%, rgb(34 211 238 / .14), transparent 60%), var(--surface); }
+    @media (min-width: 720px) { .final { padding: 56px; } }
+    .final p { color: var(--ink-3); max-width: 600px; margin: 14px auto 0; }
+
+    footer { border-top: 1px solid var(--line); padding: 36px 0 48px; color: var(--ink-3); font-size: 14px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; }
+    footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
+    footer a { text-decoration: none; }
+    footer a:hover { color: var(--ink); }
+
+    .reveal { opacity: 0; transform: translateY(14px); transition: opacity .7s cubic-bezier(.16,1,.3,1), transform .7s cubic-bezier(.16,1,.3,1); }
+    .reveal.in { opacity: 1; transform: none; }
+    .no-js .reveal { opacity: 1; transform: none; }
+  </style>
+</head>
+<body class="no-js">
+  <!-- Icon sprite (Lucide-style strokes) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.8 5.4a2 2 0 0 1-1.28 1.28l-5.4 1.8 1.8-5.4a2 2 0 0 1 1.28-1.28z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.5 21.7a.5.5 0 0 0 .9 0l6.5-19a.5.5 0 0 0-.6-.6l-19 6.5a.5.5 0 0 0 0 .9l7.9 3.2a2 2 0 0 1 1.1 1.1z"/><path d="m21.9 2.1-10.9 10.9"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="m2 2 20 20"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-user-plus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.17-2.83L3 3"/><path d="m15 9 6-6"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2.5"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><rect width="20" height="15" x="2" y="7" rx="2"/><path d="m17 2-5 5-5-5"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+    <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/></symbol>
+    <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></symbol>
+    <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
+  </svg>
+
+  <div class="ambient" aria-hidden="true"></div>
+
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="StreamForge home">
+        <img src="favicon.svg" width="30" height="30" alt="">
+        StreamForge
+      </a>
+      <nav aria-label="Site">
+        <a href="index.html#features">Features</a>
+        <a href="requests.html" aria-current="page">Requests</a>
+        <a href="index.html#tour">Tour</a>
+        <a href="index.html#install">Install</a>
+        <a href="guides/index.html">Guides</a>
+        <a href="index.html#license">License</a>
+      </nav>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/ashveebee/streamforge">
+        <svg class="i"><use href="#i-github"/></svg> GitHub
+      </a>
+    </div>
+  </header>
+
+  <div class="jump" aria-label="On this page">
+    <div class="wrap">
+      <a href="#how">How it works</a>
+      <a href="#discover">Discover</a>
+      <a href="#asking">Asking</a>
+      <a href="#approvals">Approvals</a>
+      <a href="#quotas">Quotas and rules</a>
+      <a href="#routing">4K and routing</a>
+      <a href="#ready">Ready to watch</a>
+      <a href="#people">Friends and family</a>
+      <a href="#more">Watchlists and problems</a>
+      <a href="#apps">Request apps</a>
+      <a href="#seerr">From Seerr</a>
+      <a href="#faq">FAQ</a>
+    </div>
+  </div>
+
+  <main id="top">
+    <div class="hero">
+      <div class="grid-bg" aria-hidden="true"></div>
+      <div class="wrap">
+        <span class="pill"><span class="dot"></span> Built into StreamForge · No Seerr needed</span>
+        <h1>Movie and series requests, <span class="grad-text">built right in.</span></h1>
+        <p class="lede">People find something to watch, ask for it, and you approve it, or it's approved straight away. StreamForge adds it to Sonarr or Radarr, follows the download, and tells whoever asked the moment it's ready to play.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="#how">See how it works <svg class="i"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-ghost" href="guides/requests.html">Read the full guide</a>
+        </div>
+        <div class="stats" aria-label="Highlights">
+          <span class="chip" style="--c:var(--violet)"><svg class="i"><use href="#i-sparkles"/></svg>Picks from your watch history</span>
+          <span class="chip" style="--c:var(--ok)"><svg class="i"><use href="#i-shield"/></svg>Approvals and trusted people</span>
+          <span class="chip" style="--c:var(--warn)"><svg class="i"><use href="#i-gauge"/></svg>Quotas</span>
+          <span class="chip" style="--c:var(--cyan)"><svg class="i"><use href="#i-split"/></svg>4K and routing rules</span>
+          <span class="chip" style="--c:var(--fuchsia)"><svg class="i"><use href="#i-bell"/></svg>Personal notifications</span>
+          <span class="chip" style="--c:var(--sonarr)"><svg class="i"><use href="#i-download"/></svg>Straight into Sonarr and Radarr</span>
+        </div>
+        <div class="frame reveal">
+          <div class="bar" aria-hidden="true"><span></span><span></span><span></span></div>
+          <img src="screenshots/requests.jpg" width="2880" height="2000" alt="The Requests page: totals for pending, approved, processing and declined requests, three requests awaiting approval with Approve, Decline and Change buttons, and recent requests with their download progress" fetchpriority="high">
+        </div>
+      </div>
+    </div>
+
+    <!-- How it works -->
+    <section id="how">
+      <div class="wrap">
+        <div class="center">
+          <span class="eyebrow">How it works</span>
+          <h2>From “can we get this?” to <span class="grad-text">press play.</span></h2>
+          <p class="section-lede">Every request takes the same five steps. You choose how much of it you want to do by hand.</p>
+        </div>
+        <ol class="flow">
+          <li class="reveal" style="--c:var(--violet)">
+            <h3>Find it</h3>
+            <p>On <b>Discover</b>, with <b>⌘K</b> search, or on any title's page. Everything is marked if it's already in the library, partly there or requested.</p>
+            <span class="who">Anyone allowed</span>
+          </li>
+          <li class="reveal" style="--c:var(--fuchsia)">
+            <h3>Ask for it</h3>
+            <p>One click from a poster, or a short form: which seasons, 4K or not, and, if you're allowed, the quality profile and folder.</p>
+            <span class="who">The person asking</span>
+          </li>
+          <li class="reveal" style="--c:var(--ok)">
+            <h3>Approve it</h3>
+            <p>Straight away for admins, trusted people or everyone, or it waits for an admin to <b>Approve</b> or <b>Decline</b> with a reason.</p>
+            <span class="who">You, or your rules</span>
+          </li>
+          <li class="reveal" style="--c:var(--sonarr)">
+            <h3>Send it to Sonarr or Radarr</h3>
+            <p>Added with the right instance, profile, folder and tags, with <b>only the requested seasons</b> monitored, and a search starts.</p>
+            <span class="who">StreamForge</span>
+          </li>
+          <li class="reveal" style="--c:var(--cyan)">
+            <h3>Follow it until it's ready</h3>
+            <p>Checked every two minutes: queued, downloading, importing. When it's on your media server, the person who asked gets a notification.</p>
+            <span class="who">StreamForge</span>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Discover -->
+    <section id="discover">
+      <div class="wrap">
+        <span class="eyebrow">Discover</span>
+        <h2>Something worth asking for, <span class="grad-text">picked for you.</span></h2>
+        <p class="section-lede">Discover is where people go looking. It knows what your household has already watched, so it can suggest things for each person, not just what's trending.</p>
+
+        <div class="show">
+          <div class="txt reveal">
+            <h3>Picked from what you've actually watched <span class="new">New</span></h3>
+            <p>StreamForge records every play on your media server. Discover uses each person's own history from the last year to suggest titles they'll probably like and don't have yet.</p>
+            <ul class="ticks">
+              <li><svg class="i"><use href="#i-check"/></svg><span><b>Picked for you</b>: titles that several things you watched point to come first</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span><b>Because you watched …</b> rows for what you've been watching most lately</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span>Recent plays count most, and a series counts more the more of it you watch</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span>Only titles you can still ask for: nothing you have, requested or already watched</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span>Everyone gets their own picks, worked out again every hour</span></li>
+            </ul>
+          </div>
+          <a class="shot reveal" href="screenshots/discover-picks.jpg"><img src="screenshots/discover-picks.jpg" width="2880" height="2000" loading="lazy" alt="Discover with a Picked for you row, each poster saying which watched title led to it, followed by Because you watched rows"></a>
+        </div>
+
+        <div class="show flip">
+          <div class="txt reveal">
+            <h3>Hide what you already have <span class="new">New</span></h3>
+            <p>Don't want to scroll past things that are already on the server? One menu on Discover chooses what it lists. Try it:</p>
+            <div class="picks" id="hide-demo-box">
+              <div class="head"><b>Trending this week</b><span id="hide-count">8 titles</span></div>
+              <div class="posters" id="hide-posters">
+                <div class="poster" data-s="none"><div class="art" style="--g:linear-gradient(180deg,#4338ca,#1e1b4b)"></div><b>Quiet Orbit</b><span>2024 · Movie</span></div>
+                <div class="poster" data-s="lib"><div class="art" style="--g:linear-gradient(180deg,#15803d,#052e16)"><span class="badge lib">In library</span></div><b>Copper Valley</b><span>2022 · Series</span></div>
+                <div class="poster" data-s="none"><div class="art" style="--g:linear-gradient(180deg,#be185d,#4a044e)"></div><b>Velvet Static</b><span>2026 · Movie</span></div>
+                <div class="poster" data-s="req"><div class="art" style="--g:linear-gradient(180deg,#b45309,#451a03)"><span class="badge req">Requested</span></div><b>Paper Kingdoms</b><span>2023 · Movie</span></div>
+                <div class="poster" data-s="part"><div class="art" style="--g:linear-gradient(180deg,#0e7490,#083344)"><span class="badge part">Partly</span></div><b>The Cartographers</b><span>2025 · Series</span></div>
+                <div class="poster" data-s="lib"><div class="art" style="--g:linear-gradient(180deg,#7c3aed,#2e1065)"><span class="badge lib">In library</span></div><b>Neon Harbor</b><span>2024 · Movie</span></div>
+                <div class="poster" data-s="none"><div class="art" style="--g:linear-gradient(180deg,#c2410c,#431407)"></div><b>Atlas Station</b><span>2026 · Series</span></div>
+                <div class="poster" data-s="req"><div class="art" style="--g:linear-gradient(180deg,#0f766e,#042f2e)"><span class="badge req">Requested</span></div><b>Low Tide</b><span>2023 · Series</span></div>
+              </div>
+              <div class="hide-demo" role="group" aria-label="What Discover shows">
+                <button type="button" data-hide="none" aria-pressed="true">Show everything</button>
+                <button type="button" data-hide="available" aria-pressed="false">Hide what's in the library</button>
+                <button type="button" data-hide="requested" aria-pressed="false">Hide library and requested</button>
+              </div>
+            </div>
+          </div>
+          <div class="txt reveal">
+            <ul class="ticks">
+              <li><svg class="i"><use href="#i-check"/></svg><span><b>Show everything</b>, <b>hide what's in the library</b>, or <b>hide library and requested</b></span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span>Partly downloaded series always show, since a missing season is still worth asking for</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span>Saved to your account, so it's the same on every device</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span>Applies to every list, genre, studio and filter, and lists fill themselves back up so they never look half empty</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span>Admins choose the default for everyone who hasn't picked</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="grid3">
+          <article class="card reveal" style="--c:var(--violet)">
+            <div class="ico"><svg class="i"><use href="#i-compass"/></svg></div>
+            <h3>Lists to browse</h3>
+            <p>Trending this week, popular movies and series, coming soon to cinemas, series on the air, top rated, and “because you asked for …”. Switch the whole page to movies or series only.</p>
+          </article>
+          <article class="card reveal" style="--c:var(--fuchsia)">
+            <div class="ico"><svg class="i"><use href="#i-film"/></svg></div>
+            <h3>Studios, networks and genres</h3>
+            <p>Marvel Studios, Pixar, A24, Studio Ghibli and more, with their logos. Netflix, HBO, Apple TV+ and other networks for series. Search any studio on TMDB.</p>
+          </article>
+          <article class="card reveal" style="--c:var(--cyan)">
+            <div class="ico"><svg class="i"><use href="#i-sliders"/></svg></div>
+            <h3>Browse and filter</h3>
+            <p>Movies or series by genre, years, original language and rating, sorted by most popular, highest rated or newest.</p>
+          </article>
+          <article class="card reveal" style="--c:var(--warn)">
+            <div class="ico"><svg class="i"><use href="#i-layers"/></svg></div>
+            <h3>Your own rows</h3>
+            <p>Add rows like “Christmas films” or “Anime” to everyone's Discover from a TMDB keyword, genre, years and sort order.</p>
+          </article>
+          <article class="card reveal" style="--c:var(--ok)">
+            <div class="ico"><svg class="i"><use href="#i-archive"/></svg></div>
+            <h3>Collections</h3>
+            <p>A film that's part of a series links to the whole collection, every Toy Story, say, with <b>Request the missing films</b> in one go.</p>
+          </article>
+          <article class="card reveal" style="--c:var(--sonarr)">
+            <div class="ico"><svg class="i"><use href="#i-users"/></svg></div>
+            <h3>People</h3>
+            <p>Cast on a title's page opens the person's page: who they are and everything they're known for, each title marked and ready to request.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Asking -->
+    <section id="asking">
+      <div class="wrap">
+        <span class="eyebrow">Asking for something</span>
+        <h2>One click, or <span class="grad-text">exactly what you want.</span></h2>
+        <p class="section-lede">Request straight from a poster or search result, or open the request form on a title's page for more control.</p>
+        <div class="show">
+          <div class="txt reveal">
+            <h3>The request form</h3>
+            <ul class="ticks">
+              <li><svg class="i"><use href="#i-check"/></svg><span><b>Seasons</b>: tick the ones you want. Seasons already there or requested can't be picked</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span><b>Request in 4K</b>, for the people you allow</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span><b>Where it goes and in what quality</b>: the Sonarr or Radarr instance, quality profile and root folder, with free space shown</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span>How much of your quota is left, and whether you'll be approved straight away</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span><b>Tell me when it's ready</b> switches on notifications for this device</span></li>
+            </ul>
+            <p>From a poster or <b>⌘K</b> search, a series gets every missing season. Nobody can ask for something that's already available, already wanted in Sonarr or Radarr, or already requested, so nothing gets asked for twice.</p>
+          </div>
+          <a class="shot reveal" href="screenshots/request-dialog.jpg"><img src="screenshots/request-dialog.jpg" width="1280" height="960" loading="lazy" alt="The request form for a movie: a Request in 4K switch, the Radarr instance, the HD-1080p quality profile and the movies root folder with 3.1 TB free, and a note that the request will be approved straight away"></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Approvals -->
+    <section id="approvals">
+      <div class="wrap">
+        <span class="eyebrow">Approvals</span>
+        <h2>Approve by hand, <span class="grad-text">or let your rules decide.</span></h2>
+        <p class="section-lede">Waiting requests are on the Requests page and the dashboard's Requests widget. Admins can also get an alert on any notification channel when one comes in.</p>
+        <div class="show flip">
+          <div class="txt reveal">
+            <h3>Who's approved straight away</h3>
+            <div class="ladder">
+              <div style="--c:var(--violet)"><span class="n">1</span><p style="margin:0"><b>Admins only</b><span>The default: only admins' own requests skip the queue.</span></p></div>
+              <div style="--c:var(--ok)"><span class="n">2</span><p style="margin:0"><b>Admins and trusted people</b><span>Mark the people you trust. They also skip quotas.</span></p></div>
+              <div style="--c:var(--cyan)"><span class="n">3</span><p style="margin:0"><b>Everyone</b><span>Every request goes straight to Sonarr or Radarr.</span></p></div>
+            </div>
+            <p>Series can have a <b>stricter rule of their own</b>, since a series usually takes far more space than a movie.</p>
+          </div>
+          <div class="txt reveal">
+            <ul class="ticks">
+              <li><svg class="i"><use href="#i-check"/></svg><span><b>Approve</b> or <b>Decline</b> from the Requests page, the dashboard or a title's page</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span><b>Change</b> before approving: pick a different instance, quality profile or folder</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span><b>Decline with a reason</b>. The person who asked sees it on their page and in their notification</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span>If Sonarr or Radarr refuses (a missing root folder, say), the request is marked <b>Failed</b> with the reason, and <b>Retry</b> sends it again</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span>People can <b>cancel</b> their own waiting requests, or change which seasons they asked for</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span><b>Hide from requests</b> on a title's page stops anyone asking for it, and keeps it off Discover and search</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quotas and per-person rules -->
+    <section id="quotas">
+      <div class="wrap">
+        <span class="eyebrow">Quotas and per-person rules</span>
+        <h2>Fair for the household, <span class="grad-text">flexible for each person.</span></h2>
+        <div class="grid3">
+          <article class="card reveal" style="--c:var(--warn)">
+            <div class="ico"><svg class="i"><use href="#i-gauge"/></svg></div>
+            <h3>Quotas</h3>
+            <p>How many <b>movies</b> and how many <b>seasons of series</b> each person can ask for every N days. 0 means no limit.</p>
+            <p>Declined and failed requests don't count. Admins and trusted people have no quota.</p>
+          </article>
+          <article class="card reveal" style="--c:var(--violet)">
+            <div class="ico"><svg class="i"><use href="#i-users"/></svg></div>
+            <h3>Per-person rules</h3>
+            <p>Override the main settings for one person:</p>
+            <ul>
+              <li>what's approved straight away (movies, series, both or nothing)</li>
+              <li>whether they can ask for 4K</li>
+              <li>whether they choose the quality profile</li>
+              <li>their own quota</li>
+              <li>or that they can't request at all</li>
+            </ul>
+          </article>
+          <article class="card reveal" style="--c:var(--cyan)">
+            <div class="ico"><svg class="i"><use href="#i-sliders"/></svg></div>
+            <h3>Who picks the quality</h3>
+            <p>Choose who can pick the instance, quality profile and root folder when asking: admins only, admins and trusted people, or everyone.</p>
+            <p>People who can't choose still see where their request will go.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4K and routing -->
+    <section id="routing">
+      <div class="wrap">
+        <span class="eyebrow">4K and routing rules</span>
+        <h2>Every request lands <span class="grad-text">in the right place.</span></h2>
+        <div class="show">
+          <div class="txt reveal">
+            <h3>Routing rules</h3>
+            <p>Send some requests somewhere other than the defaults. A rule matches on <b>genres</b>, <b>TMDB keywords</b> and <b>original languages</b>, optionally only for 4K or only for some people, and sets the <b>instance</b>, <b>quality profile</b>, <b>root folder</b> and <b>tags</b>.</p>
+            <p>The first rule that matches wins, and the request list shows which rule was used. Choices someone makes in the request form come first.</p>
+          </div>
+          <div class="reveal">
+            <div class="rule" aria-label="An example routing rule">
+              <div class="row"><span class="k">When</span><span><span class="tag v">Genre: Anime</span><span class="tag v">Language: Japanese</span></span></div>
+              <div class="row"><span class="k">For</span><span><span class="tag">Series</span><span class="tag">Everyone</span></span></div>
+              <div class="row"><span class="k">Send to</span><span><span class="tag c">Sonarr</span><span class="tag c">HD-1080p</span><span class="tag c"><code style="background:none;border:0;padding:0;color:inherit">/media/anime</code></span><span class="tag c">tag: anime</span></span></div>
+            </div>
+            <div class="card" style="margin-top:16px" >
+              <div class="ico" style="--c:var(--radarr)"><svg class="i"><use href="#i-film"/></svg></div>
+              <h3>4K, kept separate</h3>
+              <p>Add your 4K Radarr or Sonarr as an extra instance, pick it for 4K movies or series, and choose who sees the <b>Request in 4K</b> switch. A 4K request is separate from a normal one, so the same title can be in both.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ready -->
+    <section id="ready">
+      <div class="wrap">
+        <span class="eyebrow">Following it until it's ready</span>
+        <h2>Nobody has to ask <span class="grad-text">“is it there yet?”</span></h2>
+        <div class="show flip">
+          <div class="txt reveal">
+            <h3>Live progress, then a ping</h3>
+            <p>Every two minutes StreamForge checks approved requests against Sonarr and Radarr's queues, and the Requests page and the person's own page show where each one is.</p>
+            <div class="status">
+              <div style="--c:var(--warn)"><p style="margin:0"><b>Waiting for approval</b><span>Shown with the quota it uses.</span></p></div>
+              <div style="--c:var(--violet)"><p style="margin:0"><b>Approved · searching</b><span>Added to Sonarr or Radarr, search started.</span></p></div>
+              <div style="--c:var(--sonarr)"><p style="margin:0"><b>Downloading · 42% · done in 18 min</b><span>Or importing, or what's wrong if it's stuck.</span></p></div>
+              <div style="--c:var(--ok)"><p style="margin:0"><b>Available</b><span>On the media server. Whoever asked gets a notification.</span></p></div>
+            </div>
+          </div>
+          <div class="txt reveal">
+            <h3>Notifications people choose for themselves</h3>
+            <p>Each person hears about <b>their own</b> requests: when something they asked for is ready, if a request is declined, or when someone answers a problem they reported.</p>
+            <div class="channels">
+              <span class="chip" style="--c:var(--violet)"><svg class="i"><use href="#i-bell"/></svg>Browser and phone push</span>
+              <span class="chip" style="--c:var(--cyan)"><svg class="i"><use href="#i-msg"/></svg>Email</span>
+              <span class="chip" style="--c:var(--ok)"><svg class="i"><use href="#i-msg"/></svg>ntfy</span>
+              <span class="chip" style="--c:var(--warn)"><svg class="i"><use href="#i-msg"/></svg>Pushover</span>
+              <span class="chip" style="--c:var(--sonarr)"><svg class="i"><use href="#i-msg"/></svg>Telegram</span>
+              <span class="chip" style="--c:var(--seerr)"><svg class="i"><use href="#i-msg"/></svg>Discord</span>
+            </div>
+            <ul class="ticks">
+              <li><svg class="i"><use href="#i-check"/></svg><span><b>“Ready” means ready</b>: tell people when the media server has it, so they can press play straight away, or as soon as Sonarr or Radarr has the files</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span>Admins share the mail server, Telegram bot and Pushover app once; people only enter their own address, chat or topic</span></li>
+              <li><svg class="i"><use href="#i-check"/></svg><span>Admin channels can subscribe to <b>New request to approve</b> and <b>A request is ready to watch</b></span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- People -->
+    <section id="people">
+      <div class="wrap">
+        <span class="eyebrow">Friends and family</span>
+        <h2>Requests for people <span class="grad-text">without a media server account.</span></h2>
+        <p class="section-lede">Everyone who signs in with Jellyfin, Plex, Emby or Silo can request. For a friend or relative who doesn't have an account, send an invite link.</p>
+        <div class="grid3">
+          <article class="card reveal" style="--c:var(--violet)">
+            <div class="ico"><svg class="i"><use href="#i-user-plus"/></svg></div>
+            <h3>Invite links</h3>
+            <p>Create a link that works once, for 1 to 30 days. They choose a name, username and password and are signed in straight away. Revoke unused links any time.</p>
+          </article>
+          <article class="card reveal" style="--c:var(--ok)">
+            <div class="ico"><svg class="i"><use href="#i-lock"/></svg></div>
+            <h3>Only what they need</h3>
+            <p>These accounts get Discover, search, title pages and their own page: their requests, notifications, devices, two-factor and password. Nothing else.</p>
+            <p>They can't see what's playing, the library, stats or your apps. The server allows them a fixed list of calls, so new pages stay closed to them.</p>
+          </article>
+          <article class="card reveal" style="--c:var(--cyan)">
+            <div class="ico"><svg class="i"><use href="#i-shield"/></svg></div>
+            <h3>Easy to manage</h3>
+            <p><b>Disable</b>, <b>reset password</b> (a one-time link) or <b>remove</b> an account; their requests stay in the history. Passwords are stored with scrypt, and every action goes in the audit log.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- More -->
+    <section id="more">
+      <div class="wrap">
+        <span class="eyebrow">Watchlists and problems</span>
+        <h2>The rest of the <span class="grad-text">request story.</span></h2>
+        <div class="grid2">
+          <article class="card reveal" style="--c:var(--fuchsia)">
+            <div class="ico"><svg class="i"><use href="#i-bookmark"/></svg></div>
+            <h3>Watchlists</h3>
+            <p>Everyone has a watchlist: <b>Watchlist</b> on a title's page adds it.</p>
+            <ul>
+              <li><b>Request what I add</b>: adding a title requests it too</li>
+              <li><b>Bring in my Plex watchlist</b>: every half hour, new titles on your Plex watchlist are added (and requested, if you like)</li>
+            </ul>
+          </article>
+          <article class="card reveal" style="--c:var(--bad)">
+            <div class="ico"><svg class="i"><use href="#i-flag"/></svg></div>
+            <h3>Report a problem</h3>
+            <p>Picture, sound, subtitles, a missing or wrong episode: report it for a whole title, a season or one episode.</p>
+            <ul>
+              <li>Admins get an alert, and the menu shows how many are open</li>
+              <li>A short conversation per report; admins reply and mark it resolved</li>
+              <li>The person who reported it hears about replies and the fix</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Apps -->
+    <section id="apps">
+      <div class="wrap">
+        <div class="show">
+          <div class="txt reveal">
+            <span class="eyebrow">Request apps</span>
+            <h2>Works with apps <span class="grad-text">made for Seerr.</span></h2>
+            <p>The <b>requests API for apps</b> speaks the same API as Seerr, so request apps such as <b>Moonfin</b> can connect to StreamForge instead. A request made in the app shows up on the Requests page, goes through the same approvals, quotas and routing rules, and the person is told when it's ready.</p>
+            <p>It's switched on with StreamForge requests, and it's deliberately small: signing in, browsing, title pages, requests, problem reports, the watchlist and recently added. <a href="guides/app-api.html" style="color:var(--violet)">Set it up →</a></p>
+          </div>
+          <div class="grid2 reveal" style="margin-top:0">
+            <article class="card" style="--c:var(--seerr)">
+              <div class="ico"><svg class="i"><use href="#i-plug"/></svg></div>
+              <h3>Seerr-compatible API</h3>
+              <p>Apps add <code>/api/v1</code> to StreamForge's address. An app key is there if the app asks for one.</p>
+            </article>
+            <article class="card" style="--c:var(--jellyfin)">
+              <div class="ico"><svg class="i"><use href="#i-tv"/></svg></div>
+              <h3>Moonfin</h3>
+              <p>Point Moonbase's request integration at StreamForge. Each person signs in with their own account, so requests are in their own name.</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- From Seerr -->
+    <section id="seerr">
+      <div class="wrap">
+        <div class="center">
+          <span class="eyebrow">Moving over from Seerr</span>
+          <h2>Bring your request history <span class="grad-text">with you.</span></h2>
+          <p class="section-lede"><b>Import from Seerr</b> copies every request: who asked, when, which seasons, 4K, and how far it got. People are matched by their Jellyfin or Plex account, so their requests show up on their own page. Seerr itself isn't changed.</p>
+        </div>
+        <ol class="steps">
+          <li class="card reveal"><h3>Import</h3><p>With Seerr connected, click <b>Import from Seerr</b> in Settings → Requests. Running it again skips what's already imported.</p></li>
+          <li class="card reveal"><h3>Switch on StreamForge requests</h3><p>Only one request system is on at a time. Seerr's details are kept, so you can still import later.</p></li>
+          <li class="card reveal"><h3>Retire Seerr when you're ready</h3><p>Keep it running for a while if people still use its link, then remove it.</p></li>
+        </ol>
+        <p class="center" style="color:var(--ink-3);margin-top:24px;font-size:15px">Prefer to keep Seerr, or Silo's own requests? StreamForge works with those too: the Requests page, approvals and problem reports work with either.</p>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq">
+      <div class="wrap">
+        <div class="center">
+          <span class="eyebrow">Questions</span>
+          <h2>Good to know</h2>
+        </div>
+        <div class="faq">
+          <details class="reveal"><summary>How do I turn it on?</summary><p>Go to <b>Settings → Requests</b> and switch on <b>StreamForge requests</b>, then click <b>Save</b>. <b>Requests</b> moves into the main menu, with a count of requests waiting for approval. New installs can choose it during setup.</p></details>
+          <details class="reveal"><summary>Do I need a TMDB key?</summary><p>No. StreamForge has a TMDB key built in, so Discover, picks and title pages work straight away. Requests themselves get titles, posters and seasons from Sonarr and Radarr's own lookup. You can choose a language and country for Discover in Settings.</p></details>
+          <details class="reveal"><summary>Does it work with Plex, Emby and Silo?</summary><p>Yes. People sign in with the media server StreamForge watches, or with a StreamForge account, and request from there. Picks from watch history use plays on whichever server you run.</p></details>
+          <details class="reveal"><summary>Who can make requests?</summary><p>Admins, and members you give the <b>Requests</b> page to in <b>Settings → Access</b>. StreamForge accounts can request too. Per-person rules can stop one person requesting.</p></details>
+          <details class="reveal"><summary>Will asking for season 2 download every season?</summary><p>No. Series are added with only the requested seasons monitored. If the series is already in Sonarr, just those seasons are switched on and searched for.</p></details>
+          <details class="reveal"><summary>Is anything recorded?</summary><p>Every approval, decline, cancellation, import and settings change goes in the audit log. Requests, problem reports and watchlists are included in backups.</p></details>
+          <details class="reveal"><summary>What does it cost?</summary><p>Nothing. StreamForge is free and open source under the GPL-2.0 license, and requests are part of it.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="final reveal">
+          <span class="eyebrow">Get started</span>
+          <h2>One less app to run. <span class="grad-text">One place to ask.</span></h2>
+          <p>Install StreamForge, switch on requests in Settings, and your household can start asking for things in minutes.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="index.html#install">Install StreamForge <svg class="i"><use href="#i-arrow"/></svg></a>
+            <a class="btn btn-ghost" href="guides/requests.html">Read the requests guide</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>StreamForge · Not affiliated with Jellyfin, Emby, Plex, the *arr projects, Seerr, Moonfin or TMDB.</span>
+      <nav aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="https://github.com/ashveebee/streamforge">GitHub</a>
+        <a href="guides/index.html">Guides</a>
+        <a href="https://github.com/ashveebee/streamforge/releases">Releases</a>
+        <a href="https://github.com/ashveebee/streamforge/issues">Issues</a>
+        <a href="https://github.com/ashveebee/streamforge/blob/main/LICENSE">License</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    document.body.classList.remove('no-js');
+    // Fade sections in as they scroll into view.
+    const io = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+    }, { rootMargin: '0px 0px -8% 0px' }) : null;
+    document.querySelectorAll('.reveal').forEach((el) => (io ? io.observe(el) : el.classList.add('in')));
+
+    // Highlight the section in view in the jump bar.
+    const links = [...document.querySelectorAll('.jump a')];
+    const targets = links.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+    if ('IntersectionObserver' in window) {
+      const spy = new IntersectionObserver((entries) => {
+        for (const e of entries) if (e.isIntersecting) {
+          for (const a of links) a.classList.toggle('on', a.getAttribute('href') === `#${e.target.id}`);
+          // Keep the highlighted link in view by scrolling the bar sideways only (never the page).
+          const on = links.find((a) => a.classList.contains('on'));
+          const bar = on?.parentElement;
+          if (on && bar) {
+            const l = on.offsetLeft - bar.offsetLeft, r = l + on.offsetWidth;
+            if (l < bar.scrollLeft || r > bar.scrollLeft + bar.clientWidth) bar.scrollTo({ left: l - 24, behavior: 'smooth' });
+          }
+        }
+      }, { rootMargin: '-45% 0px -50% 0px' });
+      targets.forEach((t) => spy.observe(t));
+    }
+
+    // The pretend "hide what you have" switch.
+    (() => {
+      const posters = [...document.querySelectorAll('#hide-posters .poster')];
+      const buttons = [...document.querySelectorAll('[data-hide]')];
+      const count = document.getElementById('hide-count');
+      buttons.forEach((b) => b.addEventListener('click', () => {
+        const mode = b.dataset.hide;
+        for (const x of buttons) x.setAttribute('aria-pressed', x === b);
+        let n = 0;
+        for (const p of posters) {
+          const s = p.dataset.s;
+          const hide = (mode === 'available' && s === 'lib') || (mode === 'requested' && (s === 'lib' || s === 'req'));
+          p.hidden = hide;
+          if (!hide) n++;
+        }
+        count.textContent = `${n} title${n === 1 ? '' : 's'}`;
+      }));
+    })();
+  </script>
+</body>
+</html>

@@ -56,5 +56,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: false
           build-args: VERSION=0.0.0-pr.${{ github.event.pull_request.number }}
+          # Never reuse a cached release key stage in PR builds.
+          no-cache-filters: tmdbkey
           cache-from: type=gha
           cache-to: type=gha,mode=max

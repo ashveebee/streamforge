@@ -13,8 +13,9 @@ services:
     volumes:
       # Settings saved from the UI (SQLite). Keep this so they survive upgrades.
       - streamforge-data:/data
-      # Optional: mount storage read-only to measure it under Settings →
-      # Infinidisk → Advanced → Local mount paths.
+      # Optional: your media folders, read-only, so the Storage card can
+      # measure their disks. Mount each one at the path your media server
+      # (Plex, Jellyfin, Emby) uses for it; add a line per drive.
       # - /mnt/media:/mnt/media:ro
       # Optional: Kometa's config folder, read-write, to make collections from
       # the Kometa page (Settings → Kometa → Collections from StreamForge).
@@ -23,6 +24,22 @@ services:
     # your network (Settings → Jellyfin → Find on network), use host networking
     # instead of ports:
     # network_mode: host
+    #
+    # Optional: GPU load and VRAM in System resources, for hardware transcoding.
+    # NVIDIA (needs the NVIDIA Container Toolkit on the host):
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+    # Intel Quick Sync: intel_gpu_top reads the GPU's perf counters.
+    # cap_add:
+    #   - PERFMON
+    # devices:
+    #   - /dev/dri:/dev/dri
+    # AMD needs nothing extra.
     restart: unless-stopped
 
 volumes:

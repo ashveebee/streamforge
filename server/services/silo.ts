@@ -34,8 +34,15 @@ function headers(apiKey: string, profile?: string): Record<string, string> {
   return { Accept: 'application/json', Authorization: `Bearer ${apiKey}`, ...(profile ? { 'X-Profile-Id': profile } : {}) };
 }
 
+/**
+ * Silo rate-limits its API and answers 429 with a Retry-After delay. Reading
+ * the whole catalog takes many pages in a row, so reads wait the delay out
+ * and retry instead of failing the whole widget.
+ */
+const READ_RETRIES = 4;
+
 function silo<T>(srv: Pick<JfServerTarget, 'url' | 'apiKey'>, path: string, query?: Record<string, string | number | boolean | undefined>, profile?: string) {
-  return requestJson<T>(buildUrl(base(srv.url), `/api/v2${path}`, query), { headers: headers(srv.apiKey, profile), service: 'jellyfin' });
+  return requestJson<T>(buildUrl(base(srv.url), `/api/v2${path}`, query), { headers: headers(srv.apiKey, profile), service: 'jellyfin', retryOn429: READ_RETRIES });
 }
 
 function post<T>(srv: Pick<JfServerTarget, 'url' | 'apiKey'>, path: string, body: unknown) {
@@ -611,8 +618,11 @@ export async function overview(srv: JfServerTarget) {
 /** Newest movies and episodes. */
 export async function latest(srv: JfServerTarget, limit = 20) {
   return cache.get(`silo:${srv.id}:latest:${limit}`, 60_000, async () => {
-    const [movies, episodes] = await Promise.all([catalog(srv, 'movie'), catalog(srv, 'episode')]);
-    return [...movies, ...episodes]
+    // One catalog failing (a rate limit that outlasts the retries, say) still shows the other.
+    const [movies, episodes] = await Promise.allSettled([catalog(srv, 'movie'), catalog(srv, 'episode')]);
+    if (movies.status === 'rejected' && episodes.status === 'rejected') throw movies.reason;
+    const ok = (r: PromiseSettledResult<SiloItem[]>) => (r.status === 'fulfilled' ? r.value : []);
+    return [...ok(movies), ...ok(episodes)]
       .sort((a, b) => (b.added_at ?? '').localeCompare(a.added_at ?? ''))
       .slice(0, limit)
       .map((m) => {
@@ -1261,4 +1271,9 @@ export async function createRequest(srv: JfServerTarget, who: SiloUserSession, o
   cache.delete(`silo:${srv.id}:requests:`);
   cache.delete(`silo:${srv.id}:reqdetail:`);
   return { id: r.id, state: r.state };
+}
+
+/** Library folders, as Silo sees them (for measuring their disks). */
+export async function libraryFolders(srv: JfServerTarget) {
+  return (await libraries(srv)).flatMap((l) => (l.paths ?? []).map((p) => ({ library: l.name, path: p })));
 }

@@ -1,6 +1,6 @@
 import { config } from '../../config.js';
 import { buildUrl, requestRaw, UpstreamError } from '../../lib/http.js';
-import type { ClientAdapter, ClientConfig, ClientItem, ItemState } from './types.js';
+import type { ClientAdapter, ClientConfig, ClientItem, ItemState, ScheduleDays, SeedingSettings, SpeedSettings } from './types.js';
 
 /* qBittorrent Web API v2. Uses an API key when given (5.2+), else signs in with a cookie and re-signs in when it expires. */
 
@@ -88,6 +88,33 @@ export class MainDataSync {
 }
 
 /* The first sync returns every torrent, which takes a while on a large library. Only one is ever in flight, so waiting is safe. */
+/* qBittorrent's `scheduler_days`: 0 every day, 1 weekdays, 2 weekends, 3–9 Monday–Sunday. */
+const QB_DAYS: ScheduleDays[] = ['every', 'weekdays', 'weekends', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const QB_ACTIONS: NonNullable<SeedingSettings['action']>[] = ['stop', 'remove', 'superseed', 'remove-data'];
+const hhmm = (h = 0, m = 0) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+const parseHhmm = (s: string) => {
+  const [h, m] = s.split(':').map(Number);
+  return [Math.min(23, Math.max(0, h || 0)), Math.min(59, Math.max(0, m || 0))] as const;
+};
+
+interface Prefs {
+  dl_limit: number;
+  up_limit: number;
+  alt_dl_limit: number;
+  alt_up_limit: number;
+  scheduler_enabled: boolean;
+  schedule_from_hour: number;
+  schedule_from_min: number;
+  schedule_to_hour: number;
+  schedule_to_min: number;
+  scheduler_days: number;
+  max_ratio_enabled: boolean;
+  max_ratio: number;
+  max_seeding_time_enabled: boolean;
+  max_seeding_time: number;
+  max_ratio_act: number;
+}
+
 const SYNC_TIMEOUT_MS = Math.max(config.requestTimeoutMs, 60_000);
 
 /*
@@ -223,6 +250,69 @@ export function qbittorrent(c: ClientConfig): ClientAdapter {
     async setLimits(down, up) {
       await call('/api/v2/transfer/setDownloadLimit', { limit: String(Math.max(0, Math.round(down))) });
       await call('/api/v2/transfer/setUploadLimit', { limit: String(Math.max(0, Math.round(up))) });
+    },
+    settings: {
+      categories: {
+        async list() {
+          const r = JSON.parse(await call('/api/v2/torrents/categories')) as Record<string, { name: string; savePath?: string }>;
+          return Object.values(r).map((c) => ({ name: c.name, savePath: c.savePath ?? '' }));
+        },
+        create: (c) => call('/api/v2/torrents/createCategory', { category: c.name, savePath: c.savePath }).then(() => undefined),
+        update: (c) => call('/api/v2/torrents/editCategory', { category: c.name, savePath: c.savePath }).then(() => undefined),
+        remove: (name) => call('/api/v2/torrents/removeCategories', { categories: name }).then(() => undefined),
+      },
+      speed: {
+        async get(): Promise<SpeedSettings> {
+          const p = JSON.parse(await call('/api/v2/app/preferences')) as Prefs;
+          return {
+            downLimit: p.dl_limit > 0 ? p.dl_limit : 0,
+            upLimit: p.up_limit > 0 ? p.up_limit : 0,
+            altDownLimit: p.alt_dl_limit > 0 ? p.alt_dl_limit : 0,
+            altUpLimit: p.alt_up_limit > 0 ? p.alt_up_limit : 0,
+            schedule: { enabled: !!p.scheduler_enabled, from: hhmm(p.schedule_from_hour, p.schedule_from_min), to: hhmm(p.schedule_to_hour, p.schedule_to_min), days: QB_DAYS[p.scheduler_days] ?? 'every' },
+          };
+        },
+        async set(s) {
+          const [fh, fm] = parseHhmm(s.schedule.from);
+          const [th, tm] = parseHhmm(s.schedule.to);
+          const prefs = {
+            dl_limit: Math.max(0, Math.round(s.downLimit)),
+            up_limit: Math.max(0, Math.round(s.upLimit)),
+            alt_dl_limit: Math.max(0, Math.round(s.altDownLimit)),
+            alt_up_limit: Math.max(0, Math.round(s.altUpLimit)),
+            scheduler_enabled: s.schedule.enabled,
+            schedule_from_hour: fh,
+            schedule_from_min: fm,
+            schedule_to_hour: th,
+            schedule_to_min: tm,
+            scheduler_days: Math.max(0, QB_DAYS.indexOf(s.schedule.days)),
+          };
+          await call('/api/v2/app/setPreferences', { json: JSON.stringify(prefs) });
+        },
+      },
+      seeding: {
+        async get(): Promise<SeedingSettings> {
+          const p = JSON.parse(await call('/api/v2/app/preferences')) as Prefs;
+          return {
+            ratioEnabled: !!p.max_ratio_enabled,
+            ratio: p.max_ratio >= 0 ? Math.round(p.max_ratio * 100) / 100 : 0,
+            timeEnabled: !!p.max_seeding_time_enabled,
+            minutes: p.max_seeding_time >= 0 ? p.max_seeding_time : 0,
+            action: QB_ACTIONS[p.max_ratio_act] ?? 'stop',
+            timeMeaning: 'seeding',
+          };
+        },
+        async set(s) {
+          const prefs = {
+            max_ratio_enabled: s.ratioEnabled,
+            max_ratio: Math.max(0, s.ratio),
+            max_seeding_time_enabled: s.timeEnabled,
+            max_seeding_time: Math.max(0, Math.round(s.minutes)),
+            max_ratio_act: Math.max(0, QB_ACTIONS.indexOf(s.action ?? 'stop')),
+          };
+          await call('/api/v2/app/setPreferences', { json: JSON.stringify(prefs) });
+        },
+      },
     },
   };
 }

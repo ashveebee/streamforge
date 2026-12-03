@@ -15,7 +15,7 @@ lets admins add titles, clear stuck downloads and free up space.
 
 1. In Sonarr or Radarr, go to **Settings → General → Security** and copy the
    **API Key**.
-2. In StreamForge, go to **Settings → Services → Sonarr** (or Radarr), enter
+2. In StreamForge, go to **Settings → Library apps → Sonarr** (or Radarr), enter
    the address (for example `http://sonarr:8989` or
    `http://192.168.1.10:7878`) and the key.
 3. Click **Test connection**, then **Save**.

@@ -34,7 +34,8 @@ services:
       # Optional: Kometa's config folder, read-write, to make collections
       # from StreamForge. See docs/guides/kometa.md.
       # - /opt/kometa/config:/kometa
-      # Optional: storage to measure (Infinidisk → Advanced → Local mount paths).
+      # Optional: media folders for the Storage card, read-only, at the path
+      # your media server uses for them. Add a line per drive.
       # - /mnt/media:/mnt/media:ro
     environment:
       # Set this when StreamForge is behind a reverse proxy (step 5).
@@ -79,7 +80,7 @@ Run a StreamForge for each (see the
 3. Sign in with a **Jellyfin administrator** account.
 
 Then add a Jellyfin API key (Jellyfin → Dashboard → API Keys → **+**) under
-**Settings → Services → Jellyfin**. It's optional but recommended: it lets
+**Settings → Media server**. It's optional but recommended: it lets
 StreamForge record plays in the background, read server-wide stats and every
 user's watch history, and warn you about pending restarts.
 
@@ -136,7 +137,7 @@ those with the same address and key, testing each one. The keys are copied on
 the server and never shown in your browser.
 
 Skip any app you don't use, then click **Finish setup**. You can come back
-later from the link at the bottom of **Settings → Services**, or connect apps
+later from the link at the bottom of each services page in **Settings**, or connect apps
 there directly: enter the address and API key, click **Test connection**, then
 **Save**. Changes apply straight away, with no restart. Switch off the ones
 you don't use and they disappear from the sidebar.
@@ -148,6 +149,7 @@ you don't use and they disappear from the sidebar.
 | Seerr (Overseerr / Jellyseerr) | Settings → General → API Key |
 | qBittorrent | Your web UI username and password, or an API key on qBittorrent 5.2+ (**Settings → Download clients**). If qBittorrent's authentication bypass covers StreamForge's address, you can leave all three blank. |
 | Transmission, NZBGet | Your web UI username and password (**Settings → Download clients**) |
+| BiglyBT | Install the **Web Remote** plugin in BiglyBT (Tools → Plugins → Installation Wizard) and use the username and password set in its options. The address is the plugin's, usually port 9091 (**Settings → Download clients**). |
 | SABnzbd | Config → General → API Key (**Settings → Download clients**) |
 | Infinidisk | Your Infinidisk settings (optional if its status endpoint is public) |
 

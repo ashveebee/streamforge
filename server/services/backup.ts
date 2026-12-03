@@ -24,10 +24,22 @@ const TABLES = {
   plays: ['id', 'user_id', 'user_name', 'item_id', 'title', 'series', 'type', 'client', 'device', 'method', 'started_at', 'last_seen', 'watched_ms'],
   disk_samples: ['key', 'label', 't', 'used', 'total'],
   audit: ['id', 'at', 'user_id', 'user_name', 'ip', 'category', 'message', 'ok'],
+  // StreamForge accounts (password hashes only) and their unused invite links.
+  accounts: ['id', 'username', 'display_name', 'password_hash', 'created_at', 'created_by', 'disabled', 'last_login_at'],
+  account_invites: ['token_hash', 'kind', 'note', 'account_id', 'created_at', 'created_by', 'expires_at', 'used_at'],
+  requests: ['id', 'type', 'tmdb_id', 'tvdb_id', 'title', 'year', 'poster', 'backdrop', 'seasons', 'is4k', 'status', 'user_id', 'user_name', 'created_at', 'decided_at', 'decided_by', 'reason', 'instance', 'arr_id', 'error', 'available_at', 'imported_from', 'profile_id', 'profile_name', 'root_folder', 'tags', 'route'],
+  issues: ['id', 'type', 'tmdb_id', 'title', 'poster', 'season', 'episode', 'kind', 'message', 'user_id', 'user_name', 'status', 'created_at', 'updated_at', 'resolved_at', 'resolved_by'],
+  issue_comments: ['id', 'issue_id', 'user_id', 'user_name', 'is_admin', 'message', 'at'],
+  watchlist: ['user_id', 'type', 'tmdb_id', 'title', 'year', 'poster', 'added_at', 'source'],
+  // The requests API for apps: the numbers apps know people and titles by.
+  appapi_people: ['id', 'sf_id', 'kind', 'name', 'login', 'admin', 'created_at', 'updated_at'],
+  appapi_titles: ['id', 'type', 'tmdb_id', 'tvdb_id', 'created_at', 'arrived_at'],
+  appapi_numbers: ['kind', 'key', 'n'],
+  config_snapshots: ['id', 'at', 'target', 'target_name', 'app', 'user_name', 'summary', 'data', 'failed', 'undo_of', 'undone_by'],
 } as const;
 type Table = keyof typeof TABLES;
-const CONFIG: Table[] = ['service_settings', 'app_settings'];
-const HISTORY: Table[] = ['plays', 'disk_samples', 'audit'];
+const CONFIG: Table[] = ['service_settings', 'app_settings', 'accounts', 'account_invites', 'appapi_people', 'appapi_numbers'];
+const HISTORY: Table[] = ['plays', 'disk_samples', 'audit', 'requests', 'issues', 'issue_comments', 'watchlist', 'appapi_titles', 'config_snapshots'];
 
 async function key(passphrase: string, salt: Buffer) {
   return scrypt(passphrase.normalize('NFKC'), salt, 32, { ...KDF, maxmem: 128 * KDF.N * KDF.r * 2 });

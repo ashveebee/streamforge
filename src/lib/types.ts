@@ -11,6 +11,8 @@ export interface User {
   isAdmin: boolean;
   imageTag?: string;
   expiresAt: string;
+  /** A StreamForge account (no media server account): requests only. */
+  local?: boolean;
 }
 
 export interface HealthIssue {
@@ -52,6 +54,23 @@ export interface HealthSnapshot {
   summary: { healthy: number; degraded: number; offline: number; unconfigured: number };
 }
 
+export interface GpuSample {
+  id: string;
+  vendor: 'nvidia' | 'amd' | 'intel';
+  name: string;
+  /** Busy %, 0–100. */
+  load?: number;
+  memUsed?: number;
+  memTotal?: number;
+  temperature?: number;
+  /** NVENC / NVDEC use %, 0–100. */
+  encoder?: number;
+  decoder?: number;
+  /** Intel Video engine (Quick Sync) busy %, 0–100. */
+  video?: number;
+  error?: 'nvidia-smi' | 'intel-gpu-top' | 'intel-perf' | 'unreadable';
+}
+
 export interface HostSnapshot {
   enabled: boolean;
   info?: { hostname: string; platform: string; distro?: string; cpuModel: string; cores: number; memTotal: number };
@@ -67,8 +86,9 @@ export interface HostSnapshot {
     load: number[];
     uptime: number;
     temperature?: number;
+    gpus?: GpuSample[];
   };
-  history: { t: number; cpu: number; mem: number; rx: number; tx: number }[];
+  history: { t: number; cpu: number; mem: number; rx: number; tx: number; gpu?: number }[];
   filesystems: { mount: string; fs: string; type: string; size: number; used: number; available: number; usage: number }[];
   error?: string;
 }
@@ -77,7 +97,7 @@ export interface DownloadSnapshot {
   available: boolean;
   current: number;
   peak: number;
-  history: { t: number; sonarr: number; radarr: number }[];
+  history: { t: number; sonarr: number; radarr: number; lidarr?: number; readarr?: number }[];
   itemSpeeds: Record<string, number>;
   /** `instance:id` → when the item last made progress (only items stuck 30+ min). */
   stalled?: Record<string, string>;
@@ -230,8 +250,9 @@ export interface PlayDay {
 
 export interface QueueItem {
   id: number;
-  source: 'sonarr' | 'radarr';
-  /** Instance id (`sonarr`, `radarr`, or an extra instance like `radarr-4k`). */
+  /** Lidarr/Readarr items only appear in the dashboard's download list. */
+  source: 'sonarr' | 'radarr' | 'lidarr' | 'readarr';
+  /** Instance id (`sonarr`, `radarr`, `lidarr`, `readarr`, or an extra instance like `radarr-4k`). */
   instance: string;
   instanceName?: string;
   downloadId?: string;
@@ -363,6 +384,14 @@ export interface SeerrRequest {
   modifiedBy?: string;
   createdAt: string;
   tmdbId?: number;
+  /** StreamForge's own requests: why it was declined. */
+  reason?: string;
+  /** StreamForge's own requests: the quality profile chosen for it, and where it goes. */
+  profile?: string;
+  profileId?: number;
+  instance?: string;
+  /** StreamForge's own requests: the routing rule that picked where it went. */
+  route?: string;
 }
 
 export interface SeerrOverview {
@@ -557,8 +586,8 @@ export interface AutoImportStatus {
 
 /* ------------------------------ notifications ----------------------------- */
 
-export type NotifyEvent = 'service_down' | 'service_up' | 'disk_low' | 'import_done' | 'import_failed' | 'download_removed' | 'request_pending' | 'playback_alert' | 'weekly_digest' | 'rule' | 'update_available' | 'kometa_error' | 'kometa_run';
-export type ChannelType = 'discord' | 'ntfy' | 'pushover' | 'webhook' | 'webpush';
+export type NotifyEvent = 'service_down' | 'service_up' | 'disk_low' | 'import_done' | 'import_failed' | 'download_removed' | 'request_pending' | 'request_available' | 'issue_reported' | 'playback_alert' | 'weekly_digest' | 'rule' | 'update_available' | 'kometa_error' | 'kometa_run';
+export type ChannelType = 'discord' | 'ntfy' | 'pushover' | 'webhook' | 'webpush' | 'slack' | 'gotify' | 'pushbullet' | 'telegram' | 'email';
 
 export interface NotifyChannel {
   id: string;
@@ -621,6 +650,22 @@ export interface PlaybackStats {
   topUsers: { name: string; plays: number; hours: number }[];
   topTitles: { name: string; plays: number; hours: number; link?: string }[];
   topClients: { name: string; plays: number; hours: number }[];
+}
+
+export interface StorageVolumes {
+  volumes: {
+    id: string;
+    name: string;
+    mount?: string;
+    total: number;
+    used: number;
+    free: number;
+    usage: number;
+    source: 'library' | 'arr' | 'host';
+    libraries?: string[];
+  }[];
+  /** Library folders StreamForge can't see (not mounted into the container). */
+  unmounted: { library: string; path: string }[];
 }
 
 export interface StorageForecast {

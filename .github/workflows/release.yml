@@ -126,6 +126,10 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
           build-args: VERSION=${{ steps.vars.outputs.version }}
+          # A TMDB key for Discover out of the box, like Seerr's. Optional: without the secret, admins add their own.
+          secrets: |
+            tmdb_key=${{ secrets.TMDB_API_KEY }}
+          no-cache-filters: tmdbkey
           provenance: mode=max
           sbom: true
           cache-from: type=gha

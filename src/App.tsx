@@ -1,10 +1,10 @@
 import { Suspense } from 'react';
 import { lazyPage } from '@/lib/lazyPage';
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, useRouteError } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
 import { AnimatePresence } from 'motion/react';
 import { Lock } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { useCanSee, useSetupState } from '@/hooks/queries';
+import { useCanSee, useServiceConfig, useSetupState } from '@/hooks/queries';
 import type { Area } from '@/lib/types';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/States';
@@ -30,13 +30,17 @@ const System = lazyPage(() => import('@/pages/System'));
 const Stats = lazyPage(() => import('@/pages/Stats'));
 const LibraryHealth = lazyPage(() => import('@/pages/LibraryHealth'));
 const History = lazyPage(() => import('@/pages/History'));
-const Rules = lazyPage(() => import('@/pages/Rules'));
+const Configure = lazyPage(() => import('@/pages/Configure'));
+const Discover = lazyPage(() => import('@/pages/Discover'));
+const Invite = lazyPage(() => import('@/pages/Invite'));
+const Issues = lazyPage(() => import('@/pages/Issues'));
+const Collection = lazyPage(() => import('@/pages/People').then((m) => ({ default: m.CollectionPage })));
+const Person = lazyPage(() => import('@/pages/People').then((m) => ({ default: m.PersonPage })));
 const Digest = lazyPage(() => import('@/pages/Digest'));
 const Media = lazyPage(() => import('@/pages/MediaDetails').then((m) => ({ default: m.MediaPage })));
 const JellyfinMedia = lazyPage(() => import('@/pages/MediaDetails').then((m) => ({ default: m.JellyfinMediaPage })));
 const Me = lazyPage(() => import('@/pages/Me'));
 const Downloads = lazyPage(() => import('@/pages/Downloads'));
-const Audit = lazyPage(() => import('@/pages/Audit'));
 const Diagnose = lazyPage(() => import('@/pages/Diagnose'));
 const Settings = lazyPage(() => import('@/pages/Settings'));
 const SetupApps = lazyPage(() => import('@/pages/SetupApps'));
@@ -51,11 +55,18 @@ function Splash() {
   );
 }
 
+/** Pages a StreamForge account (requests only) can open. */
+const LOCAL_PAGES = /^\/(discover|me|issues|media\/(movie|tv)\/\d+|collection\/\d+|person\/\d+)\/?$/;
+
 function Protected() {
   const { status, user } = useAuth();
   const setup = useSetupState(status === 'authenticated' && !!user?.isAdmin);
+  const { pathname } = useLocation();
+  const discover = useServiceConfig().data?.discover;
   if (status === 'loading') return <Splash />;
   if (status === 'anonymous') return <Navigate to="/login" replace />;
+  // StreamForge accounts start on Discover (or their own page) and stay on what they can use.
+  if (user?.local && !LOCAL_PAGES.test(pathname)) return <Navigate to={discover === false ? '/me' : '/discover'} replace />;
   // First run, step 2: the first admin connects their apps before the dashboard.
   if (user?.isAdmin && setup.data?.appsDone === false) return <Navigate to="/setup" replace />;
   return <AppShell />;
@@ -122,6 +133,16 @@ function RouteError() {
 const router = createBrowserRouter([
   { element: <PublicOnly />, children: [{ path: '/login', element: <Login /> }] },
   { path: '/setup', element: <SetupRoute />, errorElement: <RouteError /> },
+  // Invite and password reset links work whether or not someone is signed in.
+  {
+    path: '/invite/:token',
+    element: (
+      <Suspense fallback={<Splash />}>
+        <Invite />
+      </Suspense>
+    ),
+    errorElement: <RouteError />,
+  },
   {
     element: <Protected />,
     errorElement: <RouteError />,
@@ -134,13 +155,19 @@ const router = createBrowserRouter([
       { path: '/library', element: page(<LibraryHealth />, 'library') },
       { path: '/settings', element: page(<Settings />) },
       { path: '/settings/:section', element: page(<Settings />) },
-      { path: '/audit', element: page(<Audit />) },
+      { path: '/settings/:section/:item', element: page(<Settings />) },
+      { path: '/audit', element: <Navigate to="/settings/audit" replace /> },
       { path: '/now-playing/buffering', element: page(<Diagnose />) },
       { path: '/me', element: page(<Me />) },
       { path: '/media/jellyfin/:id', element: page(<JellyfinMedia />) },
       { path: '/media/:type/:id', element: page(<Media />) },
       { path: '/digest', element: page(<Digest />) },
-      { path: '/rules', element: page(<Rules />) },
+      { path: '/rules', element: <Navigate to="/settings/rules" replace /> },
+      { path: '/configure', element: page(<Configure />) },
+      { path: '/discover', element: page(<Discover />) },
+      { path: '/issues', element: page(<Issues />) },
+      { path: '/collection/:id', element: page(<Collection />) },
+      { path: '/person/:id', element: page(<Person />) },
       { path: '/downloads', element: page(<Downloads />, 'downloads') },
       { path: '/jellyfin', element: page(<MediaServer type="jellyfin" />, 'jellyfin') },
       { path: '/emby', element: page(<MediaServer type="emby" />, 'jellyfin') },

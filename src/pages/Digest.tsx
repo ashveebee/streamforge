@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useDigest, useDigestSettings, useSaveDigest, useSendDigest } from '@/hooks/useServices';
 import { bytes, duration, relative, weekdays } from '@/lib/format';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { WatchTabs } from '@/components/layout/WatchTabs';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { FadeImage } from '@/components/ui/Image';
@@ -62,6 +63,7 @@ export default function DigestPage() {
   return (
     <>
       <PageHeader eyebrow={t('nav.thisWeek')} title={t('palette.pages.weeklyDigest')} description={t('watch.digest.description')} />
+      <WatchTabs />
       <QueryState query={q} skeleton={<PageLoader label={t('watch.digest.loading')} hint={t('watch.digest.loadingHint')} />}>
         {(d) => {
           const nothing = !d.added.movies.length && !d.added.shows.length && !d.added.other.length;

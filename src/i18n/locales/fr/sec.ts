@@ -182,6 +182,8 @@ const sec: Messages['sec'] = {
       import_failed: 'Import échoué ou abandonné',
       download_removed: 'Téléchargement bloqué retiré',
       request_pending: 'Nouvelle demande à approuver',
+      request_available: 'Une demande est prête à regarder',
+      issue_reported: 'Problème signalé',
       playback_alert: 'Alertes de transcodage et de bande passante',
       weekly_digest: 'Résumé de la semaine',
       update_available: 'Mise à jour de StreamForge disponible',

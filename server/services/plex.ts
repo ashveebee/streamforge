@@ -949,3 +949,9 @@ export async function seasonWatch(srv: JfServerTarget, showKey: string, season: 
   }
   return out;
 }
+
+/** Library folders, as Plex sees them (for measuring their disks). */
+export async function libraryFolders(srv: JfServerTarget) {
+  const res = await plex<Container<{ Directory?: PlexSection[] }>>(srv, '/library/sections');
+  return (res.MediaContainer.Directory ?? []).flatMap((d) => (d.Location ?? []).map((l) => ({ library: d.title, path: l.path })));
+}
