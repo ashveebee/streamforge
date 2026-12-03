@@ -6,24 +6,25 @@ import { emit } from '../notify.js';
 import { nzbget } from './nzbget.js';
 import { qbittorrent } from './qbittorrent.js';
 import { sabnzbd } from './sabnzbd.js';
-import { transmission } from './transmission.js';
+import { biglybt, transmission } from './transmission.js';
 import { CLIENT_TYPES, type ClientAdapter, type ClientConfig, type ClientItem, type ClientSnapshot, type ClientType, type ItemAction } from './types.js';
 
 export { CLIENT_TYPES, type ClientType, type ItemAction };
 
 /*
- * Download clients (qBittorrent, Transmission, SABnzbd, NZBGet). Sampled
+ * Download clients (qBittorrent, Transmission, BiglyBT, SABnzbd, NZBGet). Sampled
  * every CLIENT_SAMPLE_INTERVAL_SECONDS (5 by default) while any is set up, which gives real transfer speeds,
  * per-download progress and a short speed history. Passwords and API keys
  * stay on the server.
  */
 
-export const CLIENT_NAMES: Record<ClientType, string> = { qbittorrent: 'qBittorrent', transmission: 'Transmission', sabnzbd: 'SABnzbd', nzbget: 'NZBGet' };
-const FACTORIES: Record<ClientType, (c: ClientConfig) => ClientAdapter> = { qbittorrent, transmission, sabnzbd, nzbget };
+export const CLIENT_NAMES: Record<ClientType, string> = { qbittorrent: 'qBittorrent', transmission: 'Transmission', biglybt: 'BiglyBT', sabnzbd: 'SABnzbd', nzbget: 'NZBGet' };
+const FACTORIES: Record<ClientType, (c: ClientConfig) => ClientAdapter> = { qbittorrent, transmission, biglybt, sabnzbd, nzbget };
 /** Which credential fields each type uses. */
 export const CLIENT_FIELDS: Record<ClientType, ('username' | 'password' | 'apiKey')[]> = {
   qbittorrent: ['username', 'password', 'apiKey'],
   transmission: ['username', 'password'],
+  biglybt: ['username', 'password'],
   sabnzbd: ['apiKey'],
   nzbget: ['username', 'password'],
 };

@@ -28,7 +28,7 @@ import {
 } from '@/components/configure/OtherEditors';
 import { useT } from '@/i18n';
 
-const CLIENT_NAMES: Record<string, string> = { qbittorrent: 'qBittorrent', transmission: 'Transmission', sabnzbd: 'SABnzbd', nzbget: 'NZBGet' };
+const CLIENT_NAMES: Record<string, string> = { qbittorrent: 'qBittorrent', transmission: 'Transmission', biglybt: 'BiglyBT', sabnzbd: 'SABnzbd', nzbget: 'NZBGet' };
 
 function TargetIcon({ target, size = 28 }: { target: ConfigTarget; size?: number }) {
   if (target.app in SERVICES || target.app in MEDIA_SERVERS) return <ServiceIcon id={target.app as IconId} size={size} className="rounded-lg" />;
