@@ -1733,6 +1733,7 @@ app.get('/api/settings/clients', json(() => ({
   types: [
     { id: 'qbittorrent', name: 'qBittorrent', fields: ['username', 'password', 'apiKey'] },
     { id: 'transmission', name: 'Transmission', fields: ['username', 'password'] },
+    { id: 'biglybt', name: 'BiglyBT', fields: ['username', 'password'] },
     { id: 'sabnzbd', name: 'SABnzbd', fields: ['apiKey'] },
     { id: 'nzbget', name: 'NZBGet', fields: ['username', 'password'] },
   ],

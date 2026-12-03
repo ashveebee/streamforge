@@ -1,7 +1,10 @@
 import { buildUrl, requestRaw, UpstreamError } from '../../lib/http.js';
 import type { ClientAdapter, ClientConfig, ItemState, ScheduleDays } from './types.js';
 
-/* Transmission RPC. Handles the X-Transmission-Session-Id handshake. */
+/*
+ * Transmission RPC. Handles the X-Transmission-Session-Id handshake.
+ * BiglyBT's Web Remote plugin speaks the same protocol, so it shares this adapter.
+ */
 
 const STATUS: Record<number, ItemState> = { 0: 'paused', 1: 'checking', 2: 'checking', 3: 'queued', 4: 'downloading', 5: 'queued', 6: 'seeding' };
 
@@ -59,7 +62,24 @@ interface TrSession {
   'idle-seeding-limit'?: number;
 }
 
-export function transmission(c: ClientConfig): ClientAdapter {
+interface RpcOptions {
+  /** Name used in errors and logs. */
+  service: string;
+  /** Whether the client supports Transmission's saved speed and seeding settings. */
+  settings: boolean;
+}
+
+export const transmission = (c: ClientConfig) => transmissionRpc(c, { service: 'transmission', settings: true });
+
+/*
+ * BiglyBT through its Web Remote plugin (xmwebui), which serves Transmission RPC
+ * at /transmission/rpc. It doesn't implement the alternative-speed schedule or
+ * idle seeding limits, so only the Downloads page controls are offered.
+ */
+export const biglybt = (c: ClientConfig) => transmissionRpc(c, { service: 'biglybt', settings: false });
+
+function transmissionRpc(c: ClientConfig, opts: RpcOptions): ClientAdapter {
+  const { service } = opts;
   let session = '';
   const url = buildUrl(c.url, c.url.includes('/transmission') ? '' : '/transmission/rpc').replace(/\/$/, '');
   const auth: Record<string, string> = c.username ? { Authorization: `Basic ${Buffer.from(`${c.username}:${c.password ?? ''}`).toString('base64')}` } : {};
@@ -67,7 +87,7 @@ export function transmission(c: ClientConfig): ClientAdapter {
   async function rpc<T>(method: string, args: Record<string, unknown> = {}, retry = true): Promise<T> {
     const res = await requestRaw(url, {
       method: 'POST',
-      service: 'transmission',
+      service,
       headers: { ...auth, 'X-Transmission-Session-Id': session, 'Content-Type': 'application/json' },
       rawBody: JSON.stringify({ method, arguments: args }),
     });
@@ -75,10 +95,10 @@ export function transmission(c: ClientConfig): ClientAdapter {
       session = res.headers.get('x-transmission-session-id') ?? '';
       return rpc(method, args, false);
     }
-    if (res.status === 401) throw new UpstreamError('Unauthorised — check the username and password', 401, 'transmission');
-    if (!res.ok) throw new UpstreamError(`HTTP ${res.status}`, res.status, 'transmission');
+    if (res.status === 401) throw new UpstreamError('Unauthorised — check the username and password', 401, service);
+    if (!res.ok) throw new UpstreamError(`HTTP ${res.status}`, res.status, service);
     const body = (await res.json()) as { result: string; arguments: T };
-    if (body.result !== 'success') throw new UpstreamError(body.result, undefined, 'transmission');
+    if (body.result !== 'success') throw new UpstreamError(body.result, undefined, service);
     return body.arguments;
   }
 
@@ -130,7 +150,7 @@ export function transmission(c: ClientConfig): ClientAdapter {
       else if (action === 'resume') await rpc('torrent-start', { ids: ids(id) });
       else await rpc('torrent-remove', { ids: ids(id), 'delete-local-data': action === 'remove-data' });
     },
-    settings: {
+    settings: opts.settings ? {
       speed: {
         async get() {
           const s = await rpc<TrSession>('session-get');
@@ -184,7 +204,7 @@ export function transmission(c: ClientConfig): ClientAdapter {
           });
         },
       },
-    },
+    } : undefined,
     async setLimits(down, up) {
       await rpc('session-set', {
         'speed-limit-down-enabled': down > 0,

@@ -261,7 +261,7 @@ const es: Core = {
       storage: { label: 'Almacenamiento', description: 'Estado y capacidad de los discos.' },
       downloads: {
         label: 'Clientes de descarga',
-        description: 'qBittorrent, Transmission, SABnzbd y NZBGet, para ver velocidades reales y la página de Descargas.',
+        description: 'qBittorrent, Transmission, BiglyBT, SABnzbd y NZBGet, para ver velocidades reales y la página de Descargas.',
       },
       notifications: { label: 'Notificaciones', description: 'Adónde van las alertas y qué eventos recibe cada canal.' },
       access: { label: 'Acceso', description: 'Quién puede iniciar sesión, qué ven los miembros e inicio de sesión único.' },
@@ -279,7 +279,7 @@ const es: Core = {
     },
     siloRequests:
       'Las solicitudes propias de Silo están activadas, así que StreamForge las usa para la página de Solicitudes, los botones Solicitar y las aprobaciones en lugar de Seerr. Cada solicitud se hace en nombre de cada persona. Silo envía las aprobadas a los servidores de solicitudes configurados en Silo (Admin → Requests → Settings → Servers), como los complementos comunitarios de Sonarr y Radarr o de Seerr.',
-    downloadClientsHint: 'qBittorrent, Transmission, SABnzbd y NZBGet tienen su propia pestaña.',
+    downloadClientsHint: 'qBittorrent, Transmission, BiglyBT, SABnzbd y NZBGet tienen su propia pestaña.',
     configure: 'Configurar',
     configureApp: 'Configurar {name}',
     back: 'Volver',
