@@ -570,13 +570,19 @@ authRouter.post('/silo/setup', setupLimiter, async (req, res) => {
       res.status(403).json({ error: 'forbidden', message: 'Sign in with a Silo admin account to set StreamForge up.' });
       return;
     }
+    const name = typeof info.meta?.server === 'string' ? info.meta.server : 'Silo';
+    const serverId = await silo.identity(url);
+    // Every check that can stop setup runs before the key exists, so a failed
+    // or raced setup doesn't leave an unused admin key behind in Silo.
+    if (mediaReady()) {
+      res.status(409).json({ error: 'already_configured', message: 'A media server is already set up.' });
+      return;
+    }
     const apiKey = await silo.createApiKey(url, auth.accessToken);
     if (mediaReady()) {
       res.status(409).json({ error: 'already_configured', message: 'A media server is already set up.' });
       return;
     }
-    const name = typeof info.meta?.server === 'string' ? info.meta.server : 'Silo';
-    const serverId = await silo.identity(url);
     const existing = describeServers().find((s) => s.type === 'silo' && s.url === url);
     const srv = existing ? updateServer(existing.id, { apiKey, serverId, enabled: true })! : addServer({ type: 'silo', name, url, apiKey, serverId });
     setMainServer('silo', srv.id);
