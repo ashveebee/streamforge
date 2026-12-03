@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.4.0](https://github.com/ashveebee/streamforge/compare/v2.3.4...v2.4.0) (2026-12-03)
+
+
+### Features
+
+* **discover:** picks from your watch history and hiding titles you already have ([96007f9](https://github.com/ashveebee/streamforge/commit/96007f96114ec6f000546fec99d3297e18ed2cce))
+* **discover:** picks from your watch history and hiding titles you already have ([be319dc](https://github.com/ashveebee/streamforge/commit/be319dc454890212b7c32fa07b8f657b99e22753))
+* **downloads:** add BiglyBT as a download client ([9ab07c9](https://github.com/ashveebee/streamforge/commit/9ab07c90d9aea6e2a5531a0e98641455747d9ca1))
+* **downloads:** add BiglyBT as a download client ([207e33f](https://github.com/ashveebee/streamforge/commit/207e33f20a56f66f92567f9497b4d47fd490409c))
+
+
+### Documentation
+
+* **site:** add a StreamForge Requests page to the website ([2eb3659](https://github.com/ashveebee/streamforge/commit/2eb365981d44281da1f508100d5c153cb766e8c1))
+
 ## [2.3.4](https://github.com/ashveebee/streamforge/compare/v2.3.3...v2.3.4) (2026-12-02)
 
 
