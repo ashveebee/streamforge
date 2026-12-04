@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.5.0](https://github.com/ashveebee/streamforge/compare/v2.4.0...v2.5.0) (2026-12-04)
+
+
+### Features
+
+* **silo:** ask for the primary profile's PIN during setup ([3f8a283](https://github.com/ashveebee/streamforge/commit/3f8a283212599d1ad837d245dff5547642aedc95))
+* **silo:** ask for the primary profile's PIN during setup ([e0fe649](https://github.com/ashveebee/streamforge/commit/e0fe6493cefca678c55baa3ede549a9ff3f95bec))
+
+
+### Bug Fixes
+
+* **silo:** tighten setup's API key error handling and profile lookup ([be324af](https://github.com/ashveebee/streamforge/commit/be324afe1ce5a778aa45a162d9bf86a9229ccf46))
+
 ## [2.4.0](https://github.com/ashveebee/streamforge/compare/v2.3.4...v2.4.0) (2026-12-03)
 
 
