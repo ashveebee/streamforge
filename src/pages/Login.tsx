@@ -265,27 +265,116 @@ function EmbySetup({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** First run, Silo: the server's address and an admin's sign-in, in one step. */
+type SiloSetupReply = { user: AppUser } | { pinRequired: true; setupId: string; profileName?: string };
+
+/**
+ * First run, Silo: the server's address and an admin's sign-in, then, when
+ * their primary profile has a PIN, that PIN. The PIN goes to StreamForge's
+ * server for one check with Silo and is never stored; the browser forgets it
+ * as soon as it's sent.
+ */
 function SiloSetup({ onBack }: { onBack: () => void }) {
   const { signedIn } = useAuth();
   const t = useT();
   const [url, setUrl] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [pinStep, setPinStep] = useState<{ setupId: string; profileName?: string }>();
+  const [pin, setPin] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+
+  function handle(r: SiloSetupReply) {
+    if ('user' in r) {
+      signedIn(r.user);
+      return;
+    }
+    setPassword('');
+    setPinStep({ setupId: r.setupId, profileName: r.profileName });
+    setBusy(false);
+  }
+
+  function failed(err: unknown) {
+    setBusy(false);
+    if (!(err instanceof ApiError)) return setError(t('login.couldNotConnect', { server: 'Silo' }));
+    const body = err.body as { setupId?: string; profileName?: string } | undefined;
+    if (err.code === 'pin_required' && body?.setupId) {
+      // The PIN proof expired before the key was made: ask again.
+      setPinStep({ setupId: body.setupId, profileName: body.profileName });
+      return setError(t('login.silo.pinAgain'));
+    }
+    if (err.code === 'setup_expired') {
+      setPinStep(undefined);
+      return setError(err.message);
+    }
+    if (err.code === 'pin_incorrect') return setError(t('login.silo.pinIncorrect'));
+    if (err.code === 'pin_locked') return setError(t('login.silo.pinLocked'));
+    setError(err.message);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(undefined);
     try {
-      const r = await api<{ user: AppUser }>('/auth/silo/setup', { method: 'POST', body: { url, username, password } });
-      signedIn(r.user);
+      handle(await api<SiloSetupReply>('/auth/silo/setup', { method: 'POST', body: { url, username, password } }));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('login.couldNotConnect', { server: 'Silo' }));
-      setBusy(false);
+      failed(err);
     }
+  }
+
+  async function submitPin(e: FormEvent) {
+    e.preventDefault();
+    if (!pinStep) return;
+    const value = pin;
+    setPin('');
+    setBusy(true);
+    setError(undefined);
+    try {
+      handle(await api<SiloSetupReply>('/auth/silo/setup/pin', { method: 'POST', body: { setupId: pinStep.setupId, pin: value } }));
+    } catch (err) {
+      failed(err);
+    }
+  }
+
+  function startOver() {
+    if (pinStep) void api('/auth/silo/setup/cancel', { method: 'POST', body: { setupId: pinStep.setupId } }).catch(() => undefined);
+    setPinStep(undefined);
+    setPin('');
+    setError(undefined);
+  }
+
+  const button = 'mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#8fb3d9] text-sm font-semibold text-black shadow-[0_12px_32px_-12px_rgb(143_179_217/0.8)] transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50';
+
+  if (pinStep) {
+    return (
+      <form onSubmit={submitPin} className="glass rounded-3xl p-6 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8)] sm:p-7">
+        <p className="mb-4 text-sm leading-relaxed text-ink-2">
+          {pinStep.profileName ? t('login.silo.pinIntroNamed', { profile: pinStep.profileName }) : t('login.silo.pinIntro')}
+        </p>
+        <Field
+          icon={KeyRound}
+          type="password"
+          inputMode="numeric"
+          autoComplete="off"
+          autoFocus
+          maxLength={72}
+          placeholder={t('login.silo.pin')}
+          aria-label={t('login.silo.pin')}
+          value={pin}
+          onChange={(e) => setPin(e.target.value)}
+          required
+        />
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <button type="submit" disabled={busy || !pin} className={button}>
+          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <>{t('login.silo.unlock')} <ArrowRight className="size-4" /></>}
+        </button>
+        <p className="mt-3 text-center text-[11px] leading-relaxed text-ink-4">{t('login.silo.pinNote')}</p>
+        <button type="button" onClick={startOver} className="mt-2 w-full text-center text-xs text-ink-4 hover:text-ink-2">
+          {t('login.differentAccount')}
+        </button>
+      </form>
+    );
   }
 
   return (
@@ -299,11 +388,7 @@ function SiloSetup({ onBack }: { onBack: () => void }) {
         <Field icon={Lock} type="password" placeholder={t('common.password')} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
-      <button
-        type="submit"
-        disabled={busy || !url.trim() || !username.trim()}
-        className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#8fb3d9] text-sm font-semibold text-black shadow-[0_12px_32px_-12px_rgb(143_179_217/0.8)] transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50"
-      >
+      <button type="submit" disabled={busy || !url.trim() || !username.trim()} className={button}>
         {busy ? <LoaderCircle className="size-4 animate-spin" /> : <>{t('login.connectAndSignIn')} <ArrowRight className="size-4" /></>}
       </button>
       <p className="mt-3 text-center text-[11px] leading-relaxed text-ink-4">{t('login.silo.preRelease')}</p>

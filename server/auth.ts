@@ -19,6 +19,7 @@ import { addServer, describeServers, getStoredServer, updateServer } from './ser
 import * as plexAuth from './services/plexAuth.js';
 import * as plex from './services/plex.js';
 import * as silo from './services/silo.js';
+import * as siloSetup from './services/siloSetup.js';
 import { urlField } from './settingsRoutes.js';
 import { discoverServers } from './services/mediaDiscovery.js';
 import { acceptInvite, accountActive, account as localAccount, accountSettings, anyAccounts, changePassword, describeInvite, isAccountId, resetPassword, signIn as localSignIn } from './services/accounts.js';
@@ -564,33 +565,126 @@ authRouter.post('/silo/setup', setupLimiter, async (req, res) => {
     res.status(502).json({ error: 'upstream', message: `Could not reach Silo: ${(err as Error).message}` });
     return;
   }
+  const name = typeof info.meta?.server === 'string' ? info.meta.server : 'Silo';
+  let started;
   try {
-    const auth = await silo.login(url, username, password);
-    if (auth.user.role !== 'admin') {
-      res.status(403).json({ error: 'forbidden', message: 'Sign in with a Silo admin account to set StreamForge up.' });
-      return;
-    }
-    const apiKey = await silo.createApiKey(url, auth.accessToken);
+    started = await siloSetup.start(url, name, username, password);
+  } catch (err) {
+    siloSetupFailed(res, err);
+    return;
+  }
+  if (started.step === 'pin') {
+    // The primary profile has a PIN: the browser asks for it, then calls /silo/setup/pin.
+    res.json({ pinRequired: true, setupId: started.setupId, profileName: started.profileName });
+    return;
+  }
+  await finishSiloSetup(req, res, started.ctx);
+});
+
+/** Second step of Silo setup when the primary profile has a PIN. The PIN is checked once and never kept. */
+authRouter.post('/silo/setup/pin', setupLimiter, async (req, res) => {
+  const b = z
+    .object({ setupId: z.string().min(1).max(64), pin: z.string().min(1).max(72) })
+    .strict()
+    .safeParse(req.body ?? {});
+  if (!b.success) {
+    res.status(400).json({ error: 'bad_request', message: 'Enter the PIN' });
+    return;
+  }
+  if (mediaReady()) {
+    siloSetup.cancel(b.data.setupId);
+    res.status(409).json({ error: 'already_configured', message: 'A media server is already set up.' });
+    return;
+  }
+  let ctx;
+  try {
+    ctx = await siloSetup.submitPin(b.data.setupId, b.data.pin);
+  } catch (err) {
+    siloSetupFailed(res, err);
+    return;
+  }
+  await finishSiloSetup(req, res, ctx);
+});
+
+/** Forgets a Silo setup waiting on a PIN (the admin chose to start over). */
+authRouter.post('/silo/setup/cancel', (req, res) => {
+  const id = typeof req.body?.setupId === 'string' ? req.body.setupId : '';
+  if (id) siloSetup.cancel(id);
+  res.status(204).end();
+});
+
+/** One Silo setup at a time, so two submissions can't both create a key. */
+let siloSetupBusy = false;
+
+/**
+ * Creates StreamForge's API key as the verified primary profile, makes Silo
+ * the media server and signs the admin in. Every check runs before the key
+ * exists, and a key that can't be saved is revoked, so setup never leaves an
+ * unused key in Silo.
+ */
+async function finishSiloSetup(req: Request, res: Response, ctx: siloSetup.SetupContext) {
+  if (siloSetupBusy) {
+    siloSetup.abandon(ctx);
+    res.status(409).json({ error: 'setup_in_progress', message: 'Silo setup is already running. Wait a moment, then reload.' });
+    return;
+  }
+  siloSetupBusy = true;
+  let created: { key: string; id?: string } | undefined;
+  // The Silo session becomes the admin's StreamForge session, or is ended.
+  let keepSession = false;
+  try {
     if (mediaReady()) {
       res.status(409).json({ error: 'already_configured', message: 'A media server is already set up.' });
       return;
     }
-    const name = typeof info.meta?.server === 'string' ? info.meta.server : 'Silo';
-    const serverId = await silo.identity(url);
+    const serverId = await silo.identity(ctx.url);
+    if (mediaReady()) {
+      res.status(409).json({ error: 'already_configured', message: 'A media server is already set up.' });
+      return;
+    }
+    created = await siloSetup.createKey(ctx);
+    // Another media server (Plex, Emby) may have been set up while this ran.
+    if (mediaReady()) {
+      await siloSetup.revokeKey(ctx, created.id);
+      res.status(409).json({ error: 'already_configured', message: 'A media server is already set up.' });
+      return;
+    }
+    const apiKey = created.key;
+    const { url, name, auth } = ctx;
     const existing = describeServers().find((s) => s.type === 'silo' && s.url === url);
     const srv = existing ? updateServer(existing.id, { apiKey, serverId, enabled: true })! : addServer({ type: 'silo', name, url, apiKey, serverId });
     setMainServer('silo', srv.id);
+    created = undefined; // Saved: no longer ours to revoke.
     audit({ ip: req.ip }, `[settings] Silo server “${name}” (${url}) set as the media server during first-run setup`);
     // The person's Silo session stays server-side, for requests in their own name.
     const session = startSession(req, res, { userId: auth.user.id, userName: auth.user.username, isAdmin: true, token: auth.accessToken, serverToken: auth.refreshToken, deviceId: newDeviceId(), serverId, method: 'silo' });
+    keepSession = true;
     audit({ userId: session.userId, userName: session.userName, ip: req.ip }, '[auth] signed in with Silo');
     res.json({ user: publicUser(session) });
   } catch (err) {
-    const e = err as UpstreamError;
-    if (e.status === 401) res.status(401).json({ error: 'invalid_credentials', message: 'Invalid username or password' });
-    else res.status(502).json({ error: 'upstream', message: `Could not finish setting up Silo: ${e.message}` });
+    if (created) await siloSetup.revokeKey(ctx, created.id);
+    // Waiting on the PIN again keeps the session for that.
+    if (err instanceof siloSetup.PinRequiredAgain) keepSession = true;
+    siloSetupFailed(res, err);
+  } finally {
+    siloSetupBusy = false;
+    if (!keepSession) siloSetup.abandon(ctx);
   }
-});
+}
+
+function siloSetupFailed(res: Response, err: unknown) {
+  if (err instanceof siloSetup.PinRequiredAgain) {
+    res.status(409).json({ error: err.code, message: err.message, pinRequired: true, setupId: err.setupId, profileName: err.profileName });
+  } else if (err instanceof silo.SiloSetupError) {
+    if (err.retryAfter) res.set('Retry-After', String(err.retryAfter));
+    res.status(err.status).json({ error: err.code, message: err.message, ...(err.retryAfter ? { retryAfter: err.retryAfter } : {}) });
+  } else if (err instanceof UpstreamError && err.status === 401) {
+    // Only the sign-in itself reports a 401 (SiloProblemError never carries one).
+    res.status(401).json({ error: 'invalid_credentials', message: 'Invalid username or password' });
+  } else {
+    res.status(502).json({ error: 'upstream', message: `Could not finish setting up Silo: ${(err as Error).message}` });
+  }
+}
 
 /** Signs in to the Silo server with a username and password (from /login). */
 async function signInWithSilo(req: Request, res: Response, username: string, password: string) {

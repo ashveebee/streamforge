@@ -191,6 +191,14 @@ const fr: Core = {
       intro:
         'Où se trouve votre serveur Silo ? Utilisez son adresse web (port 8090 par défaut). Connectez-vous avec un compte administrateur Silo : StreamForge vérifie le serveur, crée sa propre clé API, et tous les autres se connectent avec leur compte Silo.',
       preRelease: 'Silo est en préversion ; StreamForge utilise son /api/v2.',
+      pin: 'Code PIN du profil',
+      pinIntro: 'Votre profil principal Silo a un code PIN. Saisissez-le pour que StreamForge crée sa clé API en tant que ce profil.',
+      pinIntroNamed: 'Votre profil principal Silo, « {profile} », a un code PIN. Saisissez-le pour que StreamForge crée sa clé API en tant que ce profil.',
+      unlock: 'Déverrouiller et terminer',
+      pinNote: 'Le code PIN est envoyé à votre serveur Silo pour une seule vérification. StreamForge ne le conserve jamais.',
+      pinIncorrect: 'Code PIN incorrect. Silo verrouille le profil 5 minutes après 5 essais erronés.',
+      pinLocked: 'Trop de codes PIN incorrects. Silo a verrouillé ce profil pendant quelques minutes. Réessayez ensuite.',
+      pinAgain: 'Silo a de nouveau besoin du code PIN pour terminer. Saisissez-le encore une fois.',
     },
     jellyfin: {
       intro:
