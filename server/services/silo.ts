@@ -242,12 +242,14 @@ export interface SiloSignIn {
   accessToken: string;
   /** Kept server-side so requests can be made in the person's own name. */
   refreshToken?: string;
+  /** Seconds the access token lasts, when Silo says. */
+  expiresIn?: number;
   user: { id: string; username: string; role: 'admin' | 'user' };
 }
 
 /** Signs a person in with their Silo username and password. */
 export async function login(url: string, username: string, password: string): Promise<SiloSignIn> {
-  const r = await requestJson<{ access_token: string; refresh_token?: string; user: SiloSignIn['user'] }>(buildUrl(base(url), '/api/v2/auth/login'), {
+  const r = await requestJson<{ access_token: string; refresh_token?: string; expires_in?: number; user: SiloSignIn['user'] }>(buildUrl(base(url), '/api/v2/auth/login'), {
     method: 'POST',
     headers: { 'X-Silo-Device-Id': 'streamforge-server', 'X-Silo-Device-Name': 'StreamForge', 'X-Silo-Device-Platform': 'server' },
     body: { username, password },
@@ -255,95 +257,197 @@ export async function login(url: string, username: string, password: string): Pr
   }).catch((err) => {
     throw err instanceof UpstreamError && (err.status === 401 || err.status === 400 || err.status === 422) ? new UpstreamError('Wrong Silo username or password', 401, 'jellyfin') : err;
   });
-  return { accessToken: r.access_token, refreshToken: r.refresh_token, user: r.user };
+  return { accessToken: r.access_token, refreshToken: r.refresh_token, expiresIn: r.expires_in, user: r.user };
 }
 
-/** A setup problem the admin has to fix in Silo; setup reports it as-is. */
+/* ------------------------------ First-run setup ------------------------------ */
+/*
+ * Setup creates StreamForge's admin API key with the admin's login session.
+ * Silo (docs/api-keys-api.md, "acting administrator") lets a login session do
+ * that only while it acts as the account's primary profile: X-Profile-Id names
+ * it, plus X-Profile-Token from POST /profiles/{id}/verify-pin when it has a
+ * PIN. Without the token Silo answers 403 profile_verification_required.
+ * Once made, the key is an account credential and needs no profile or PIN.
+ */
+
+/**
+ * A setup problem to show the admin as-is. `status` is the HTTP status setup
+ * answers with; `retryAfter` (seconds) comes with a PIN lockout.
+ */
 export class SiloSetupError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    readonly status = 400,
+    readonly retryAfter?: number,
   ) {
     super(message);
     this.name = 'SiloSetupError';
   }
 }
 
-const PIN_LOCKED = 'Your Silo primary profile has a PIN. Remove it for setup, then try again.';
-
-/** Whether an error code or message from Silo is about a profile PIN ("profile_pin_required", "PIN required"…). */
-const mentionsPin = (s: string) => /(^|[^a-z])pin([^a-z]|$)/i.test(s);
-
-/**
- * The profile setup creates the API key as: the one flagged primary, or else
- * the first without a PIN, as Silo makes admin calls as a profile and setup
- * can't supply a PIN. A PIN-locked choice is refused.
- */
-async function primaryProfile(url: string, accessToken: string) {
-  type Profile = { id: string; is_primary?: boolean; has_pin?: boolean };
-  const profiles: Profile[] = [];
-  const seen = new Set<string>();
-  let cursor: string | undefined;
-  try {
-    // Bounded: stops on a page that adds nothing, a cursor seen before, or 50 pages.
-    for (let pages = 0; pages < 50; pages++) {
-      const r = await requestJson<Page<Profile>>(buildUrl(base(url), '/api/v2/profiles', { cursor }), {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        service: 'jellyfin',
-        retryOn429: READ_RETRIES,
-      });
-      const items = r?.items ?? [];
-      profiles.push(...items);
-      cursor = r?.page?.has_more ? r.page.next_cursor : undefined;
-      if (!cursor || !items.length || seen.has(cursor) || profiles.length >= 5000) break;
-      seen.add(cursor);
-    }
-  } catch (err) {
-    // The sign-in just worked, so a 401 here isn't a bad password: drop the
-    // status so setup doesn't report it as one.
-    throw new UpstreamError(`Could not read your Silo profiles: ${(err as Error).message}`, undefined, 'jellyfin');
-  }
-  const profile = profiles.find((p) => p.is_primary) ?? profiles.find((p) => !p.has_pin) ?? profiles[0];
-  if (!profile) throw new SiloSetupError('no_profile', 'Your Silo account has no profiles. Create one in Silo, then try again.');
-  if (profile.has_pin) throw new SiloSetupError('profile_pin', PIN_LOCKED);
-  return profile.id;
+/** A Silo error reply: its status, problem identifier and safe detail. */
+export interface SiloProblem {
+  status: number;
+  /** The final segment of the problem `type` URI ("profile_verification_required"), or "". */
+  code: string;
+  detail: string;
+  retryAfter?: number;
 }
 
-/** Creates StreamForge's admin API key with an admin's session (setup). */
-export async function createApiKey(url: string, accessToken: string) {
-  const profile = await primaryProfile(url, accessToken);
-  // Read the reply ourselves: requestJson drops long error bodies, and the PIN
-  // check needs Silo's full error.
-  const res = await requestRaw(buildUrl(base(url), '/api/v2/admin/api-keys'), {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${accessToken}`, 'X-Profile-Id': profile },
-    // No scopes: an admin key, needed for sessions, history, scans and the catalog.
-    body: { label: 'StreamForge', scopes: [] },
-    service: 'jellyfin',
-  });
+/**
+ * Reads a failed reply. Silo's /api/v2 errors are RFC 9457 problem details:
+ * the last segment of `type` is the identifier to branch on, and `detail` is
+ * for people (docs/architecture/api-contract.md).
+ */
+async function problemOf(res: Response): Promise<SiloProblem> {
   const text = await res.text().catch(() => '');
-  let body: { key?: string; error?: unknown; code?: unknown; message?: unknown } | undefined;
+  let body: { type?: unknown; detail?: unknown; title?: unknown } | undefined;
   try {
     body = text ? JSON.parse(text) : undefined;
   } catch {
     body = undefined;
   }
-  if (!res.ok) {
-    const err = body?.error;
-    const nested = err && typeof err === 'object' ? (err as { code?: unknown; message?: unknown }) : undefined;
-    const code = [nested?.code, body?.code, typeof err === 'string' ? err : undefined].find((v): v is string => typeof v === 'string') ?? '';
-    const message = [nested?.message, body?.message].find((v): v is string => typeof v === 'string') ?? '';
-    if (res.status === 401 || res.status === 403) {
-      // In case the profile list doesn't flag the PIN, catch Silo refusing for one.
-      if (mentionsPin(code) || mentionsPin(message)) throw new SiloSetupError('profile_pin', PIN_LOCKED);
-      // The sign-in just worked, so this isn't a bad password either.
-      const why = (message || code || text).slice(0, 200);
-      throw new SiloSetupError('key_refused', `Silo refused to create StreamForge’s API key (HTTP ${res.status})${why ? `: ${why}` : ''}`);
-    }
-    throw new UpstreamError(`HTTP ${res.status} ${res.statusText}${message ? `: ${message.slice(0, 200)}` : ''}`.trim(), res.status, 'jellyfin');
+  const type = typeof body?.type === 'string' ? body.type : '';
+  const detail = typeof body?.detail === 'string' ? body.detail : typeof body?.title === 'string' ? body.title : '';
+  const ra = Number(res.headers.get('retry-after'));
+  return { status: res.status, code: type.split('/').filter(Boolean).pop() ?? '', detail: detail.slice(0, 200), retryAfter: Number.isFinite(ra) && ra > 0 ? Math.ceil(ra) : undefined };
+}
+
+/** Thrown for a failed Silo call during setup, carrying the problem. */
+export class SiloProblemError extends UpstreamError {
+  constructor(
+    readonly problem: SiloProblem,
+    what: string,
+  ) {
+    // No status on the UpstreamError: setup must never read a refusal here as
+    // a wrong password, since the sign-in already worked.
+    super(`${what} (HTTP ${problem.status}${problem.code ? ` ${problem.code}` : ''})${problem.detail ? `: ${problem.detail}` : ''}`, undefined, 'jellyfin');
+    this.name = 'SiloProblemError';
   }
-  if (!body?.key?.startsWith('sa_')) throw new UpstreamError('Silo didn’t return an API key', undefined, 'jellyfin');
-  return body.key;
+}
+
+/** Whether a problem means the access token must be refreshed (or the session is over). */
+export const isTokenProblem = (p: SiloProblem) => p.status === 401;
+
+export interface SiloSetupProfile {
+  id: string;
+  name: string;
+  hasPin: boolean;
+}
+
+/**
+ * The account's primary profile, the one Silo flags `is_primary`. The list
+ * is the whole household (the profile limit bounds it, so it isn't paged).
+ * Undefined when the account has no profiles, where Silo lets the login
+ * session act as the account without one. Profiles but none flagged primary
+ * is an error: setup doesn't guess.
+ */
+export async function primaryProfile(url: string, accessToken: string): Promise<SiloSetupProfile | undefined> {
+  type Profile = { id: string; name?: string; is_primary?: boolean; has_pin?: boolean };
+  const res = await requestRawWithRetry(buildUrl(base(url), '/api/v2/profiles'), { headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` }, service: 'jellyfin' });
+  if (!res.ok) throw new SiloProblemError(await problemOf(res), 'Could not read your Silo profiles');
+  const r = (await res.json().catch(() => undefined)) as { items?: Profile[] } | undefined;
+  const items = r?.items ?? [];
+  if (!items.length) return undefined;
+  const primary = items.find((p) => p.is_primary === true);
+  if (!primary) throw new SiloSetupError('no_primary_profile', 'Silo didn’t say which of your profiles is the primary one, so StreamForge can’t tell which to set up with. Check your profiles in Silo, then try again.');
+  return { id: primary.id, name: primary.name ?? '', hasPin: primary.has_pin === true };
+}
+
+/** GET with Silo's 429 retries (setup's reads are idempotent). */
+async function requestRawWithRetry(url: string, opts: Parameters<typeof requestRaw>[1] & object) {
+  let res = await requestRaw(url, opts);
+  for (let attempt = 0; res.status === 429 && attempt < READ_RETRIES; attempt++) {
+    const ra = Number(res.headers.get('retry-after'));
+    const wait = Number.isFinite(ra) && ra >= 0 ? ra * 1000 : 1000 * 2 ** attempt;
+    if (wait > 30_000) break;
+    await res.body?.cancel().catch(() => undefined);
+    await new Promise((r) => setTimeout(r, wait));
+    res = await requestRaw(url, opts);
+  }
+  return res;
+}
+
+export type PinCheck = { ok: true; token: string; expiresAt?: string } | { ok: false };
+
+/**
+ * Checks the profile's PIN once. Silo counts every check toward a lockout
+ * (five wrong PINs lock the profile for five minutes), so this is never
+ * retried, not even after a 429 or a timeout.
+ */
+export async function verifyProfilePin(url: string, accessToken: string, profileId: string, pin: string): Promise<PinCheck> {
+  const res = await requestRaw(buildUrl(base(url), `/api/v2/profiles/${encodeURIComponent(profileId)}/verify-pin`), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: { pin },
+    service: 'jellyfin',
+  });
+  if (!res.ok) throw new SiloProblemError(await problemOf(res), 'Silo could not check the PIN');
+  const r = (await res.json().catch(() => undefined)) as { valid?: boolean; profile_token?: string; expires_at?: string | null } | undefined;
+  if (r?.valid === true && typeof r.profile_token === 'string' && r.profile_token) return { ok: true, token: r.profile_token, expiresAt: r.expires_at ?? undefined };
+  if (r?.valid === true) throw new UpstreamError('Silo accepted the PIN but didn’t issue a profile token', undefined, 'jellyfin');
+  return { ok: false };
+}
+
+/** Exchanges a refresh token for a new access token (same login session). */
+export async function refreshSession(url: string, refreshToken: string) {
+  const res = await requestRaw(buildUrl(base(url), '/api/v2/auth/refresh'), { method: 'POST', body: { refresh_token: refreshToken }, service: 'jellyfin' });
+  if (!res.ok) throw new SiloProblemError(await problemOf(res), 'Your Silo session could not be renewed');
+  const r = (await res.json()) as { access_token: string; refresh_token?: string; expires_in?: number };
+  return { accessToken: r.access_token, refreshToken: r.refresh_token ?? refreshToken, expiresIn: r.expires_in };
+}
+
+/** Ends a login session setup no longer needs (best effort). */
+export async function logout(url: string, accessToken: string) {
+  await requestRaw(buildUrl(base(url), '/api/v2/auth/logout'), { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` }, service: 'jellyfin' })
+    .then((r) => r.body?.cancel())
+    .catch(() => undefined);
+}
+
+/** The profile setup acts as: its id, and its PIN proof when it has a PIN. */
+export interface ActingProfile {
+  id: string;
+  token?: string;
+}
+
+function setupHeaders(accessToken: string, profile?: ActingProfile): Record<string, string> {
+  return {
+    Authorization: `Bearer ${accessToken}`,
+    ...(profile ? { 'X-Profile-Id': profile.id } : {}),
+    ...(profile?.token ? { 'X-Profile-Token': profile.token } : {}),
+  };
+}
+
+/**
+ * Creates StreamForge's admin API key as the primary profile. Unscoped:
+ * Silo treats an empty `scopes` list as no allowlist (a key is scoped only
+ * when it lists at least one scope), which sessions, history, scans and the
+ * catalog need. Not retried: Silo says creation must not be repeated after
+ * an uncertain reply.
+ */
+export async function createApiKey(url: string, accessToken: string, profile?: ActingProfile) {
+  const res = await requestRaw(buildUrl(base(url), '/api/v2/admin/api-keys'), {
+    method: 'POST',
+    headers: setupHeaders(accessToken, profile),
+    body: { label: 'StreamForge', scopes: [] },
+    service: 'jellyfin',
+  });
+  if (!res.ok) throw new SiloProblemError(await problemOf(res), 'Silo refused to create StreamForge’s API key');
+  const r = (await res.json().catch(() => undefined)) as { id?: string | number; key?: string } | undefined;
+  if (!r?.key?.startsWith('sa_')) throw new UpstreamError('Silo didn’t return an API key', undefined, 'jellyfin');
+  return { key: r.key, id: r.id == null ? undefined : String(r.id) };
+}
+
+/** Revokes a key setup made and couldn't use, so a failed setup leaves none behind. */
+export async function revokeApiKey(url: string, accessToken: string, id: string, profile?: ActingProfile) {
+  const res = await requestRaw(buildUrl(base(url), `/api/v2/admin/api-keys/${encodeURIComponent(id)}`), {
+    method: 'DELETE',
+    // Deletion is conditional; "*" deliberately deletes the current key.
+    headers: { ...setupHeaders(accessToken, profile), 'If-Match': '*' },
+    service: 'jellyfin',
+  });
+  if (!res.ok && res.status !== 404) throw new SiloProblemError(await problemOf(res), 'Could not revoke the unused API key');
 }
 
 /** Whether a person's Silo account still exists and is enabled (session revalidation). */

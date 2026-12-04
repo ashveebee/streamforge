@@ -191,6 +191,14 @@ const ptBR: Core = {
       intro:
         'Onde está seu servidor Silo? Use o endereço web dele (porta 8090 por padrão). Entre com uma conta de administrador do Silo: o StreamForge verifica o servidor, cria a própria chave de API, e todos os outros entram com a conta Silo deles.',
       preRelease: 'O Silo está em pré-lançamento; o StreamForge usa a /api/v2 dele.',
+      pin: 'PIN do perfil',
+      pinIntro: 'Seu perfil principal do Silo tem um PIN. Digite-o para que o StreamForge crie a chave de API dele como esse perfil.',
+      pinIntroNamed: 'Seu perfil principal do Silo, “{profile}”, tem um PIN. Digite-o para que o StreamForge crie a chave de API dele como esse perfil.',
+      unlock: 'Desbloquear e concluir',
+      pinNote: 'O PIN vai para o seu servidor Silo para uma única verificação. O StreamForge nunca o guarda.',
+      pinIncorrect: 'PIN incorreto. O Silo bloqueia o perfil por 5 minutos após 5 tentativas erradas.',
+      pinLocked: 'Muitos PINs incorretos. O Silo bloqueou este perfil por alguns minutos. Tente de novo depois.',
+      pinAgain: 'O Silo precisa do PIN de novo para concluir. Digite-o mais uma vez.',
     },
     jellyfin: {
       intro:

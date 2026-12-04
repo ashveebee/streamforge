@@ -192,6 +192,14 @@ const en = {
       intro:
         'Where is your Silo server? Use its web address (port 8090 by default). Sign in with a Silo admin account: StreamForge checks the server, creates its own API key, and everyone else signs in with their Silo account.',
       preRelease: 'Silo is pre-release; StreamForge uses its /api/v2.',
+      pin: 'Profile PIN',
+      pinIntro: 'Your Silo primary profile has a PIN. Enter it so StreamForge can create its API key as that profile.',
+      pinIntroNamed: 'Your Silo primary profile, “{profile}”, has a PIN. Enter it so StreamForge can create its API key as that profile.',
+      unlock: 'Unlock and finish',
+      pinNote: 'The PIN goes to your Silo server for one check. StreamForge never stores it.',
+      pinIncorrect: 'Incorrect PIN. Silo locks the profile for 5 minutes after 5 wrong tries.',
+      pinLocked: 'Too many incorrect PINs. Silo has locked this profile for a few minutes. Try again then.',
+      pinAgain: 'Silo needs the PIN again to finish. Enter it once more.',
     },
     jellyfin: {
       intro: 'First, where is your Jellyfin server? StreamForge will check it’s reachable, then you can sign in with your Jellyfin admin account.',

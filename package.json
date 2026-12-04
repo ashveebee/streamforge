@@ -15,7 +15,8 @@
     "dev:server": "tsx watch --env-file-if-exists=.env server/index.ts",
     "demo": "concurrently -n demo,web -c yellow,cyan \"tsx watch scripts/demo-server.ts\" \"STREAMFORGE_API=http://localhost:4010 vite\"",
     "build": "npm run typecheck && vite build && tsc -p tsconfig.server.json",
-    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.scripts.json",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.scripts.json && tsc -p tsconfig.test.json",
+    "test": "tsx --test 'test/**/*.test.ts'",
     "start": "NODE_ENV=production node --disable-warning=ExperimentalWarning --env-file-if-exists=.env dist-server/index.js",
     "preview": "npm run build && npm start"
   },

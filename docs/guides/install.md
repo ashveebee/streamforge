@@ -109,6 +109,9 @@ needs to reach `plex.tv` (for sign-in) and your Plex server.
    (Silo's own port, not its Jellyfin-compatible 8096).
 3. Sign in with a **Silo admin** account. StreamForge creates its own admin
    API key on Silo for background features.
+4. If your Silo primary profile has a PIN, enter it when asked. StreamForge
+   uses it once to create the key and never stores it. See
+   [Connecting Silo](media-servers.md#connecting-silo).
 
 Silo is pre-release, and its API can still change before 1.0. StreamForge uses
 Silo's native `/api/v2`.
