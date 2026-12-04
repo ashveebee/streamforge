@@ -19,9 +19,12 @@ const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const unescapeXml = (s: string) =>
-  s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
-    e[0] === '#' ? String.fromCodePoint(e[1]?.toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENTITIES[e.toLowerCase()]!,
-  );
+  s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (whole, e: string) => {
+    if (e[0] !== '#') return ENTITIES[e.toLowerCase()]!;
+    const cp = e[1]?.toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+    // An out-of-range reference is kept as written rather than failing the whole response.
+    return cp <= 0x10ffff ? String.fromCodePoint(cp) : whole;
+  });
 
 function encodeValue(v: XmlRpcValue): string {
   if (v === null) return '<value><nil/></value>';
@@ -103,6 +106,13 @@ class Reader {
 }
 
 function readValue(r: Reader): XmlRpcValue {
+  r.skipSpace();
+  const first = r.peek();
+  // <value/> is an empty string.
+  if (first?.kind === 'empty' && first.name === 'value') {
+    r.next();
+    return '';
+  }
   r.open('value');
   // A <value> with only text is a string.
   let raw = '';

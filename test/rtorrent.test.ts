@@ -3,7 +3,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { decodeResponse, encodeCall, XmlRpcFault, type XmlRpcValue } from '../server/lib/xmlrpc.js';
-import { rpcUrl, rtorrent, rtorrentState } from '../server/services/clients/rtorrent.js';
+import { deletionPlan, rpcUrl, rtorrent, rtorrentState } from '../server/services/clients/rtorrent.js';
 import type { ClientConfig } from '../server/services/clients/types.js';
 
 /* ------------------------------ a mock rTorrent ----------------------------- */
@@ -34,6 +34,7 @@ interface Torrent {
   message: string;
   multi: number;
   dir: string;
+  files?: string[];
 }
 
 /* Parses our own requests with the decoder under test, by wrapping a methodCall as a response. */
@@ -108,9 +109,14 @@ function exec(method: string, params: XmlRpcValue[]): XmlRpcValue {
       assert.equal(params[0], '');
       assert.equal(params[1], 'main');
       const fields = params.slice(2) as string[];
-      if (fields.length === 1 && /^d\.(stop|start)=$/.test(fields[0]!)) {
-        for (const t of torrents) t.state = fields[0] === 'd.start=' ? 1 : 0;
-        return torrents.map(() => [0]);
+      if (fields.every((f) => /^d\.(stop|start|resume)=$/.test(f))) {
+        for (const t of torrents)
+          for (const f of fields) {
+            if (f === 'd.stop=') t.state = 0;
+            if (f === 'd.start=') t.state = 1;
+            if (f === 'd.resume=' && t.state) t.active = 1;
+          }
+        return torrents.map(() => fields.map(() => 0));
       }
       return torrents.map((t) => fields.map((f) => field(t, f)));
     }
@@ -137,7 +143,12 @@ function exec(method: string, params: XmlRpcValue[]): XmlRpcValue {
       return byHash().multi;
     case 'directory.default':
       return '/downloads';
-    case 'execute.throw':
+    case 'f.multicall': {
+      assert.deepEqual(params.slice(1), ['', 'f.path=']);
+      const t = byHash();
+      return (t.files ?? [t.name]).map((f) => [f]);
+    }
+    case 'execute.throw.bg':
       return 0;
     default:
       throw new XmlRpcFault(`Method '${method}' not defined`, -506);
@@ -194,6 +205,8 @@ describe('xmlrpc', () => {
   test('reads untyped values as strings and decodes entities', () => {
     assert.equal(decodeResponse('<methodResponse><params><param><value>caf&#233; &amp; co</value></param></params></methodResponse>'), 'café & co');
     assert.equal(decodeResponse('<methodResponse><params><param><value><string/></value></param></params></methodResponse>'), '');
+    assert.deepEqual(decodeResponse('<methodResponse><params><param><value><array><data><value/><value>x</value></data></array></value></param></params></methodResponse>'), ['', 'x']);
+    assert.equal(decodeResponse('<methodResponse><params><param><value>a&#xFFFFFFF;b</value></param></params></methodResponse>'), 'a&#xFFFFFFF;b');
   });
 
   test('throws faults', () => {
@@ -210,6 +223,12 @@ describe('rtorrent', () => {
     assert.equal(rpcUrl('http://host:8080'), 'http://host:8080/RPC2');
     assert.equal(rpcUrl('http://host/'), 'http://host/RPC2');
     assert.equal(rpcUrl('https://host/rutorrent/plugins/rpc/rpc.php'), 'https://host/rutorrent/plugins/rpc/rpc.php');
+    assert.equal(rpcUrl('https://host/rpc'), 'https://host/rpc');
+  });
+
+  test('leads ruTorrent’s own page to its RPC plugin', () => {
+    for (const u of ['http://h/rutorrent', 'http://h/rutorrent/', 'http://h/ruTorrent/index.html', 'http://h/apps/rutorrent/'])
+      assert.match(rpcUrl(u), /\/(apps\/)?ru[tT]orrent\/plugins\/rpc\/rpc\.php$/);
   });
 
   test('maps states', () => {
@@ -220,7 +239,10 @@ describe('rtorrent', () => {
     assert.equal(s({ active: 0 }), 'paused');
     assert.equal(s({ state: 0, complete: 1 }), 'completed');
     assert.equal(s({ hashing: 1 }), 'checking');
-    assert.equal(s({ message: 'Storage error: [disk full]' }), 'error');
+    assert.equal(s({ active: 0, message: 'Storage error: [disk full]' }), 'error');
+    assert.equal(s({ state: 0, message: 'Storage error: [disk full]' }), 'error');
+    // A message left over on a torrent that's running again isn't a failure.
+    assert.equal(s({ complete: 1, message: 'Hash check on download completion found bad chunks' }), 'seeding');
     assert.equal(s({ downSpeed: 5, message: 'Tracker: [Timeout was reached]' }), 'downloading');
   });
 
@@ -282,6 +304,16 @@ describe('rtorrent', () => {
     assert.ok(torrents.every((t) => t.state === 1));
   });
 
+  test('resume all also resumes torrents paused in ruTorrent', async () => {
+    torrents[2]!.message = '';
+    for (const t of torrents) Object.assign(t, { state: 1, active: 0 });
+    const c = client();
+    assert.equal((await c.snapshot()).paused, true);
+    await c.setPaused(false);
+    assert.ok(torrents.every((t) => t.state === 1 && t.active === 1));
+    assert.equal((await c.snapshot()).paused, false);
+  });
+
   test('pauses and resumes one torrent, whether stopped or paused in ruTorrent', async () => {
     const c = client();
     await c.item('AAA', 'pause');
@@ -300,22 +332,40 @@ describe('rtorrent', () => {
     assert.ok(!calls.some((c) => c.method === 'execute.throw'));
   });
 
-  test('removes a torrent with its files', async () => {
+  test('removes a torrent with its files, in the background', async () => {
     await client().item('AAA', 'remove-data');
     await client().item('BBB', 'remove-data');
-    const rm = calls.filter((c) => c.method === 'execute.throw').map((c) => c.params);
+    const rm = calls.filter((c) => c.method === 'execute.throw.bg').map((c) => c.params);
     assert.deepEqual(rm, [
       ['', 'rm', '-rf', '--', '/downloads/Show.S01E01'],
-      ['', 'rm', '-rf', '--', '/downloads/movies/movie.mkv'],
+      ['', 'rm', '-f', '--', '/downloads/movies/movie.mkv'],
     ]);
     assert.deepEqual(torrents.map((t) => t.hash), ['CCC']);
   });
 
-  test('never deletes the download folder itself', async () => {
-    torrents[0]!.dir = '/downloads/';
-    await assert.rejects(client().item('AAA', 'remove-data'), /doesn’t look safe/);
-    assert.ok(!calls.some((c) => c.method === 'execute.throw'));
-    assert.ok(!torrents.some((t) => t.hash === 'AAA'));
+  test('deletes only its own files from a shared folder', async () => {
+    Object.assign(torrents[0]!, { dir: '/downloads/tv', files: ['Show.S01E01.mkv', 'Subs/en.srt'] });
+    await client().item('AAA', 'remove-data');
+    const rm = calls.filter((c) => c.method === 'execute.throw.bg').map((c) => c.params);
+    assert.deepEqual(rm, [['', 'rm', '-f', '--', '/downloads/tv/Show.S01E01.mkv', '/downloads/tv/Subs/en.srt']]);
+  });
+
+  test('leaves the torrent alone when its files can’t safely be deleted', async () => {
+    torrents[1]!.dir = '/';
+    await assert.rejects(client().item('BBB', 'remove-data'), /Nothing was removed: “\/movie\.mkv”/);
+    assert.ok(!calls.some((c) => c.method === 'execute.throw.bg' || c.method === 'd.erase' || c.method === 'd.stop'));
+    assert.ok(torrents.some((t) => t.hash === 'BBB'));
+  });
+
+  test('plans deletions safely', () => {
+    const base = { downloadDir: '/data', files: [] as string[] };
+    assert.deepEqual(deletionPlan({ ...base, dir: '/data/Show', name: 'Show', multi: true }), { recursive: true, paths: ['/data/Show'] });
+    assert.deepEqual(deletionPlan({ ...base, dir: '/data/tv', name: 'Show', multi: true, files: ['a.mkv'] }), { recursive: false, paths: ['/data/tv/a.mkv'] });
+    assert.deepEqual(deletionPlan({ ...base, dir: '/data', name: 'Show', multi: true }), { unsafe: '/data' });
+    assert.deepEqual(deletionPlan({ ...base, dir: '/data/tv', name: 'Show', multi: true, files: ['../x'] }), { unsafe: '/data/tv/../x' });
+    assert.deepEqual(deletionPlan({ ...base, dir: '/data', name: 'movie.mkv', multi: false }), { recursive: false, paths: ['/data/movie.mkv'] });
+    assert.deepEqual(deletionPlan({ ...base, dir: '/', name: 'movie.mkv', multi: false }), { unsafe: '/movie.mkv' });
+    assert.deepEqual(deletionPlan({ ...base, dir: 'data', name: 'Show', multi: true }), { unsafe: 'data' });
   });
 
   test('sets global limits', async () => {

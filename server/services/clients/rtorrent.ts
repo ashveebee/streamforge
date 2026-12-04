@@ -5,8 +5,8 @@ import type { ClientAdapter, ClientConfig, ClientItem, ItemState } from './types
 /*
  * rTorrent over XML-RPC (rTorrent 0.9.6 or later). Reached either through the
  * web server that fronts rTorrent's SCGI socket (usually at /RPC2) or through
- * ruTorrent's RPC plugin (…/rutorrent/plugins/rpc/rpc.php). An address with no
- * path gets /RPC2. Signs in with HTTP basic auth when a username is given.
+ * ruTorrent's RPC plugin (…/rutorrent/plugins/rpc/rpc.php, which ruTorrent's own
+ * address also leads to). An address with no path gets /RPC2. Signs in with HTTP basic auth when a username is given.
  *
  * rTorrent has no global pause, so pausing the client stops every torrent.
  * Categories are ruTorrent labels (d.custom1).
@@ -35,8 +35,13 @@ const FIELDS = [
 
 type Row = [string, string, number, number, number, number, number, number, number, number, number, number, string, string, number, string, number];
 
-/* `d.message` also carries tracker replies, which are often passing (timeouts, retries), so those aren't treated as errors. */
-const isError = (message: string) => !!message && !/^Tracker:/i.test(message);
+/*
+ * `d.message` also carries tracker replies, which are often passing (timeouts,
+ * retries), and rTorrent can leave an old message in place once the problem is
+ * gone. A torrent is only failed when the message isn't a tracker one and
+ * rTorrent has stopped or paused it, which it does on a storage error.
+ */
+const failed = (r: { state: number; active: number; message: string }) => !!r.message && !/^Tracker:/i.test(r.message) && (!r.state || !r.active);
 
 /** ruTorrent stores labels URL-encoded. */
 function label(raw: string) {
@@ -50,7 +55,7 @@ function label(raw: string) {
 
 export function rtorrentState(r: { state: number; active: number; complete: number; hashing: number; downSpeed: number; message: string }): ItemState {
   if (r.hashing) return 'checking';
-  if (isError(r.message)) return 'error';
+  if (failed(r)) return 'error';
   if (!r.state || !r.active) return r.complete ? 'completed' : 'paused';
   if (r.complete) return 'seeding';
   return r.downSpeed > 0 ? 'downloading' : 'stalled';
@@ -73,15 +78,48 @@ export function toItem(row: Row): ClientItem {
     ratio: ratio / 1000,
     category: label(custom1),
     addedAt: added > 0 ? new Date(added * 1000).toISOString() : undefined,
-    error: isError(message) ? message : undefined,
+    error: failed({ state, active, message }) ? message : undefined,
   };
 }
 
-/** The XML-RPC endpoint: the address as given, or /RPC2 when it has no path. */
+/**
+ * The XML-RPC endpoint: /RPC2 when the address has no path, ruTorrent's RPC
+ * plugin when it's ruTorrent's own page, else the address as given.
+ */
 export function rpcUrl(url: string) {
   const u = new URL(url);
   if (u.pathname === '' || u.pathname === '/') u.pathname = '/RPC2';
+  else if (/\/rutorrent(\/|\/index\.html)?$/i.test(u.pathname)) u.pathname = u.pathname.replace(/(\/index\.html|\/)?$/i, '/plugins/rpc/rpc.php');
   return u.toString();
+}
+
+const trim = (p: string) => p.replace(/\/+$/, '');
+
+/** An absolute path, without `..`, at least two levels deep and not rTorrent's download folder itself. */
+export function safeToDelete(path: string, downloadDir: string) {
+  const parts = path.split('/').filter(Boolean);
+  return path.startsWith('/') && !parts.includes('..') && !parts.includes('.') && parts.length >= 2 && trim(path) !== trim(downloadDir);
+}
+
+/**
+ * What to delete for a torrent, worked out before anything is removed.
+ * A multi-file torrent in its own folder (named after the torrent) loses the
+ * whole folder; one whose files sit straight in a shared folder (ruTorrent's
+ * "don't add torrent's name to path") loses only its own files, so the
+ * folder and everything else in it stay.
+ */
+export function deletionPlan(t: { dir: string; name: string; multi: boolean; files: string[]; downloadDir: string }): { recursive: boolean; paths: string[] } | { unsafe: string } {
+  const dir = trim(t.dir);
+  if (!t.multi) {
+    const path = `${dir}/${t.name}`;
+    return t.name && !t.name.includes('/') && safeToDelete(path, t.downloadDir) ? { recursive: false, paths: [path] } : { unsafe: path };
+  }
+  const ownFolder = dir.split('/').at(-1) === t.name;
+  if (ownFolder) return safeToDelete(dir, t.downloadDir) ? { recursive: true, paths: [dir] } : { unsafe: dir };
+  if (!t.files.length) return { unsafe: dir };
+  const paths = t.files.map((f) => `${dir}/${f.replace(/^\/+/, '')}`);
+  const bad = paths.find((p) => !safeToDelete(p, t.downloadDir));
+  return bad ? { unsafe: bad } : { recursive: false, paths };
 }
 
 export function rtorrent(c: ClientConfig): ClientAdapter {
@@ -146,7 +184,8 @@ export function rtorrent(c: ClientConfig): ClientAdapter {
       };
     },
     async setPaused(paused) {
-      await call('d.multicall2', '', 'main', paused ? 'd.stop=' : 'd.start=');
+      // d.start alone leaves torrents paused in ruTorrent (started but inactive) paused; d.resume picks those up.
+      await call('d.multicall2', '', 'main', ...(paused ? ['d.stop='] : ['d.start=', 'd.resume=']));
     },
     async item(id, action) {
       if (action === 'pause') {
@@ -163,21 +202,30 @@ export function rtorrent(c: ClientConfig): ClientAdapter {
         await call('d.erase', id);
         return;
       }
-      // rTorrent can't delete files itself, so find where they are, remove the torrent, then delete them.
-      const [dir, name, multi, base] = await multicall([
+      // rTorrent can't delete files itself: work out what to delete first, and only remove the torrent once that's known to be safe.
+      const [dir, name, multi, base, files] = await multicall([
         { method: 'd.directory', params: [id] },
         { method: 'd.name', params: [id] },
         { method: 'd.is_multi_file', params: [id] },
         { method: 'directory.default', params: [] },
+        { method: 'f.multicall', params: [id, '', 'f.path='] },
       ]);
-      const path = Number(multi) ? String(dir) : `${String(dir).replace(/\/+$/, '')}/${String(name)}`;
-      const unsafe = !path.startsWith('/') || path.replace(/\/+$/, '') === String(base).replace(/\/+$/, '') || path.split('/').filter(Boolean).length < 2 || path.split('/').includes('..');
+      const plan = deletionPlan({
+        dir: String(dir),
+        name: String(name),
+        multi: !!Number(multi),
+        files: ((files as string[][]) ?? []).map((f) => String(f[0] ?? '')),
+        downloadDir: String(base),
+      });
+      if ('unsafe' in plan) throw new UpstreamError(`Nothing was removed: “${plan.unsafe}” doesn’t look safe to delete. Remove the torrent without its files instead.`, undefined, 'rtorrent');
       await call('d.stop', id).catch(() => undefined);
       await call('d.erase', id);
-      if (unsafe) throw new UpstreamError(`Removed the torrent but left its files: “${path}” doesn’t look safe to delete`, undefined, 'rtorrent');
-      await call('execute.throw', '', 'rm', '-rf', '--', path).catch((err: Error) => {
-        throw new UpstreamError(`Removed the torrent but couldn’t delete its files: ${err.message}`, undefined, 'rtorrent');
-      });
+      // In the background, so rTorrent keeps answering while a large download is deleted.
+      for (let i = 0; i < plan.paths.length; i += 100) {
+        await call('execute.throw.bg', '', 'rm', plan.recursive ? '-rf' : '-f', '--', ...plan.paths.slice(i, i + 100)).catch((err: Error) => {
+          throw new UpstreamError(`Removed the torrent but couldn’t delete its files: ${err.message}`, undefined, 'rtorrent');
+        });
+      }
     },
     async setLimits(down, up) {
       await call('throttle.global_down.max_rate.set', '', Math.max(0, Math.round(down)));

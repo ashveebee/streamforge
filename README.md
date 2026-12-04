@@ -529,7 +529,7 @@ immediately; no restart is needed. Skip any service you don't run.
 | qBittorrent | Your web UI username and password, or an API key on qBittorrent 5.2+ (Settings → Download clients) |
 | Transmission / NZBGet | Your web UI username and password (Settings → Download clients) |
 | BiglyBT | The username and password set in BiglyBT's Web Remote plugin, which must be installed and running (Settings → Download clients) |
-| rTorrent / ruTorrent | The XML-RPC address: usually `http://host/RPC2`, or ruTorrent's `http://host/rutorrent/plugins/rpc/rpc.php`, with its web server's username and password if it asks for one (Settings → Download clients) |
+| rTorrent / ruTorrent | The XML-RPC address: usually `http://host/RPC2`, or your ruTorrent address (its RPC plugin must be enabled), with its web server's username and password if it asks for one (Settings → Download clients) |
 | SABnzbd | Config → General → API Key (Settings → Download clients) |
 | Infinidisk | Your Infinidisk settings (optional if its status endpoint is public) |
 
