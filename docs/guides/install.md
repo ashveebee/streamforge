@@ -153,6 +153,7 @@ you don't use and they disappear from the sidebar.
 | qBittorrent | Your web UI username and password, or an API key on qBittorrent 5.2+ (**Settings → Download clients**). If qBittorrent's authentication bypass covers StreamForge's address, you can leave all three blank. |
 | Transmission, NZBGet | Your web UI username and password (**Settings → Download clients**) |
 | BiglyBT | Install the **Web Remote** plugin in BiglyBT (Tools → Plugins → Installation Wizard) and use the username and password set in its options. The address is the plugin's, usually port 9091 (**Settings → Download clients**). |
+| rTorrent, ruTorrent | The XML-RPC address: usually `http://host/RPC2` from the web server in front of rTorrent, or ruTorrent's `http://host/rutorrent/plugins/rpc/rpc.php` (enable the **RPC** plugin). An address with no path gets `/RPC2`. Add the web server's username and password if it asks for one (**Settings → Download clients**). |
 | SABnzbd | Config → General → API Key (**Settings → Download clients**) |
 | Infinidisk | Your Infinidisk settings (optional if its status endpoint is public) |
 

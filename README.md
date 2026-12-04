@@ -17,7 +17,7 @@
 A modern control centre for a **Jellyfin, Plex, Emby or Silo** media server and the
 services around it: **Sonarr, Radarr, Lidarr, Readarr, Bazarr, Prowlarr, Seerr,
 Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
-SABnzbd, NZBGet). Each install watches one media server, chosen on first run; then
+rTorrent, SABnzbd, NZBGet). Each install watches one media server, chosen on first run; then
 StreamForge finds your apps on the network so you only paste their keys.
 Using Plex, Emby or Silo? See [Plex, Emby and Silo households](#plex-emby-and-silo-households).
 
@@ -247,7 +247,7 @@ server.
 - **Member access.** Let non-admin Jellyfin users sign in and choose which
   pages they see. Access is enforced by the server, and every action stays
   admin-only.
-- **Download clients.** Connect qBittorrent, Transmission, BiglyBT, SABnzbd or NZBGet
+- **Download clients.** Connect qBittorrent, Transmission, BiglyBT, rTorrent, SABnzbd or NZBGet
   for real transfer speeds and a Downloads page listing everything in each
   client. Admins can pause and resume, remove (with or without files) and set
   speed limits.
@@ -529,6 +529,7 @@ immediately; no restart is needed. Skip any service you don't run.
 | qBittorrent | Your web UI username and password, or an API key on qBittorrent 5.2+ (Settings → Download clients) |
 | Transmission / NZBGet | Your web UI username and password (Settings → Download clients) |
 | BiglyBT | The username and password set in BiglyBT's Web Remote plugin, which must be installed and running (Settings → Download clients) |
+| rTorrent / ruTorrent | The XML-RPC address: usually `http://host/RPC2`, or ruTorrent's `http://host/rutorrent/plugins/rpc/rpc.php`, with its web server's username and password if it asks for one (Settings → Download clients) |
 | SABnzbd | Config → General → API Key (Settings → Download clients) |
 | Infinidisk | Your Infinidisk settings (optional if its status endpoint is public) |
 

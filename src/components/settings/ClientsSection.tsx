@@ -10,7 +10,7 @@ import { Switch } from '@/components/ui/Switch';
 import { ConfigureLink } from './ConfigureLink';
 import { t } from '@/i18n';
 
-const PORT: Record<ClientType, string> = { qbittorrent: '8080', transmission: '9091', biglybt: '9091', sabnzbd: '8080', nzbget: '6789' };
+const PORT: Record<ClientType, string> = { qbittorrent: '8080', transmission: '9091', biglybt: '9091', rtorrent: '8080', sabnzbd: '8080', nzbget: '6789' };
 
 function ClientRow({ c, types, onDone }: { c?: ClientSettingsView; types: { id: ClientType; name: string; fields: ('username' | 'password' | 'apiKey')[] }[]; onDone?: () => void }) {
   const blank = { type: c?.type ?? ('qbittorrent' as ClientType), name: c?.name ?? '', url: c?.url ?? '', username: c?.username ?? '', password: '', apiKey: '' };
@@ -97,7 +97,7 @@ function ClientRow({ c, types, onDone }: { c?: ClientSettingsView; types: { id: 
   );
 }
 
-/** qBittorrent, Transmission, BiglyBT, SABnzbd and NZBGet connections. */
+/** qBittorrent, Transmission, BiglyBT, rTorrent, SABnzbd and NZBGet connections. */
 export function ClientsSection() {
   const q = useClientSettings();
   const [adding, setAdding] = useState(false);
