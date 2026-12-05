@@ -116,18 +116,19 @@ switched on in Bazarr too.
 
 ## Download clients
 
-| | qBittorrent | Transmission | BiglyBT | SABnzbd | NZBGet |
-| --- | --- | --- | --- | --- | --- |
-| **Categories** and their save paths | ✓ | | | ✓ | |
-| **Speed limits**, alternative limits and their schedule | ✓ | ✓ | | | |
-| **Seeding limits**: ratio, time, what happens then | ✓ | ✓ | | | |
+| | qBittorrent | Transmission | BiglyBT | rTorrent | SABnzbd | NZBGet |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Categories** and their save paths | ✓ | | | | ✓ | |
+| **Speed limits**, alternative limits and their schedule | ✓ | ✓ | | | | |
+| **Seeding limits**: ratio, time, what happens then | ✓ | ✓ | | | | |
 
 Limits are in KiB/s, and 0 means no limit. Transmission’s time limit counts
 minutes without activity rather than minutes seeding, and it always stops the
 torrent; the form says which applies. NZBGet keeps its settings in one file
 that has to be rewritten as a whole, so StreamForge leaves it alone. BiglyBT is
 reached through its Web Remote plugin, which doesn't offer these settings; its
-downloads and current speed limits are still on the Downloads page.
+downloads and current speed limits are still on the Downloads page. rTorrent
+keeps its settings in `.rtorrent.rc`, so it's the same: use the Downloads page.
 
 To change a speed limit just for now, use the Downloads page; this page is
 for the client’s saved settings.

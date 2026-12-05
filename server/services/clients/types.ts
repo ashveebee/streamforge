@@ -1,4 +1,4 @@
-export const CLIENT_TYPES = ['qbittorrent', 'transmission', 'biglybt', 'sabnzbd', 'nzbget'] as const;
+export const CLIENT_TYPES = ['qbittorrent', 'transmission', 'biglybt', 'rtorrent', 'sabnzbd', 'nzbget'] as const;
 export type ClientType = (typeof CLIENT_TYPES)[number];
 
 export interface ClientConfig {
