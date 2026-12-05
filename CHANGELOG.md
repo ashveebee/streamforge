@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.6.0](https://github.com/ashveebee/streamforge/compare/v2.5.0...v2.6.0) (2026-12-05)
+
+
+### Features
+
+* **clients:** add rTorrent/ruTorrent download client ([a40a209](https://github.com/ashveebee/streamforge/commit/a40a209d1189ab4b9166b68fbd4b79c593fd4fa9))
+* **clients:** add rTorrent/ruTorrent download client ([f68993f](https://github.com/ashveebee/streamforge/commit/f68993f98fe6ce1f15704ae9846db77d38bf4c4b)), closes [#85](https://github.com/ashveebee/streamforge/issues/85)
+
+
+### Bug Fixes
+
+* **clients:** make rTorrent removal and resume safer ([169dbb8](https://github.com/ashveebee/streamforge/commit/169dbb89c26ea710623082689f9f73f51b4065a6))
+
 ## [2.5.0](https://github.com/ashveebee/streamforge/compare/v2.4.0...v2.5.0) (2026-12-04)
 
 
