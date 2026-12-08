@@ -978,6 +978,12 @@ export async function accountList(srv: JfServerTarget) {
   return (await accounts(srv)).filter((u) => u.enabled).map((u) => ({ id: u.id, name: u.username }));
 }
 
+/** One Silo account's standing now: undefined if it's gone or disabled. */
+export async function accountStanding(srv: JfServerTarget, id: string) {
+  const u = (await accounts(srv)).find((x) => x.id === id && x.enabled);
+  return u && { isAdmin: u.role === 'admin' || !!u.is_owner };
+}
+
 /**
  * Who has finished each episode of one season of a series, from Silo's
  * playback history (completed plays), keyed by episode number. Accounts are
@@ -1176,8 +1182,8 @@ export async function requestsOverview(srv: JfServerTarget) {
 }
 
 /** Pending requests, for new-request alerts. */
-export async function pendingRequests(srv: JfServerTarget, limit = 20) {
-  return listRequests(srv, { view: 'needs_approval', limit });
+export async function pendingRequests(srv: JfServerTarget) {
+  return listRequests(srv, { view: 'needs_approval', limit: 20 });
 }
 
 /** One person's requests (by their Silo user id), newest first. */

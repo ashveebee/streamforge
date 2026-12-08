@@ -46,18 +46,40 @@ function find(raw: string, now: number) {
 
 type Decide = (requestId: string, decision: PushDecision, by: string) => Promise<unknown>;
 
+/** Thrown by a decide function when the request was already decided: its buttons are spent for good. */
+export class RequestAlreadyDecided extends Error {
+  constructor() {
+    super('This request was already handled');
+    this.name = 'RequestAlreadyDecided';
+  }
+}
+
+/** Counts forgets per request, so a press in flight can tell one happened meanwhile. */
+const forgets = new Map<string, number>();
+
 /** A request was decided (anywhere): its buttons stop working. */
 export function forgetPushActions(requestId: string) {
+  forgets.set(requestId, (forgets.get(requestId) ?? 0) + 1);
+  if (forgets.size > 1000) forgets.delete(forgets.keys().next().value!);
   const before = tokens.length;
   tokens = tokens.filter((x) => x.requestId !== requestId);
   if (tokens.length !== before) persist();
 }
 
+/** Whether a failed decision means the request is settled (no point keeping its buttons). */
+const settled = (err: unknown) => {
+  if (err instanceof RequestAlreadyDecided) return true;
+  // 409: decided already (our own requests, Silo); 404: the request is gone.
+  const status = (err as { status?: unknown } | null)?.status;
+  return status === 409 || status === 404;
+};
+
 /**
  * Runs a button press. Throws with a message fit to show on the notification.
  * The request's tokens are taken before deciding, so a second press (on this
- * device or another) is refused rather than deciding twice; if deciding
- * fails they're put back for another try.
+ * device or another) is refused rather than deciding twice. If deciding
+ * fails they're put back for another try, unless the request turned out to
+ * be decided already, or was decided elsewhere while this press ran.
  */
 export async function runPushAction(raw: string, decision: PushDecision, decide: Decide, now = Date.now()) {
   if (!/^pa_[\w-]{20,64}$/.test(raw)) throw new Error('This button has expired');
@@ -66,11 +88,14 @@ export async function runPushAction(raw: string, decision: PushDecision, decide:
   const taken = tokens.filter((x) => x.requestId === t.requestId);
   tokens = tokens.filter((x) => x.requestId !== t.requestId);
   persist();
+  const forgotten = forgets.get(t.requestId);
   try {
     await decide(t.requestId, decision, t.by);
   } catch (err) {
-    tokens = [...tokens, ...taken];
-    persist();
+    if (!settled(err) && forgets.get(t.requestId) === forgotten) {
+      tokens = [...tokens, ...taken];
+      persist();
+    }
     throw err;
   }
   return { requestId: t.requestId, by: t.by };

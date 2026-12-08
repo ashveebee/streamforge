@@ -78,11 +78,22 @@ describe('rules that are in effect', () => {
     await runRule(r.id, true);
     await saveRule({ ...throttle({ enabled: false }), id: r.id });
     assert.equal(limits.down, 5000);
+    // Its match is forgotten, so switched back on it fires again.
+    assert.equal(rulesStatus().rules.find((x) => x.id === r.id)?.state.matched, false);
     const r2 = await saveRule(throttle());
     await runRule(r2.id, true);
     assert.equal(limits.down, 1000);
     await removeRule(r2.id);
     assert.equal(limits.down, 5000);
+    await removeRule(r.id);
+  });
+
+  test('edits wait for a check in progress, and checks wait for edits', async () => {
+    const r = await saveRule(throttle());
+    // Fire and edit at once: the edit runs after the firing and undoes it.
+    const [, saved] = await Promise.all([runRule(r.id, true), saveRule({ ...throttle({ window: { from: '01:00', to: '01:00', days: 'every' } }), id: r.id })]);
+    assert.deepEqual([limits.down, limits.downOn], [5000, true]);
+    assert.equal(active(saved.id), undefined);
     await removeRule(r.id);
   });
 

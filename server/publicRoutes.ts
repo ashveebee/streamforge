@@ -4,7 +4,7 @@ import { calendarFor } from './services/calendar.js';
 import { calendarOwner } from './services/calendarOwner.js';
 import { publicStatus } from './services/statusPage.js';
 import { findToken, touchToken } from './services/tokens.js';
-import { runPushAction } from './services/pushActions.js';
+import { RequestAlreadyDecided, runPushAction } from './services/pushActions.js';
 import { decideRequest, requestStillPending } from './services/seerr.js';
 import { audit } from './lib/audit.js';
 
@@ -61,7 +61,7 @@ publicRouter.post('/push-action', async (req, res) => {
   }
   try {
     const r = await runPushAction(b.token, action, async (id, d, by) => {
-      if (!(await requestStillPending(id))) throw new Error('This request was already handled');
+      if (!(await requestStillPending(id))) throw new RequestAlreadyDecided();
       await decideRequest(id, d, by);
     });
     audit({ userName: r.by, ip: req.ip }, `[requests] request #${r.requestId} ${action}d from a push notification`);

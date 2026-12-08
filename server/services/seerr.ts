@@ -182,12 +182,12 @@ export async function seerrOverview() {
 /**
  * Whether a request is still waiting for a decision. Push buttons check this
  * first, so an old notification can't overturn a decision made since. (Our
- * own requests refuse a second decision by themselves.)
+ * own requests, and Silo's, refuse a contrary second decision by themselves:
+ * Silo answers 409.)
  */
 export async function requestStillPending(id: string) {
   if ((await requestSource()) === 'streamforge') return true;
-  const si = await siloRequests();
-  if (si) return (await silo.pendingRequests(si, 500)).some((r) => String(r.id) === id);
+  if (await siloRequests()) return true;
   if (!/^[1-9][0-9]{0,9}$/.test(id)) return false;
   const r = await seerr()!.get<{ status?: number }>(`/api/v1/request/${id}`);
   // Seerr: 1 = pending approval.

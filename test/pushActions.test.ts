@@ -2,7 +2,7 @@ import './helpers/tmpData.js';
 import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
 import { pushBody } from '../server/services/notify.js';
-import { createActionToken, forgetPushActions, resetPushActions, runPushAction } from '../server/services/pushActions.js';
+import { createActionToken, forgetPushActions, RequestAlreadyDecided, resetPushActions, runPushAction } from '../server/services/pushActions.js';
 
 describe('push actions', () => {
   let calls: [string, string, string][];
@@ -44,6 +44,27 @@ describe('push actions', () => {
     forgetPushActions('11');
     await assert.rejects(runPushAction(a, 'approve', decide), /already handled/);
     assert.deepEqual(calls, []);
+  });
+
+  test('a request found already decided spends its buttons for good', async () => {
+    const a = createActionToken('13', 'Alex');
+    await assert.rejects(runPushAction(a, 'approve', async () => Promise.reject(new RequestAlreadyDecided())), /already handled/);
+    const b = createActionToken('14', 'Alex');
+    const conflict = Object.assign(new Error('That request is already declined.'), { status: 409 });
+    await assert.rejects(runPushAction(b, 'approve', async () => Promise.reject(conflict)), /already declined/);
+    await assert.rejects(runPushAction(a, 'approve', decide), /expired or the request was already handled/);
+    await assert.rejects(runPushAction(b, 'approve', decide), /expired or the request was already handled/);
+    assert.deepEqual(calls, []);
+  });
+
+  test('a failed press doesn’t bring back buttons spent elsewhere meanwhile', async () => {
+    const a = createActionToken('15', 'Alex');
+    const failing = async () => {
+      forgetPushActions('15');
+      throw new Error('Seerr is down');
+    };
+    await assert.rejects(runPushAction(a, 'approve', failing), /Seerr is down/);
+    await assert.rejects(runPushAction(a, 'approve', decide), /expired or the request was already handled/);
   });
 
   test('two presses at once decide only once', async () => {

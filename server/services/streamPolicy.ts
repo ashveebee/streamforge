@@ -118,8 +118,12 @@ export function evaluate(streams: StreamLike[], policies: StreamPolicy[], now: D
 interface Handled {
   at: number;
   messaged: boolean;
+  /** Message attempts so far: some clients never take one, so it's tried a few times, not all through the breach. */
+  messageTries: number;
   stopped: boolean;
 }
+
+const MESSAGE_TRIES = 3;
 
 export interface PolicyEvent {
   at: string;
@@ -171,16 +175,20 @@ export async function enforce(
     const base = { policy: p.name, user: v.user, title: titleOf(s), breach: v.breach };
     let h = handled.get(key);
     if (!h) {
-      h = { at: t, messaged: false, stopped: false };
+      h = { at: t, messaged: false, messageTries: 0, stopped: false };
       handled.set(key, h);
       emit('playback_alert', { title: `${v.user} is streaming ${BREACH_TEXT[v.breach]}`, message: `${p.name}: ${titleOf(s)} on ${s.device ?? s.client ?? 'a device'}`, url: '/now-playing' });
       record({ ...base, did: 'alerted' });
     }
-    // Each step counts only once the media server took it; a failed one is tried again on the next pass.
-    // The grace period runs from when the breach was first seen, so a failed message doesn't delay the stop.
-    if (p.action !== 'alert' && canMessage && !h.messaged && (await sent(() => control(v.sessionId, 'message', text)))) {
-      h.messaged = true;
-      record({ ...base, did: 'messaged' });
+    // Each step counts only once the media server took it; a failed one is tried again on the next pass
+    // (a message up to MESSAGE_TRIES times). The grace period runs from when the breach was first seen,
+    // so a failed message doesn't delay the stop.
+    if (p.action !== 'alert' && canMessage && !h.messaged && h.messageTries < MESSAGE_TRIES) {
+      h.messageTries++;
+      if (await sent(() => control(v.sessionId, 'message', text))) {
+        h.messaged = true;
+        record({ ...base, did: 'messaged' });
+      }
     }
     if (p.action === 'stop' && !h.stopped && t - h.at >= p.graceSeconds * 1000 && (await sent(() => control(v.sessionId, 'stop', text)))) {
       h.stopped = true;

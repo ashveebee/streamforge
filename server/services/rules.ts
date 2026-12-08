@@ -432,12 +432,26 @@ async function check(r: Rule, opts: { force?: boolean } = {}) {
   return s;
 }
 
+/**
+ * Checks, edits and removals run one at a time, so a check can't re-apply a
+ * rule's actions while an edit is undoing them (and then lose the state that
+ * would undo them later).
+ */
+let queue: Promise<unknown> = Promise.resolve();
+function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+  const run = queue.then(fn, fn);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
 let running = false;
 async function tick() {
   if (running) return;
   running = true;
   try {
-    for (const r of rules) if (r.enabled) await check(r);
+    await exclusive(async () => {
+      for (const r of rules) if (r.enabled) await check(r);
+    });
   } finally {
     running = false;
   }
@@ -490,12 +504,19 @@ async function release(r: Rule, why: string) {
   const s = state.get(r.id);
   if (!s?.active) return;
   s.active = false;
+  // Forget the match too: switched back on, the rule fires again if its
+  // condition still holds.
+  s.matched = false;
   s.lastCleared = new Date().toISOString();
   if (r.clearActions?.length) await act(r, { matched: false, summary: why }, r.clearActions, 'cleared').catch((err: unknown) => console.warn(`[rules] undoing “${r.name}”: ${(err as Error).message}`));
 }
 
 export async function saveRule(input: Omit<Rule, 'id' | 'createdAt'> & { id?: string }) {
   validateRule(input);
+  return exclusive(() => replaceRule(input));
+}
+
+async function replaceRule(input: Omit<Rule, 'id' | 'createdAt'> & { id?: string }) {
   const cur = input.id ? rules.find((r) => r.id === input.id) : undefined;
   if (input.id && !cur) throw new RuleError('Unknown rule');
   const rule: Rule = { ...input, name: input.name.trim() || CONDITIONS[input.condition].label, id: cur?.id ?? randomBytes(5).toString('hex'), createdAt: cur?.createdAt ?? new Date().toISOString() };
@@ -517,7 +538,11 @@ export async function saveRule(input: Omit<Rule, 'id' | 'createdAt'> & { id?: st
   return rule;
 }
 
-export async function removeRule(id: string) {
+export function removeRule(id: string) {
+  return exclusive(() => dropRule(id));
+}
+
+async function dropRule(id: string) {
   const cur = rules.find((r) => r.id === id);
   if (!cur) return false;
   await release(cur, 'The rule was removed');
@@ -536,6 +561,6 @@ export async function runRule(id: string, fire: boolean) {
     const res = await evaluate(r);
     return { matched: res.matched, summary: res.summary };
   }
-  const s = await check(r, { force: true });
+  const s = await exclusive(() => check(r, { force: true }));
   return { matched: !!s.matched, summary: s.summary ?? '', error: s.lastError };
 }

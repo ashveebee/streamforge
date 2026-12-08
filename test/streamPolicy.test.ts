@@ -98,6 +98,18 @@ describe('enforce', () => {
     assert.deepEqual(calls.map((c) => [c[0], c[1]]), [['b', 'message'], ['b', 'stop']]);
   });
 
+  test('a client that never takes messages is asked only a few times', async () => {
+    savePolicySettings({ enabled: true, policies: [policy({ action: 'message', maxStreams: 1 })] });
+    let tries = 0;
+    const noMessages = async (_id: string, c: 'message' | 'stop') => {
+      if (c === 'message') tries++;
+      throw new Error('HTTP 400');
+    };
+    const s = [stream('a', 'Sam'), stream('b', 'Sam')];
+    for (let i = 0; i < 6; i++) await enforce(s, new Date(at(12).getTime() + i * 30_000), noMessages, true);
+    assert.equal(tries, 3);
+  });
+
   test('switched off as a whole, nothing happens', async () => {
     savePolicySettings({ enabled: false, policies: [policy({ action: 'stop', graceSeconds: 0, maxStreams: 1 })] });
     await enforce([stream('a', 'Sam'), stream('b', 'Sam')], at(12), control, true);

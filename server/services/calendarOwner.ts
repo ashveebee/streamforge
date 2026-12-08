@@ -15,12 +15,14 @@ import type { PersonalToken } from './tokens.js';
  *  - StreamForge accounts: still there and not disabled.
  *  - Jellyfin and Emby: the user still exists and isn't disabled (through the
  *    server's API key); whether they're an admin now, not when it was made.
- *  - Silo: the account is still there and enabled.
+ *  - Silo: the account is still there and enabled; its role now.
  *  - Plex: StreamForge keeps no Plex credentials for calendars, so only the
  *    general "members can sign in" switch applies.
  *
- * Members also need "members can sign in" on. If the server can't be reached,
- * the feed is still served but only with the person's own requests.
+ * Members also need "members can sign in" on. If the server refuses the
+ * lookup (any 4xx: gone, unknown, not allowed) the address stops working. If
+ * it can't be reached or fails (network error, 5xx), the last answer stands;
+ * with none yet, the feed is served with only the person's own requests.
  */
 
 export interface Owner {
@@ -30,7 +32,11 @@ export interface Owner {
 
 type PolicyUser = { Policy?: { IsDisabled?: boolean; IsAdministrator?: boolean } };
 
-const denied = (e: unknown) => e instanceof UpstreamError && (e.status === 401 || e.status === 403 || e.status === 404);
+/** The server answered, and said no: as opposed to being down or failing. */
+const denied = (e: unknown) => e instanceof UpstreamError && e.status !== undefined && e.status >= 400 && e.status < 500;
+
+/** The last answer per token, kept for when the server can't be asked. */
+const lastKnown = new Map<string, Owner>();
 
 async function lookup(t: PersonalToken): Promise<Owner> {
   const member = (isAdmin: boolean): Owner => ({ ok: isAdmin || membersCanSignIn(), isAdmin });
@@ -42,8 +48,8 @@ async function lookup(t: PersonalToken): Promise<Owner> {
     case 'silo': {
       const srv = mainSilo();
       if (!srv) return { ok: false, isAdmin: false };
-      const list = await silo.accountList(srv);
-      return list.some((a) => a.id === t.userId) ? member(t.isAdmin) : { ok: false, isAdmin: false };
+      const u = await silo.accountStanding(srv, t.userId);
+      return u ? member(u.isAdmin) : { ok: false, isAdmin: false };
     }
     case 'emby': {
       const srv = mainEmby();
@@ -69,5 +75,9 @@ export async function calendarOwner(t: PersonalToken): Promise<Owner> {
         throw e;
       }),
     )
-    .catch(() => ({ ok: true, isAdmin: false }));
+    .then((o) => {
+      lastKnown.set(t.id, o);
+      return o;
+    })
+    .catch(() => lastKnown.get(t.id) ?? { ok: true, isAdmin: false });
 }
