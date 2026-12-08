@@ -28,7 +28,7 @@ import { UpstreamError } from './lib/http.js';
 import { playbackStats } from './services/playStats.js';
 import { excludedUsers, keepItem, reclaim, reclaimSuggestions, setExcludedUsers, UNWATCHED_DAYS, watchedByEveryone } from './services/reclaim.js';
 import { buildDigest, digestSettings, sendDigest, updateDigest } from './services/digest.js';
-import { ACTION_TYPES, CONDITION_TYPES, removeRule, RuleError, rulesStatus, runRule, saveRule } from './services/rules.js';
+import { ACTION_TYPES, CLEAR_ACTIONS, CONDITION_TYPES, removeRule, RuleError, rulesStatus, runRule, saveRule } from './services/rules.js';
 import { arrTitleSearch, jellyfinEpisodes, jellyfinMedia, mediaDetails, seasonEpisodes } from './services/media.js';
 import { myOverview, myRequests } from './services/me.js';
 import { requestMedia, search } from './services/search.js';
@@ -1577,6 +1577,14 @@ const ruleBody = z
     condition: z.enum(CONDITION_TYPES as [string, ...string[]]),
     value: z.number(),
     actions: z.array(z.enum(ACTION_TYPES as [string, ...string[]])).max(ACTION_TYPES.length),
+    clearActions: z.array(z.enum(CLEAR_ACTIONS)).max(CLEAR_ACTIONS.length).optional(),
+    limitMbps: z.number().min(0.1).max(10_000).optional(),
+    window: z
+      .object({ from: z.string().max(5), to: z.string().max(5), days: z.enum(['every', 'weekdays', 'weekends']) })
+      .strict()
+      .nullable()
+      .optional()
+      .transform((w) => w ?? undefined),
     cooldownHours: z.number().int().min(0).max(24 * 30).default(24),
   })
   .strict();

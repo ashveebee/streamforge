@@ -317,6 +317,19 @@ server.
 - **Rules.** Simple automations: if a disk is nearly full, pause the download
   clients; if downloads stall, run the cleanup; if a service stays down,
   notify; and more. Rules never delete anything.
+  - *Conditions:* disk usage and forecast, services offline or reporting
+    errors, stalled downloads, waiting or old requests, streams playing or
+    transcoding, failing Prowlarr indexers, high host CPU, ended series nobody
+    watches, or simply a time of day.
+  - *Actions:* notify, pause, resume or limit download clients (and put their
+    own limits back later), run the stalled-download cleanup, scan the media
+    server's libraries, search for everything missing, or stop monitoring
+    series.
+  - *Time windows:* a rule can apply only between two times, every day,
+    on weekdays or at weekends (in the server's time zone; overnight works).
+  - *When it clears:* actions to run once the rule stops matching, so "pause
+    downloads while people watch" resumes them afterwards, and "limit
+    downloads 18:00–23:00" restores the usual limits.
 - **Configure apps.** Each app in Settings has a **Configure** button: change
   its settings without leaving StreamForge,
   and undo any change later. Every change is previewed first as a list of

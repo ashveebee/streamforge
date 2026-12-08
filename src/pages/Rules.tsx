@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { CircleAlert, CircleCheck, FlaskConical, LoaderCircle, Pencil, Plus, Save, ShieldAlert, Sparkles, Trash2, Zap } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { useRemoveRule, useRules, useRunRule, useSaveRule, type ActionType, type ConditionType, type Rule, type RuleInput, type RulesStatus } from '@/hooks/useRules';
+import { useRemoveRule, useRules, useRunRule, useSaveRule, type ActionType, type ConditionType, type Rule, type RuleInput, type RulesStatus, type WindowDays } from '@/hooks/useRules';
 import { relative } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -14,7 +14,7 @@ import { EmptyState, QueryState } from '@/components/ui/States';
 import { Switch } from '@/components/ui/Switch';
 import { t } from '@/i18n';
 
-const IDEAS = ['diskFull', 'diskSoon', 'serviceDown', 'stalled', 'requests', 'ended'] as const;
+const IDEAS = ['diskFull', 'diskSoon', 'serviceDown', 'stalled', 'requests', 'ended', 'primeTime', 'streaming', 'indexers'] as const;
 const TEMPLATES: (RuleInput & { idea: (typeof IDEAS)[number] })[] = [
   { idea: 'diskFull', name: '', condition: 'disk_usage', value: 95, actions: ['notify', 'pause_downloads'], cooldownHours: 12, enabled: true },
   { idea: 'diskSoon', name: '', condition: 'disk_days_left', value: 14, actions: ['notify'], cooldownHours: 72, enabled: true },
@@ -22,18 +22,36 @@ const TEMPLATES: (RuleInput & { idea: (typeof IDEAS)[number] })[] = [
   { idea: 'stalled', name: '', condition: 'stalled_downloads', value: 3, actions: ['notify', 'run_cleanup'], cooldownHours: 6, enabled: true },
   { idea: 'requests', name: '', condition: 'pending_requests', value: 5, actions: ['notify'], cooldownHours: 24, enabled: true },
   { idea: 'ended', name: '', condition: 'ended_unwatched', value: 180, actions: ['notify'], cooldownHours: 24 * 7, enabled: true },
+  { idea: 'primeTime', name: '', condition: 'in_window', value: 0, actions: ['limit_downloads'], limitMbps: 20, clearActions: ['restore_limits'], window: { from: '18:00', to: '23:00', days: 'every' }, cooldownHours: 0, enabled: true },
+  { idea: 'streaming', name: '', condition: 'active_streams', value: 1, actions: ['pause_downloads'], clearActions: ['resume_downloads'], cooldownHours: 0, enabled: true },
+  { idea: 'indexers', name: '', condition: 'indexers_failing', value: 1, actions: ['notify'], cooldownHours: 24, enabled: true },
 ];
+const WINDOW_DAYS: WindowDays[] = ['every', 'weekdays', 'weekends'];
 
 const COOLDOWNS = [0, 1, 6, 12, 24, 72, 168] as const;
 const cooldownLabel = (h: number) =>
   h === 0 ? t('admin.rules.once') : h === 24 ? t('admin.rules.day') : h === 168 ? t('admin.rules.week') : h === 72 ? t('admin.rules.days', { count: 3 }) : t('admin.rules.hours', { count: h });
 
-const CONDITIONS = ['disk_usage', 'disk_days_left', 'service_offline', 'stalled_downloads', 'pending_requests', 'active_streams', 'ended_unwatched'] as const;
-const ACTIONS = ['notify', 'pause_downloads', 'resume_downloads', 'run_cleanup', 'unmonitor'] as const;
+const CONDITIONS = [
+  'disk_usage',
+  'disk_days_left',
+  'service_offline',
+  'stalled_downloads',
+  'pending_requests',
+  'active_streams',
+  'ended_unwatched',
+  'transcoding_streams',
+  'service_issues',
+  'indexers_failing',
+  'cpu_high',
+  'request_waiting',
+  'in_window',
+] as const;
+const ACTIONS = ['notify', 'pause_downloads', 'resume_downloads', 'limit_downloads', 'restore_limits', 'run_cleanup', 'scan_library', 'search_missing', 'unmonitor'] as const;
 /** The server names conditions and actions in English; known ones are shown in the active language. */
 const condLabel = (meta: RulesStatus, k: ConditionType) => ((CONDITIONS as readonly string[]).includes(k) ? t(`admin.rules.cond.${k as (typeof CONDITIONS)[number]}`) : meta.conditions[k].label);
 const actionLabel = (meta: RulesStatus, k: ActionType) => ((ACTIONS as readonly string[]).includes(k) ? t(`admin.rules.action.${k as (typeof ACTIONS)[number]}`) : meta.actions[k].label);
-const UNITS = ['%', 'days', 'minutes', 'downloads', 'requests', 'streams'] as const;
+const UNITS = ['%', 'days', 'minutes', 'downloads', 'requests', 'streams', 'indexers'] as const;
 const unitLabel = (u: string) => (u === '%' ? '%' : (UNITS as readonly string[]).includes(u) ? t(`admin.rules.unit.${u as Exclude<(typeof UNITS)[number], '%'>}`) : u);
 
 const lower = (s: string) => s.charAt(0).toLocaleLowerCase() + s.slice(1);
@@ -46,7 +64,11 @@ function RuleForm({ meta, rule, initial, onDone }: { meta: RulesStatus; rule?: R
   const set = <K extends keyof RuleInput>(k: K, v: RuleInput[K]) => setF((x) => ({ ...x, [k]: v }));
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    save.mutate({ ...f, id: rule?.id }, { onSuccess: onDone });
+    const window = f.condition === 'in_window' ? (f.window ?? { from: '18:00', to: '23:00', days: 'every' as const }) : f.window;
+    save.mutate(
+      { ...f, window: window ?? null, limitMbps: f.actions.includes('limit_downloads') ? (f.limitMbps ?? 10) : undefined, value: c.param ? f.value : 0, id: rule?.id },
+      { onSuccess: onDone },
+    );
   };
   return (
     <form onSubmit={onSubmit} className="space-y-3 px-5 py-4">
@@ -59,36 +81,58 @@ function RuleForm({ meta, rule, initial, onDone }: { meta: RulesStatus; rule?: R
             value={f.condition}
             onChange={(e) => {
               const cond = e.target.value as ConditionType;
-              setF((x) => ({ ...x, condition: cond, value: meta.conditions[cond].param.default, actions: x.actions.filter((a) => allowed(meta, a, cond)) }));
+              setF((x) => ({ ...x, condition: cond, value: meta.conditions[cond].param?.default ?? 0, actions: x.actions.filter((a) => allowed(meta, a, cond)) }));
             }}
           >
             {(Object.keys(meta.conditions) as ConditionType[]).map((k) => <option key={k} value={k}>{condLabel(meta, k)}</option>)}
           </Select>
         </label>
-        <label className="text-xs text-ink-3">
-          N ({unitLabel(c.param.unit)})
-          <Input className="mt-1 h-9" type="number" min={c.param.min} max={c.param.max} value={f.value} onChange={(e) => set('value', Number(e.target.value))} />
-        </label>
+        {c.param && (
+          <label className="text-xs text-ink-3">
+            N ({unitLabel(c.param.unit)})
+            <Input className="mt-1 h-9" type="number" min={c.param.min} max={c.param.max} value={f.value} onChange={(e) => set('value', Number(e.target.value))} />
+          </label>
+        )}
       </div>
       <fieldset>
         <legend className="mb-1 text-xs text-ink-3">{t('widgets.cleanup.then')}</legend>
-        <div className="flex flex-wrap gap-1.5">
-          {(Object.keys(meta.actions) as ActionType[]).filter((a) => allowed(meta, a, f.condition)).map((a) => {
-            const on = f.actions.includes(a);
-            return (
-              <button
-                key={a}
-                type="button"
-                aria-pressed={on}
-                onClick={() => set('actions', on ? f.actions.filter((x) => x !== a) : [...f.actions, a])}
-                className={cn('rounded-lg border px-2.5 py-1 text-xs transition', on ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-4 hover:text-ink-2')}
-              >
-                {actionLabel(meta, a)}
-              </button>
-            );
-          })}
-        </div>
+        <ActionChips meta={meta} list={(Object.keys(meta.actions) as ActionType[]).filter((a) => allowed(meta, a, f.condition))} value={f.actions} onChange={(v) => set('actions', v)} />
       </fieldset>
+      {f.actions.includes('limit_downloads') && (
+        <label className="block text-xs text-ink-3 sm:w-56">
+          {t('admin.rules.limitTo')}
+          <Input className="mt-1 h-9" type="number" min={0.1} step={0.1} value={f.limitMbps ?? 10} onChange={(e) => set('limitMbps', Number(e.target.value))} />
+        </label>
+      )}
+      <fieldset>
+        <legend className="mb-1 text-xs text-ink-3">{t('admin.rules.whenClears')}</legend>
+        <ActionChips meta={meta} list={meta.clearActions} value={f.clearActions ?? []} onChange={(v) => set('clearActions', v)} />
+      </fieldset>
+      <div className="space-y-2">
+        <label className="flex items-center gap-2 text-xs text-ink-3">
+          <Switch checked={!!f.window || f.condition === 'in_window'} disabled={f.condition === 'in_window'} onChange={(v) => set('window', v ? { from: '18:00', to: '23:00', days: 'every' } : null)} label={t('admin.rules.windowOn')} />
+          {t('admin.rules.windowOn')}
+        </label>
+        {(f.window || f.condition === 'in_window') && (
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="text-xs text-ink-3">
+              {t('admin.rules.windowFrom')}
+              <Input className="mt-1 h-9" type="time" value={f.window?.from ?? '18:00'} onChange={(e) => set('window', { ...(f.window ?? { to: '23:00', days: 'every' }), from: e.target.value })} />
+            </label>
+            <label className="text-xs text-ink-3">
+              {t('admin.rules.windowTo')}
+              <Input className="mt-1 h-9" type="time" value={f.window?.to ?? '23:00'} onChange={(e) => set('window', { ...(f.window ?? { from: '18:00', days: 'every' }), to: e.target.value })} />
+            </label>
+            <label className="text-xs text-ink-3">
+              &nbsp;
+              <Select className="mt-1 h-9" value={f.window?.days ?? 'every'} onChange={(e) => set('window', { ...(f.window ?? { from: '18:00', to: '23:00' }), days: e.target.value as WindowDays })}>
+                {WINDOW_DAYS.map((d) => <option key={d} value={d}>{t(`admin.rules.windowDays.${d}`)}</option>)}
+              </Select>
+            </label>
+            <p className="text-[11px] text-ink-4 sm:col-span-3">{t('admin.rules.windowTz', { tz: meta.timeZone })}</p>
+          </div>
+        )}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <Select aria-label={t('admin.rules.repeat')} className="h-8 w-56 text-xs" value={f.cooldownHours} onChange={(e) => set('cooldownHours', Number(e.target.value))}>
           {COOLDOWNS.map((h) => <option key={h} value={h}>{cooldownLabel(h)}</option>)}
@@ -101,6 +145,27 @@ function RuleForm({ meta, rule, initial, onDone }: { meta: RulesStatus; rule?: R
         </Button>
       </div>
     </form>
+  );
+}
+
+function ActionChips({ meta, list, value, onChange }: { meta: RulesStatus; list: ActionType[]; value: ActionType[]; onChange: (v: ActionType[]) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {list.map((a) => {
+        const on = value.includes(a);
+        return (
+          <button
+            key={a}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(on ? value.filter((x) => x !== a) : [...value, a])}
+            className={cn('rounded-lg border px-2.5 py-1 text-xs transition', on ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-4 hover:text-ink-2')}
+          >
+            {actionLabel(meta, a)}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -119,7 +184,9 @@ function RuleRow({ meta, r }: { meta: RulesStatus; r: Rule }) {
       <div className="min-w-0 flex-1">
         <div className="text-[13px] font-medium">{r.name}</div>
         <div className="text-[11px] text-ink-3">
-          {t('admin.rules.if')} {lower(condLabel(meta, r.condition).replace(/\bN\b/, String(r.value)))} → {r.actions.map((a) => lower(actionLabel(meta, a))).join(', ')}
+          {t('admin.rules.if')} {lower(condLabel(meta, r.condition).replace(/\bN\b/, String(r.value)))}
+          {r.window && ` (${r.window.from}–${r.window.to}${r.window.days !== 'every' ? `, ${lower(t(`admin.rules.windowDays.${r.window.days}`))}` : ''})`} → {r.actions.map((a) => lower(actionLabel(meta, a))).join(', ')}
+          {r.clearActions?.length ? ` · ${lower(t('admin.rules.whenClears'))}: ${r.clearActions.map((a) => lower(actionLabel(meta, a))).join(', ')}` : ''}
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-4">
           {s.lastError ? <span className="text-bad">{s.lastError}</span> : s.summary ? <span>{s.summary}</span> : <span>{t('admin.rules.notChecked')}</span>}
