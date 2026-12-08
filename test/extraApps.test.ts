@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import { cache } from '../server/lib/cache.js';
 import { saveSettings } from '../server/settings.js';
-import { appProbe, extraOverview, summariseTdarr } from '../server/services/extraApps.js';
+import { appProbe, extraOverview, summariseTdarr, tdarrQueueFiles } from '../server/services/extraApps.js';
 
 /* One mock server answers for all five apps; each request records its auth header. */
 
@@ -27,7 +27,8 @@ const routes: Record<string, (body: unknown) => unknown> = {
   // Tdarr
   'GET /tdarr/api/v2/status': () => ({ status: 'good', version: '2.45.01' }),
   'GET /tdarr/api/v2/get-nodes': () => ({ n1: { _id: 'n1', nodeName: 'Tower', workers: { w1: { file: '/media/tv/Show/S01E01.mkv', percentage: 50, workerType: 'transcodegpu' } } } }),
-  'POST /tdarr/api/v2/cruddb': () => ({ totalFileCount: 10, totalTranscodeCount: 3, sizeDiff: 1, table1Count: 2, table2Count: 5, table3Count: 1 }),
+  'POST /tdarr/api/v2/scan-files': () => 'OK',
+  'POST /tdarr/api/v2/cruddb': (b) => (b as { data: { collection: string } }).data.collection === 'LibrarySettingsJSONDB' ? [{ _id: 'tv', folder: '/media/tv' }, { _id: 'tv4k', folder: '/media/tv/4k' }] : ({ totalFileCount: 10, totalTranscodeCount: 3, sizeDiff: 1, table1Count: 2, table2Count: 5, table3Count: 1 }),
   // Unmanic
   'GET /unmanic/unmanic/api/v2/version/read': () => ({ version: '0.3.0' }),
   'GET /unmanic/unmanic/api/v2/workers/status': () => ({ workers_status: [{ id: 'W0', name: 'Worker-1', idle: false, paused: false, current_file: '/m/a.mkv', subprocess: { percent: '40' } }, { id: 'W1', name: 'Worker-2', idle: true, paused: false, subprocess: { percent: '' } }] }),
@@ -145,6 +146,14 @@ describe('overviews', () => {
     assert.equal(d.stats.queued, 2);
     assert.equal(d.stats.errors, 1);
     assert.deepEqual((seen.find((s) => s.path === '/tdarr/api/v2/cruddb')?.body as { data: { collection: string } }).data.collection, 'StatisticsJSONDB');
+  });
+
+  test('Tdarr queues files in the library whose folder holds them', async () => {
+    fresh();
+    const r = await tdarrQueueFiles(['/media/tv/Show/a.mkv', '/media/tv/4k/Show/b.mkv', '/elsewhere/c.mkv']);
+    assert.deepEqual(r, { queued: 2, unmatched: ['/elsewhere/c.mkv'] });
+    const scans = seen.filter((x) => x.path === '/tdarr/api/v2/scan-files').map((x) => (x.body as { data: { scanConfig: { dbID: string; arrayOrPath: string[] } } }).data.scanConfig);
+    assert.deepEqual(scans.map((c) => [c.dbID, c.arrayOrPath]), [['tv', ['/media/tv/Show/a.mkv']], ['tv4k', ['/media/tv/4k/Show/b.mkv']]]);
   });
 
   test('Tdarr summary copes with empty answers', () => {

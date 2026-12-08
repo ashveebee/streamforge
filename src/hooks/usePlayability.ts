@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { t } from '@/i18n';
 
@@ -87,4 +87,44 @@ export function useTitlePlayability(itemId: string | undefined, enabled = true) 
     staleTime: 5 * 60_000,
     retry: false,
   });
+}
+
+export interface PlayableRelease {
+  guid: string;
+  indexerId: number;
+  title: string;
+  indexer?: string;
+  size?: number;
+  seeders?: number;
+  protocol?: string;
+  quality?: string;
+  ageDays?: number;
+  rejected: boolean;
+  rejections: string[];
+  verdict: Verdict;
+  direct: number;
+  devices: { key: string; verdict: Verdict; problems: string[] }[];
+}
+
+/** Radarr's releases for a movie, checked against household devices. Runs a live indexer search. */
+export function usePlayableReleases(radarr: { instance: string; id: number } | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['playability', 'releases', radarr?.instance, radarr?.id],
+    enabled: !!radarr && enabled,
+    queryFn: ({ signal }) =>
+      api<{ devices: { key: string; device: string; client?: string }[]; releases: PlayableRelease[]; total: number }>(
+        `/playability/releases?instance=${encodeURIComponent(radarr!.instance)}&movieId=${radarr!.id}`,
+        { signal },
+      ),
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+}
+
+export function useGrabRelease() {
+  return useMutation({ mutationFn: (b: { instance: string; guid: string; indexerId: number; title: string }) => api<{ ok: boolean }>('/playability/grab', { method: 'POST', body: b }) });
+}
+
+export function useSendToTdarr() {
+  return useMutation({ mutationFn: (itemId: string) => api<{ queued: number; unmatched: string[] }>('/playability/tdarr', { method: 'POST', body: { itemId } }) });
 }

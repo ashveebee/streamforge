@@ -39,7 +39,8 @@ import { scanAll, scanLibrary, scheduledTasks, startTask, stopTask, TASK_ID_RE }
 import { libraryHealth } from './services/libraryHealth.js';
 import { HISTORY_DAYS, watchHistory } from './services/history.js';
 import { checkNow, updateStatus } from './services/updates.js';
-import { deviceReport, PlayabilityError, playabilityStatus, titlePlayability } from './services/playability/index.js';
+import { deviceProfiles, deviceReport, PlayabilityError, playabilityStatus, titlePaths, titlePlayability } from './services/playability/index.js';
+import { grabRelease, playableReleases, sendToTdarr } from './services/playability/actions.js';
 import { DiagnosisError, diagnosisStatus, explain, updateDiagnosisPrefs } from './services/diagnosis/index.js';
 import { setAlertPercent, storageForecast } from './services/storage.js';
 import { storageVolumes } from './services/storageVolumes.js';
@@ -1742,6 +1743,39 @@ api.get(
     const id = String(req.params.id);
     if (!/^[a-f0-9-]{32,36}$/i.test(id)) throw new HttpError(400, 'Invalid item id');
     return titlePlayability(id).catch(playabilityError);
+  }),
+);
+
+api.get(
+  '/playability/releases',
+  requireAdmin,
+  handle('radarr', async (req) => {
+    const q = z.object({ instance: z.string().max(64), movieId: z.coerce.number().int().positive() }).safeParse(req.query);
+    if (!q.success) throw new HttpError(400, 'Invalid request');
+    return playableReleases(q.data.instance, q.data.movieId, deviceProfiles());
+  }),
+);
+api.post(
+  '/playability/grab',
+  requireAdmin,
+  handle('radarr', async (req) => {
+    const b = z.object({ instance: z.string().max(64), guid: z.string().min(1).max(2000), indexerId: z.number().int().nonnegative(), title: z.string().max(400).optional() }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid request');
+    const r = await grabRelease(b.data.instance, b.data.guid, b.data.indexerId);
+    audit(req, `[search] ${r.instance}: grabbed ${b.data.title ?? 'a release'} to play on more devices`);
+    return r;
+  }),
+);
+api.post(
+  '/playability/tdarr',
+  requireAdmin,
+  handle('tdarr', async (req) => {
+    const id = String((req.body as { itemId?: unknown } | undefined)?.itemId ?? '');
+    if (!/^[a-f0-9-]{32,36}$/i.test(id)) throw new HttpError(400, 'Invalid item id');
+    const t = await titlePaths(id).catch(playabilityError);
+    const r = await sendToTdarr(t.paths);
+    audit(req, `[tdarr] queued ${r.queued} file(s) of ${t.title}`);
+    return r;
   }),
 );
 

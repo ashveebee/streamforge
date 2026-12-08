@@ -16,6 +16,7 @@ import { demoLibrary, demoProfiles } from './demo-playability.js';
 import { parseNotes } from '../server/services/updates.js';
 import { VERSION as APP_VERSION } from '../server/version.js';
 import { libraryReport, statusOf, titleReport } from '../server/services/playability/report.js';
+import { scoreReleases } from '../server/services/playability/releases.js';
 import type {
   ActivityEntry,
   AutoImportEntry,
@@ -1880,6 +1881,22 @@ app.get('/api/playability/device', (req, res) => {
   res.json(libraryReport(p, playLibrary, Date.now() - 40 * 60_000));
 });
 app.get('/api/playability/title/:id', (req, res) => res.json(titleReport(playProfiles, playLibrary.filter((f) => f.titleId === req.params.id))));
+app.get('/api/playability/releases', json(() => {
+  const names = [
+    'Quiet.Orbit.2024.2160p.UHD.BluRay.TrueHD.Atmos.7.1.DV.HEVC.REMUX-DEMO',
+    'Quiet.Orbit.2024.2160p.WEB-DL.DDP5.1.Atmos.HDR10.H.265-DEMO',
+    'Quiet.Orbit.2024.1080p.WEB-DL.DDP5.1.H.264-DEMO',
+    'Quiet.Orbit.2024.2160p.WEB-DL.DDP5.1.DV.H.265-DEMO',
+    'Quiet.Orbit.2024.1080p.BluRay.DTS-HD.MA.5.1.x264-DEMO',
+  ];
+  const releases = scoreReleases(
+    names.map((title, i) => ({ guid: `demo-${i}`, indexerId: 1, title, indexer: i % 2 ? 'Tracker A' : 'Usenet B', protocol: i % 2 ? 'torrent' : 'usenet', seeders: 40 - i * 7, size: [62e9, 18e9, 7e9, 16e9, 14e9][i], quality: { quality: { name: title.includes('2160p') ? 'WEBDL-2160p' : 'WEBDL-1080p' } }, rejected: i === 2, rejections: i === 2 ? ['Existing file is better'] : [] })),
+    playProfiles,
+  );
+  return { devices: [], releases, total: releases.length };
+}));
+app.post('/api/playability/grab', json(() => ({ ok: true, instance: 'Radarr' })));
+app.post('/api/playability/tdarr', json(() => ({ queued: 1, unmatched: [] })));
 
 app.get('/api/audit', json(() => ({
   entries: [

@@ -739,7 +739,15 @@ function DetailsView({ d }: { d: Details }) {
         </div>
         <div className="min-w-0 space-y-5">
           {d.library && <YourLibrary lib={d.library} />}
-          {d.library && <WillItPlay itemId={d.library.itemId} />}
+          {d.library && (
+            <WillItPlay
+              itemId={d.library.itemId}
+              radarr={(() => {
+                const a = d.arr.find((x) => x.kind === 'radarr' && x.primary) ?? d.arr.find((x) => x.kind === 'radarr');
+                return a ? { instance: a.instance, id: a.id } : undefined;
+              })()}
+            />
+          )}
           {d.library && <TitleInfo lib={d.library} />}
           <InYourApps d={d} />
           {d.collection && useDiscover && <CollectionCard c={d.collection} />}

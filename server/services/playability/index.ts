@@ -119,6 +119,7 @@ interface JfStream {
 }
 interface JfSource {
   Id: string;
+  Path?: string;
   Name?: string;
   Container?: string;
   Bitrate?: number;
@@ -226,4 +227,16 @@ export async function titlePlayability(itemId: string) {
       ? ((await jellyfin.jf<{ Items: JfLibItem[] }>('/Items', key, 'streamforge-server', { ParentId: item.Id, IncludeItemTypes: 'Episode', Recursive: true, IsMissing: false, ...ITEM_FIELDS })).Items ?? [])
       : [item];
   return titleReport(profiles, items.map(toLibraryFile).filter((f): f is LibraryFile => !!f));
+}
+
+/** Every file path of a movie or series, as Jellyfin sees them. */
+export async function titlePaths(itemId: string) {
+  const key = serverKey();
+  const [item] = (await jellyfin.jf<{ Items: JfLibItem[] }>('/Items', key, 'streamforge-server', { Ids: itemId, ...ITEM_FIELDS })).Items ?? [];
+  if (!item) throw new PlayabilityError('Jellyfin doesn’t have this item');
+  const items =
+    item.Type === 'Series'
+      ? ((await jellyfin.jf<{ Items: JfLibItem[] }>('/Items', key, 'streamforge-server', { ParentId: item.Id, IncludeItemTypes: 'Episode', Recursive: true, IsMissing: false, ...ITEM_FIELDS })).Items ?? [])
+      : [item];
+  return { title: item.Name, paths: [...new Set(items.flatMap((i) => (i.MediaSources ?? []).map((m) => m.Path).filter((p): p is string => !!p)))] };
 }

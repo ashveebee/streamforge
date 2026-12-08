@@ -133,6 +133,22 @@ const ext: Messages['ext'] = {
     unhealthy: 'Con problemas',
     off: 'Apagado',
   },
+  play: {
+    find: 'Buscar un lanzamiento que se reproduzca',
+    searching: 'Preguntando a tus indexadores a través de Radarr. Puede tardar un minuto.',
+    hint: 'Se lee el nombre de cada lanzamiento (vídeo, HDR y audio) y se compara con los dispositivos de arriba. Los nombres no lo dicen todo: tómalo como una buena estimación.',
+    none: 'Radarr no encontró lanzamientos',
+    worksOn: 'Se reproduce sin convertir en {direct} de {count} dispositivos',
+    converts: 'Se convierte en {devices}',
+    rejected: 'Radarr lo descartaría: {reason}',
+    grab: 'Descargar',
+    grabbed: 'Enviado',
+    more: '{count} lanzamientos más en Radarr',
+    tdarr: 'Enviar a Tdarr',
+    tdarrDone: '{count} archivos enviados a Tdarr',
+    tdarrUnmatched: '{count} archivos no están en ninguna carpeta de biblioteca de Tdarr. Tdarr tiene que ver las mismas rutas que Jellyfin.',
+    seeders: '{count} semillas',
+  },
 };
 
 export default ext;

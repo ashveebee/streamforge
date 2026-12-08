@@ -185,7 +185,12 @@ export async function tdarrQueueFiles(paths: string[]) {
     if (lib) byLib.set(lib._id, [...(byLib.get(lib._id) ?? []), p]);
     else unmatched.push(p);
   }
-  for (const [dbID, arrayOrPath] of byLib) await c.post('/api/v2/scan-files', { data: { scanConfig: { dbID, arrayOrPath, mode: 'scanFolderWatcher' } } });
+  for (const [dbID, arrayOrPath] of byLib)
+    await c.post('/api/v2/scan-files', { data: { scanConfig: { dbID, arrayOrPath, mode: 'scanFolderWatcher' } } }).catch((e: unknown) => {
+      // Tdarr answers a plain "OK", not JSON.
+      if (e instanceof UpstreamError && e.status !== undefined && e.status < 300) return;
+      throw e;
+    });
   return { queued: paths.length - unmatched.length, unmatched };
 }
 

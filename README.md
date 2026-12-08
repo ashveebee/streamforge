@@ -286,6 +286,11 @@ server.
   - Title pages show **Will it play?** for each device people watch on,
     with the reason and, for movies with several versions, which version
     to use.
+  - When a title converts somewhere, **Find a release that plays** runs
+    Radarr's search and ranks the releases by how they'd play on every
+    device (read from each release's name), so you can download the one
+    that plays directly. **Send to Tdarr** hands the title's files to Tdarr
+    instead (its libraries must see the same paths as Jellyfin).
   - Library health shows how the whole library plays on each device: how
     much plays directly, what makes the rest convert ("Dolby TrueHD audio:
     21 files") and which titles are affected.
