@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.7.0](https://github.com/ashveebee/streamforge/compare/v2.6.0...v2.7.0) (2026-12-08)
+
+
+### Features
+
+* add Deluge, calendar feeds, API tokens, stream policies, push actions and more ([65afd23](https://github.com/ashveebee/streamforge/commit/65afd23dfa1f47fff86c34a970239bf1a20919d9))
+* calendar feeds and personal API tokens ([68cd944](https://github.com/ashveebee/streamforge/commit/68cd9443546e64720683983ea317a6dd601b6409))
+* **clients:** add Deluge download client ([93e6277](https://github.com/ashveebee/streamforge/commit/93e6277d9dcd7c4fc70efce12368572423659cad))
+* **history:** import watch history from Tautulli ([cb9066b](https://github.com/ashveebee/streamforge/commit/cb9066b23fb30722d13def86fa56f04f9114d89f))
+* Home Assistant integration over MQTT ([94eb381](https://github.com/ashveebee/streamforge/commit/94eb381ead8d0355a675b644a4ff32a6a3dd8e95))
+* optional public status page ([d53723d](https://github.com/ashveebee/streamforge/commit/d53723da207d9407e3a8aaccfefd3ebd2ff1e780))
+* **rules:** more conditions and actions, time windows and clear actions ([c513ac1](https://github.com/ashveebee/streamforge/commit/c513ac152e400f72254880ac0e3f0da026d6727f))
+
 ## [2.6.0](https://github.com/ashveebee/streamforge/compare/v2.5.0...v2.6.0) (2026-12-05)
 
 
