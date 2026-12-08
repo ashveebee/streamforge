@@ -30,6 +30,27 @@ const ext: Messages['ext'] = {
     adminSubtitle: 'API-Tokens und Kalenderadressen, die Personen erstellt haben. Hier kannst du jeden widerrufen.',
     revoke: '{name} widerrufen',
   },
+  status: {
+    operational: 'Alles läuft',
+    degraded: 'Manches ist langsam oder hat Probleme',
+    outage: 'Etwas ist ausgefallen',
+    svc: {
+      healthy: 'Läuft',
+      degraded: 'Probleme',
+      offline: 'Ausgefallen',
+    },
+    uptime: '{percent} % der letzten Prüfungen',
+    checked: 'Geprüft {when}',
+    off: 'Diese Statusseite ist ausgeschaltet.',
+    signIn: 'Anmelden',
+    settingsTitle: 'Öffentliche Statusseite',
+    settingsHint: 'Eine Seite, die jeder ohne Anmeldung öffnen kann und zeigt, ob jeder Dienst läuft. Sie zeigt nie Adressen, Versionen, Fehler oder wer schaut.',
+    enable: 'Statusseite anzeigen',
+    title: 'Titel',
+    message: 'Hinweis oben (optional), etwa geplante Wartung',
+    shown: 'Dienste auf der Seite',
+    open: 'Seite öffnen',
+  },
 };
 
 export default ext;

@@ -30,6 +30,27 @@ const ext: Messages['ext'] = {
     adminSubtitle: 'Jetons d’API et adresses d’agenda créés par chacun. Révoque-les ici.',
     revoke: 'Révoquer {name}',
   },
+  status: {
+    operational: 'Tout fonctionne',
+    degraded: 'Certains services sont lents ou en difficulté',
+    outage: 'Quelque chose est en panne',
+    svc: {
+      healthy: 'Opérationnel',
+      degraded: 'Perturbé',
+      offline: 'En panne',
+    },
+    uptime: '{percent} % des dernières vérifications',
+    checked: 'Vérifié {when}',
+    off: 'Cette page d’état est désactivée.',
+    signIn: 'Se connecter',
+    settingsTitle: 'Page d’état publique',
+    settingsHint: 'Une page que tout le monde peut ouvrir sans se connecter, qui indique si chaque service fonctionne. Elle n’affiche jamais d’adresses, de versions, d’erreurs ni qui regarde.',
+    enable: 'Afficher la page d’état',
+    title: 'Titre',
+    message: 'Note en haut (facultative), par exemple une maintenance prévue',
+    shown: 'Services sur la page',
+    open: 'Ouvrir la page',
+  },
 };
 
 export default ext;

@@ -30,6 +30,27 @@ const ext: Messages['ext'] = {
     adminSubtitle: 'Tokens de API y direcciones de calendario que ha creado la gente. Revoca cualquiera desde aquí.',
     revoke: 'Revocar {name}',
   },
+  status: {
+    operational: 'Todo funciona',
+    degraded: 'Algunas cosas van lentas o fallan',
+    outage: 'Algo no funciona',
+    svc: {
+      healthy: 'Activo',
+      degraded: 'Con problemas',
+      offline: 'Caído',
+    },
+    uptime: '{percent} % de las últimas comprobaciones',
+    checked: 'Comprobado {when}',
+    off: 'Esta página de estado está desactivada.',
+    signIn: 'Iniciar sesión',
+    settingsTitle: 'Página de estado pública',
+    settingsHint: 'Una página que cualquiera puede abrir sin iniciar sesión y que muestra si cada servicio funciona. Nunca muestra direcciones, versiones, errores ni quién está viendo algo.',
+    enable: 'Mostrar la página de estado',
+    title: 'Título',
+    message: 'Nota arriba (opcional), como un mantenimiento previsto',
+    shown: 'Servicios en la página',
+    open: 'Abrir la página',
+  },
 };
 
 export default ext;

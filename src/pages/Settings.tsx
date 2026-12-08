@@ -51,6 +51,7 @@ import { SsoSection } from '@/components/settings/SsoSection';
 import { MoonfinSection } from '@/components/settings/MoonfinSection';
 import { KometaSection } from '@/components/settings/KometaSection';
 import { UpdatesSection } from '@/components/settings/UpdatesSection';
+import { StatusPageSection } from '@/components/settings/StatusPageSection';
 import { RequestsSection } from '@/components/settings/RequestsSection';
 import { PersonalChannelsSection } from '@/components/settings/PersonalChannelsSection';
 import { AccountsSection } from '@/components/settings/AccountsSection';
@@ -701,6 +702,7 @@ export default function SettingsPage() {
         {tab.path === 'system' && (
           <>
             <UpdatesSection />
+            <StatusPageSection />
             <BackupSection />
             <AppHistoryLink />
           </>

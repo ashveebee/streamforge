@@ -374,6 +374,11 @@ server.
   only unless you allow changes, and can never make more tokens, sign in or
   restore a backup. Only a hash is stored. Jellyfin sign-ins need the Jellyfin
   API key for this; Emby and Silo sign-ins can't make API tokens yet.
+- **Public status page.** Switch on a page at `/status` (Settings → System)
+  that anyone can open without signing in, showing whether each service is up
+  and its recent checks, with an optional note such as planned maintenance.
+  It never shows addresses, versions, errors or who is watching, and you
+  choose which services it lists.
 - **Backup and restore.** Download all settings as one encrypted file and
   restore it on another server from Settings.
 - **Installable.** StreamForge is a progressive web app: install it on a phone

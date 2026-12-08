@@ -34,6 +34,7 @@ import { disable as disableMfa, mfaUsers } from './services/mfa.js';
 import { hasServerKey } from './services/jellyfin.js';
 import { BackupError, canSelfRestart, createBackup, restartSoon, restoreBackup } from './services/backup.js';
 import { allTokens, removeToken } from './services/tokens.js';
+import { statusPageCandidates, statusPageSettings, updateStatusPage } from './services/statusPage.js';
 import { addClient, adapterFor, CLIENT_FIELDS, CLIENT_NAMES, CLIENT_TYPES, describeClients, getClient, removeClient, updateClient } from './services/clients/index.js';
 import { addInstance, describeInstances, getStoredInstance, removeInstance, updateInstance } from './services/instances.js';
 import { describeServers, getStoredServer, ignoredServers, MEDIA_SERVER_NAMES, updateServer, type MediaServerType } from './services/mediaServers.js';
@@ -531,6 +532,26 @@ settingsRouter.post('/apps/import', async (req, res) => {
     results.push({ service: b.service, from: b.from, url: b.url, ok: test.ok, message: test.ok ? undefined : test.message });
   }
   res.json({ results });
+});
+
+/* ---------------------------- public status page ---------------------------- */
+
+settingsRouter.get('/status-page', (_req, res) => res.set('Cache-Control', 'no-store').json({ settings: statusPageSettings(), services: statusPageCandidates() }));
+const statusPageBody = z
+  .object({
+    enabled: z.boolean().optional(),
+    title: z.string().trim().max(80).optional(),
+    message: z.string().trim().max(500).optional(),
+    hidden: z.array(z.string().max(64)).max(100).optional(),
+  })
+  .strict();
+settingsRouter.put('/status-page', (req, res) => {
+  const b = statusPageBody.safeParse(req.body ?? {});
+  if (!b.success) return badRequest(res, b.error.issues[0]?.message ?? 'Invalid settings');
+  const before = statusPageSettings().enabled;
+  const s = updateStatusPage(b.data);
+  audit(req, `[settings] public status page ${s.enabled !== before ? (s.enabled ? 'switched on' : 'switched off') : 'updated'}`);
+  res.json({ settings: s, services: statusPageCandidates() });
 });
 
 /* ----------------------------- personal tokens ----------------------------- */

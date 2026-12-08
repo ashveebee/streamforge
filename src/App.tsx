@@ -15,6 +15,7 @@ import Dashboard from '@/pages/Dashboard';
 import { useT } from '@/i18n';
 
 const NowPlaying = lazyPage(() => import('@/pages/NowPlaying'));
+const StatusPage = lazyPage(() => import('@/pages/Status'));
 const MediaServer = lazyPage(() => import('@/pages/MediaServer'));
 const Kometa = lazyPage(() => import('@/pages/Kometa'));
 const KometaCollection = lazyPage(() => import('@/pages/KometaCollection'));
@@ -133,6 +134,16 @@ function RouteError() {
 const router = createBrowserRouter([
   { element: <PublicOnly />, children: [{ path: '/login', element: <Login /> }] },
   { path: '/setup', element: <SetupRoute />, errorElement: <RouteError /> },
+  // The public status page: no sign-in.
+  {
+    path: '/status',
+    element: (
+      <Suspense fallback={<Splash />}>
+        <StatusPage />
+      </Suspense>
+    ),
+    errorElement: <RouteError />,
+  },
   // Invite and password reset links work whether or not someone is signed in.
   {
     path: '/invite/:token',

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { calendarFor } from './services/calendar.js';
+import { publicStatus } from './services/statusPage.js';
 import { findToken, touchToken } from './services/tokens.js';
 
 /*
@@ -28,4 +29,13 @@ publicRouter.get('/calendar/:token', async (req, res) => {
   } catch (err) {
     res.status(502).type('text/plain').send(`Could not build the calendar: ${(err as Error).message}`);
   }
+});
+
+publicRouter.get('/status', (_req, res) => {
+  const body = publicStatus();
+  if (!body) {
+    res.status(404).json({ error: 'not_found', message: 'The status page is switched off' });
+    return;
+  }
+  res.set('Cache-Control', 'no-store').json(body);
 });

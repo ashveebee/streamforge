@@ -1527,6 +1527,15 @@ const DEMO_TOKENS = [
   { id: 'a1b2c3d4e5f6', kind: 'calendar', name: 'Only what I asked for', userId: 'u1', userName: 'Alex', readOnly: true, hint: 'x9Qa', createdAt: iso(12 * DAY), lastUsedAt: iso(40 * MIN) },
   { id: 'b1b2c3d4e5f6', kind: 'api', name: 'Home Assistant', userId: 'u1', userName: 'Alex', readOnly: true, hint: 'Lm3e', createdAt: iso(30 * DAY), lastUsedAt: iso(2 * MIN) },
 ];
+const DEMO_STATUS_SERVICES = ['Jellyfin', 'Sonarr', 'Radarr', 'Seerr', 'Prowlarr', 'qBittorrent'];
+app.get('/api/public/status', json(() => ({
+  title: 'Home media status',
+  message: 'Planned maintenance Sunday 09:00–10:00: Jellyfin restarts for an update.',
+  overall: 'degraded',
+  checkedAt: iso(20_000),
+  services: DEMO_STATUS_SERVICES.map((name, i) => ({ id: name.toLowerCase(), name, status: i === 4 ? 'degraded' : 'healthy', uptime: i === 4 ? 0.933 : 1, checks: Array.from({ length: 30 }, (_, j) => !(i === 4 && (j === 12 || j === 27))) })),
+})));
+app.get('/api/settings/status-page', json(() => ({ settings: { enabled: true, title: 'Home media status', message: 'Planned maintenance Sunday 09:00–10:00: Jellyfin restarts for an update.', hidden: ['qbittorrent'] }, services: DEMO_STATUS_SERVICES.map((name) => ({ id: name.toLowerCase(), name })) })));
 app.get('/api/me/tokens', json(() => ({ tokens: DEMO_TOKENS, apiBlocked: null, calendarAll: true })));
 app.get('/api/settings/tokens', json(() => ({ tokens: [...DEMO_TOKENS, { id: 'c1b2c3d4e5f6', kind: 'calendar', name: 'Only what I asked for', userId: 'u2', userName: 'Jonah', readOnly: true, hint: 'Pq7r', createdAt: iso(3 * DAY) }] })));
 app.put('/api/me/notify', (req, res) => {
