@@ -10,7 +10,7 @@
  */
 
 // Bumped to drop caches from older versions (which could hold HTML for a .js URL).
-const CACHE = 'streamforge-v2';
+const CACHE = 'streamforge-v3';
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -83,15 +83,39 @@ self.addEventListener('push', (event) => {
       body: data.body || '',
       icon: '/icons/icon-192.png',
       badge: '/icons/badge-96.png',
-      data: { url: data.url || '/' },
+      data: { url: data.url || '/', act: data.act },
       tag: data.title,
+      // Approve / Decline on a new request. The token lets this device decide it once.
+      actions: Array.isArray(data.actions) && data.act ? data.actions.slice(0, 2) : undefined,
     }),
   );
 });
 
+/** Approve or Decline pressed: send the token back, then say how it went. */
+async function runAction(action, data) {
+  let message;
+  try {
+    const res = await fetch('/api/public/push-action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: data.act, action }),
+    });
+    const body = await res.json().catch(() => ({}));
+    message = body.message || (res.ok ? 'Done' : `Failed (HTTP ${res.status})`);
+  } catch {
+    message = 'Couldn’t reach StreamForge';
+  }
+  await self.registration.showNotification('StreamForge', { body: message, icon: '/icons/icon-192.png', badge: '/icons/badge-96.png', data: { url: data.url || '/' }, tag: 'push-action' });
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  const data = event.notification.data || {};
+  if ((event.action === 'approve' || event.action === 'decline') && data.act) {
+    event.waitUntil(runAction(event.action, data));
+    return;
+  }
+  const url = new URL(data.url || '/', self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const c of list) {

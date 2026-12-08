@@ -251,6 +251,8 @@ server.
   (optionally HMAC-signed) or straight to your phone or browser with web push.
   Pick events per channel: service offline or back, disk almost full, imports
   done or failed, stalled downloads removed, and new requests to approve.
+  Push notifications about a new request have **Approve** and **Decline**
+  buttons.
 - **Member access.** Let non-admin Jellyfin users sign in and choose which
   pages they see. Access is enforced by the server, and every action stays
   admin-only.

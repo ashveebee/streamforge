@@ -217,6 +217,7 @@ async function checkPending() {
       title: `New request: ${r.title}${r.year ? ` (${r.year})` : ''}`,
       message: `${r.requestedBy} requested this ${r.type === 'tv' ? `series${r.seasons.length ? ` (season ${r.seasons.join(', ')})` : ''}` : 'movie'}${r.is4k ? ' in 4K' : ''}.`,
       url: si ? '/requests' : '/seerr',
+      request: { id: String(r.id) },
     });
   }
 }

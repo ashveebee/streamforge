@@ -3,10 +3,15 @@ import rateLimit from 'express-rate-limit';
 import { calendarFor } from './services/calendar.js';
 import { publicStatus } from './services/statusPage.js';
 import { findToken, touchToken } from './services/tokens.js';
+import { runPushAction } from './services/pushActions.js';
+import { decideRequest } from './services/seerr.js';
+import { audit } from './lib/audit.js';
 
 /*
  * Endpoints that work without signing in (under /api/public): calendar feeds,
- * whose address holds a personal calendar token, and the public status page.
+ * whose address holds a personal calendar token, the public status page, and
+ * the Approve and Decline buttons on push notifications (the push's token is
+ * the credential).
  */
 
 export const publicRouter = Router();
@@ -38,4 +43,20 @@ publicRouter.get('/status', (_req, res) => {
     return;
   }
   res.set('Cache-Control', 'no-store').json(body);
+});
+
+publicRouter.post('/push-action', async (req, res) => {
+  const b = (req.body ?? {}) as { token?: unknown; action?: unknown };
+  const action = b.action === 'approve' || b.action === 'decline' ? b.action : undefined;
+  if (typeof b.token !== 'string' || !action) {
+    res.status(400).json({ error: 'bad_request', message: 'Invalid request' });
+    return;
+  }
+  try {
+    const r = await runPushAction(b.token, action, (id, d, by) => decideRequest(id, d, by));
+    audit({ userName: r.by, ip: req.ip }, `[requests] request #${r.requestId} ${action}d from a push notification`);
+    res.json({ ok: true, message: action === 'approve' ? 'Request approved' : 'Request declined' });
+  } catch (err) {
+    res.status(400).json({ error: 'failed', message: (err as Error).message });
+  }
 });

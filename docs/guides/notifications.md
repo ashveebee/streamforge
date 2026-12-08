@@ -60,3 +60,10 @@ Discord: see [Beyond this browser](requests.md#beyond-this-browser).
    Screen) and open it from there.
 3. Go to **Settings → Notifications** and click **Push to this device**.
 4. Choose the events in the **Push** channel.
+
+**Approve or decline from the notification.** A push about a new request
+has **Approve** and **Decline** buttons (where the browser shows buttons:
+Android, Windows, macOS Chrome and Edge; iOS doesn't). The decision is made
+in the name of the admin whose device it is and recorded in the audit log.
+Each device's buttons work once and for a day; after the request has been
+decided anywhere, they stop working.

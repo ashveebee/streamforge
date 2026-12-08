@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto';
+import { createActionToken } from './pushActions.js';
 import webpush from 'web-push';
 import { readPref, writePref } from '../lib/db.js';
 import { requestRaw, UpstreamError } from '../lib/http.js';
@@ -46,6 +47,8 @@ export interface EventPayload {
   message: string;
   /** App path to open, e.g. `/sonarr`. */
   url?: string;
+  /** A request waiting for a decision: push notifications get Approve and Decline buttons. */
+  request?: { id: string };
 }
 
 /** Field values per type. Keys listed in SECRET_FIELDS are never returned. */
@@ -190,16 +193,29 @@ export async function pushToUser(userId: string, p: EventPayload) {
   return ok;
 }
 
+/** What a push carries; a waiting request adds buttons, with a token only this device's admin can use. */
+export function pushBody(p: EventPayload, user?: string) {
+  const base = { title: p.title, body: p.message, url: p.url ?? '/' };
+  if (!p.request || !user) return JSON.stringify(base);
+  return JSON.stringify({
+    ...base,
+    actions: [
+      { action: 'approve', title: 'Approve' },
+      { action: 'decline', title: 'Decline' },
+    ],
+    act: createActionToken(p.request.id, user),
+  });
+}
+
 async function sendPush(p: EventPayload) {
   if (!subs.length) throw new Error('No devices have turned on push notifications');
   const { publicKey, privateKey } = vapid();
-  const body = JSON.stringify({ title: p.title, body: p.message, url: p.url ?? '/' });
   const gone: string[] = [];
   let ok = 0;
   await Promise.all(
     subs.map(async (s) => {
       try {
-        await webpush.sendNotification(s, body, {
+        await webpush.sendNotification(s, pushBody(p, s.user), {
           TTL: 3600,
           vapidDetails: { subject: 'https://github.com/ashveebee/streamforge', publicKey, privateKey },
         });
