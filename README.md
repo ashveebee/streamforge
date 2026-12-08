@@ -364,6 +364,16 @@ server.
   two-factor sign-in with an authenticator app.
 - **Update notices.** Admins see when a new StreamForge release is out, with
   what changed since their version and how to update.
+- **Calendar feeds.** Everyone can make a calendar address on their page
+  (Account tab) and subscribe to it in Google Calendar, Apple Calendar or
+  Outlook: episodes and movie releases of what they asked for, or, for people
+  who can see Sonarr or Radarr, everything those apps expect. Addresses can be
+  removed at any time, and admins can revoke anyone's in Settings → Access.
+- **Personal API tokens.** For scripts and home automation: make a token on
+  your page and send it as `Authorization: Bearer sf_…`. It acts as you, read
+  only unless you allow changes, and can never make more tokens, sign in or
+  restore a backup. Only a hash is stored. Jellyfin sign-ins need the Jellyfin
+  API key for this; Emby and Silo sign-ins can't make API tokens yet.
 - **Backup and restore.** Download all settings as one encrypted file and
   restore it on another server from Settings.
 - **Installable.** StreamForge is a progressive web app: install it on a phone

@@ -33,6 +33,7 @@ import { ctxOf } from './auth.js';
 import { disable as disableMfa, mfaUsers } from './services/mfa.js';
 import { hasServerKey } from './services/jellyfin.js';
 import { BackupError, canSelfRestart, createBackup, restartSoon, restoreBackup } from './services/backup.js';
+import { allTokens, removeToken } from './services/tokens.js';
 import { addClient, adapterFor, CLIENT_FIELDS, CLIENT_NAMES, CLIENT_TYPES, describeClients, getClient, removeClient, updateClient } from './services/clients/index.js';
 import { addInstance, describeInstances, getStoredInstance, removeInstance, updateInstance } from './services/instances.js';
 import { describeServers, getStoredServer, ignoredServers, MEDIA_SERVER_NAMES, updateServer, type MediaServerType } from './services/mediaServers.js';
@@ -530,6 +531,16 @@ settingsRouter.post('/apps/import', async (req, res) => {
     results.push({ service: b.service, from: b.from, url: b.url, ok: test.ok, message: test.ok ? undefined : test.message });
   }
   res.json({ results });
+});
+
+/* ----------------------------- personal tokens ----------------------------- */
+
+settingsRouter.get('/tokens', (_req, res) => res.set('Cache-Control', 'no-store').json({ tokens: allTokens() }));
+settingsRouter.delete('/tokens/:id', (req, res) => {
+  const t = removeToken(String(req.params.id));
+  if (!t) return res.status(404).json({ error: 'not_found', message: 'Unknown token' });
+  audit(req, `[settings] ${t.kind === 'api' ? 'API token' : 'calendar address'} “${t.name}” of ${t.userName} revoked`);
+  res.json({ tokens: allTokens() });
 });
 
 /* ---------------------------- download clients ---------------------------- */

@@ -1,0 +1,32 @@
+/** Tokens, calendar feeds and the newer integrations. */
+export default {
+  tokens: {
+    calTitle: 'Calendar',
+    calSubtitle: 'Subscribe in your calendar app to see when what you asked for comes out.',
+    calAll: 'Everything Sonarr and Radarr expect',
+    calMine: 'Only what I asked for',
+    calMake: 'Make a calendar address',
+    calHint: 'Paste this address into Google Calendar (Other calendars → From URL), Apple Calendar (File → New Calendar Subscription) or Outlook (Add calendar → Subscribe from web). Anyone with it can see this calendar, so keep it to yourself.',
+    apiTitle: 'API tokens',
+    apiSubtitle: 'For scripts and home automation. Send one as “Authorization: Bearer …”; it acts as you.',
+    name: 'Name',
+    readOnly: 'Read only',
+    canChange: 'Can make changes',
+    make: 'Make token',
+    shownOnce: 'Copy it now: it won’t be shown again.',
+    copy: 'Copy',
+    copied: 'Copied',
+    none: 'None yet.',
+    lastUsed: 'Last used {when}',
+    neverUsed: 'Never used',
+    remove: 'Remove {name}',
+    confirmRemove: 'Remove “{name}”? Anything using it stops working.',
+    kind: {
+      api: 'API',
+      calendar: 'Calendar',
+    },
+    adminTitle: 'Personal tokens',
+    adminSubtitle: 'API tokens and calendar addresses people have made. Revoke any of them here.',
+    revoke: 'Revoke {name}',
+  },
+};

@@ -26,6 +26,7 @@ import { TitleLink } from '@/components/ui/TitleLink';
 import { ScrollRow } from '@/components/ui/ScrollRow';
 import { LanguagePicker } from '@/components/ui/LanguagePicker';
 import { EditSeasons, NotificationsCard, WatchlistTab } from '@/components/me/MeExtras';
+import { ApiTokensCard, CalendarCard } from '@/components/me/TokensCards';
 import { t as translate, useT } from '@/i18n';
 
 function Shelf({ items, empty }: { items: MeCard[]; empty: string }) {
@@ -216,8 +217,12 @@ export default function MePage() {
             {user?.local && <PasswordCard />}
             <SecuritySection />
             <Devices />
+            <ApiTokensCard />
           </div>
-          <NotificationsCard />
+          <div className="min-w-0 space-y-5">
+            <NotificationsCard />
+            <CalendarCard />
+          </div>
         </div>
       ) : (
       <QueryState query={q} skeleton={<PageLoader label={t('me.loading')} hint={t('me.loadingHint')} />}>

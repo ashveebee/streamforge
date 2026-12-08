@@ -50,7 +50,8 @@ export function allowedAreas(req: Request): Set<Area> | null {
  */
 const LOCAL_ALLOWED = [
   /^\/config$/,
-  /^\/me\/(overview|requests|notify|notify\/test)$/,
+  /^\/me\/(overview|requests|notify|notify\/test|tokens)$/,
+  /^\/me\/tokens\/[a-f0-9]{12}$/,
   /^\/issues(\/\d{1,10}(\/(comments|status))?)?$/,
   /^\/watchlist(\/settings|\/sync|\/(movie|tv)\/\d{1,10})?$/,
   /^\/requests\/(me|options|bulk|push-key|push\/(subscribe|unsubscribe|status)|\d{1,10}|\d{1,10}\/cancel)$/,

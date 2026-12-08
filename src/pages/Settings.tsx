@@ -54,6 +54,7 @@ import { UpdatesSection } from '@/components/settings/UpdatesSection';
 import { RequestsSection } from '@/components/settings/RequestsSection';
 import { PersonalChannelsSection } from '@/components/settings/PersonalChannelsSection';
 import { AccountsSection } from '@/components/settings/AccountsSection';
+import { TokensAdminSection } from '@/components/me/TokensCards';
 import { ConfigureLink } from '@/components/settings/ConfigureLink';
 import { AppConfig, GROUP_TAB } from '@/pages/Configure';
 import { useConfigTargets } from '@/lib/configure';
@@ -692,6 +693,7 @@ export default function SettingsPage() {
             <MembersSection />
             <AccountsSection />
             {!main.other && <SsoSection />}
+            <TokensAdminSection />
           </>
         )}
         {tab.path === 'rules' && <RulesPage embedded />}

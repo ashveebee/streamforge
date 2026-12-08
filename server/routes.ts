@@ -57,6 +57,8 @@ import { account as localAccountOf, accountSettings, createInvite, listAccounts,
 import { editRequest, requestMany, setBlocked, canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, ownRequestsOn, quotaFor, requestCount, requestSettings, setRequestSystem, updateRequestSettings } from './services/requests.js';
 import { addUserPushSubscription, hasUserPushSubscription, pushPublicKey, removeUserPushSubscription, userPushDevices } from './services/notify.js';
 import { infinidiskOverview } from './services/infinidisk.js';
+import { apiTokenBlocker, createToken, removeToken, TokenError, tokensOf } from './services/tokens.js';
+import { canSeeAll } from './services/calendar.js';
 import { bazarrOverview, bazarrSearch } from './services/bazarr.js';
 import { musicMissing, musicOverview, musicQueueRemove, musicSearch, type BookOrMusic } from './services/music.js';
 
@@ -701,6 +703,40 @@ api.get(
   }),
 );
 api.get('/me/requests', handle(null, (req) => myRequests(ctxOf(req.session!))));
+
+/* Personal API and calendar tokens (services/tokens.ts). */
+api.get(
+  '/me/tokens',
+  handle(null, async (req) => {
+    const s = req.session!;
+    return { tokens: tokensOf(s.userId), apiBlocked: apiTokenBlocker(s) ?? null, calendarAll: canSeeAll(s) };
+  }),
+);
+const tokenBody = z.object({ kind: z.enum(['api', 'calendar']), name: z.string().trim().max(60).default(''), readOnly: z.boolean().default(true) }).strict();
+api.post(
+  '/me/tokens',
+  handle(null, async (req) => {
+    const b = tokenBody.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid token');
+    try {
+      const r = createToken(req.session!, b.data);
+      audit(req, `[auth] ${b.data.kind === 'api' ? `API token “${r.token.name}” (${r.token.readOnly ? 'read only' : 'can make changes'})` : `calendar address “${r.token.name}”`} made`);
+      return r;
+    } catch (err) {
+      if (err instanceof TokenError) throw new HttpError(err.status, err.message);
+      throw err;
+    }
+  }),
+);
+api.delete(
+  '/me/tokens/:id',
+  handle(null, async (req) => {
+    const t = removeToken(String(req.params.id), req.session!.userId);
+    if (!t) throw new HttpError(404, 'Unknown token', 'not_found');
+    audit(req, `[auth] ${t.kind === 'api' ? 'API token' : 'calendar address'} “${t.name}” removed`);
+    return { tokens: tokensOf(req.session!.userId) };
+  }),
+);
 
 
 /* --------------------------------- digest -------------------------------- */

@@ -1523,6 +1523,12 @@ app.put('/api/watchlist/settings', (req, res) => {
 app.post('/api/watchlist/sync', json(() => ({ added: 1 })));
 const demoPersonal = { channels: { email: 'alex@example.com', ntfyTopic: 'alex-streamforge', events: { ready: true, declined: true, issues: true } }, available: { email: true, ntfy: true, pushover: true, telegram: false, discord: true } };
 app.get('/api/me/notify', json(() => demoPersonal));
+const DEMO_TOKENS = [
+  { id: 'a1b2c3d4e5f6', kind: 'calendar', name: 'Only what I asked for', userId: 'u1', userName: 'Alex', readOnly: true, hint: 'x9Qa', createdAt: iso(12 * DAY), lastUsedAt: iso(40 * MIN) },
+  { id: 'b1b2c3d4e5f6', kind: 'api', name: 'Home Assistant', userId: 'u1', userName: 'Alex', readOnly: true, hint: 'Lm3e', createdAt: iso(30 * DAY), lastUsedAt: iso(2 * MIN) },
+];
+app.get('/api/me/tokens', json(() => ({ tokens: DEMO_TOKENS, apiBlocked: null, calendarAll: true })));
+app.get('/api/settings/tokens', json(() => ({ tokens: [...DEMO_TOKENS, { id: 'c1b2c3d4e5f6', kind: 'calendar', name: 'Only what I asked for', userId: 'u2', userName: 'Jonah', readOnly: true, hint: 'Pq7r', createdAt: iso(3 * DAY) }] })));
 app.put('/api/me/notify', (req, res) => {
   const { events, ...rest } = req.body ?? {};
   Object.assign(demoPersonal.channels, rest, { events: { ...demoPersonal.channels.events, ...events } });
