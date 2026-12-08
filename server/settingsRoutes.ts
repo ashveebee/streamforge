@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { policyStatus, savePolicySettings } from './services/streamPolicy.js';
+import { WINDOW_DAYS } from './services/rules.js';
 import { appProbe } from './services/extraApps.js';
 import type { Request, Response } from 'express';
 import { requireAdmin } from './auth.js';
@@ -562,6 +564,47 @@ settingsRouter.put('/status-page', (req, res) => {
   const s = updateStatusPage(b.data);
   audit(req, `[settings] public status page ${s.enabled !== before ? (s.enabled ? 'switched on' : 'switched off') : 'updated'}`);
   res.json({ settings: s, services: statusPageCandidates() });
+});
+
+/* ------------------------------ stream policies ----------------------------- */
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 22:00');
+const policyUser = z.object({ id: z.string().max(100).optional(), name: z.string().trim().min(1).max(100) }).strict();
+const policyBody = z
+  .object({
+    enabled: z.boolean().optional(),
+    policies: z
+      .array(
+        z
+          .object({
+            id: z.string().max(64).optional(),
+            name: z.string().trim().min(1).max(80),
+            enabled: z.boolean(),
+            everyone: z.boolean(),
+            users: z.array(policyUser).max(200),
+            except: z.array(policyUser).max(200),
+            curfew: z.object({ from: hhmm, to: hhmm, days: z.enum(WINDOW_DAYS) }).strict().optional(),
+            maxStreams: z.number().int().min(1).max(50).optional(),
+            maxRemote: z.number().int().min(0).max(50).optional(),
+            action: z.enum(['alert', 'message', 'stop']),
+            message: z.string().trim().max(400),
+            graceSeconds: z.number().int().min(0).max(3600),
+          })
+          .strict()
+          .refine((p) => p.curfew || p.maxStreams !== undefined || p.maxRemote !== undefined, 'Give the policy a curfew or a limit')
+          .refine((p) => p.everyone || p.users.length > 0, 'Choose who the policy covers'),
+      )
+      .max(30)
+      .optional(),
+  })
+  .strict();
+settingsRouter.get('/stream-policies', (_req, res) => res.set('Cache-Control', 'no-store').json(policyStatus()));
+settingsRouter.put('/stream-policies', (req, res) => {
+  const b = policyBody.safeParse(req.body ?? {});
+  if (!b.success) return badRequest(res, b.error.issues[0]?.message ?? 'Invalid settings');
+  const r = savePolicySettings(b.data);
+  audit(req, `[settings] stream policies ${b.data.enabled === undefined ? 'updated' : b.data.enabled ? 'switched on' : 'switched off'} (${r.policies.length} polic${r.policies.length === 1 ? 'y' : 'ies'})`);
+  res.json(r);
 });
 
 /* --------------------------- Home Assistant (MQTT) --------------------------- */

@@ -17,6 +17,7 @@ import { startPlaybackRecorder } from './services/playStats.js';
 import { startStorageSampler } from './services/storage.js';
 import { startClientSampler } from './services/clients/index.js';
 import { startPlaybackGuard } from './services/playbackGuard.js';
+import { startStreamPolicies } from './services/streamPolicy.js';
 import { hooksRouter } from './hooks.js';
 import { publicRouter } from './publicRoutes.js';
 import { startHomeAssistant } from './services/homeassistant.js';
@@ -134,6 +135,7 @@ app.listen(config.port, config.host, () => {
   startStorageSampler();
   startClientSampler();
   startPlaybackGuard();
+  startStreamPolicies();
   startDigest();
   startRules();
   startHomeAssistant();

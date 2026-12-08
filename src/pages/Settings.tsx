@@ -59,6 +59,7 @@ import { RequestsSection } from '@/components/settings/RequestsSection';
 import { PersonalChannelsSection } from '@/components/settings/PersonalChannelsSection';
 import { AccountsSection } from '@/components/settings/AccountsSection';
 import { TokensAdminSection } from '@/components/me/TokensCards';
+import { StreamPoliciesSection } from '@/components/settings/StreamPoliciesSection';
 import { ConfigureLink } from '@/components/settings/ConfigureLink';
 import { AppConfig, GROUP_TAB } from '@/pages/Configure';
 import { useConfigTargets } from '@/lib/configure';
@@ -702,6 +703,7 @@ export default function SettingsPage() {
         {tab.path === 'access' && (
           <>
             <MembersSection />
+            <StreamPoliciesSection />
             <AccountsSection />
             {!main.other && <SsoSection />}
             <TokensAdminSection />

@@ -310,6 +310,11 @@ server.
 - **Transcode and bandwidth alerts.** Get alerted when too many streams
   transcode at once, total bandwidth passes a limit, or a 4K file is being
   transcoded (optionally messaging the viewer).
+- **Stream policies.** House rules per person or for everyone (with
+  exceptions): a curfew ("no streaming 21:30–06:30 on school nights"), a
+  limit on streams at once, and a limit on streams away from home. A stream
+  that breaks one can alert admins, get a message on the screen, or get a
+  message and then be stopped after a grace period. Settings → Access.
 - **Buffering diagnosis.** StreamForge records every stream, the host's CPU
   and network, download client speeds and Jellyfin's response time every 15
   seconds, and keeps three days. It spots streams that fell behind real time

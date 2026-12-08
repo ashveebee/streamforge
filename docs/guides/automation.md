@@ -60,6 +60,27 @@ automation:
 StreamForge's own **Rules** can do the same without Home Assistant (see
 Settings → Rules: "Pause downloads while people watch").
 
+## Stream policies
+
+**Settings → Access → Stream policies** sets house rules for streaming. Each
+policy covers everyone (leave people out with **Except**) or only the people
+you pick, from those StreamForge has seen play, and has any of:
+
+- **Curfew:** no streaming between two times, every day, on weekdays or at
+  weekends. Overnight windows such as 22:00–06:00 work.
+- **Streams at once per person:** the oldest streams keep playing; newer ones
+  are over the limit.
+- **Streams away from home per person:** counts streams from public
+  addresses. Behind a reverse proxy the media server has to see the viewer's
+  real address (Jellyfin: Networking → Known proxies).
+
+A stream that breaks a policy always alerts admins (the **Playback alert**
+notification event). It can also get a message on the screen, or a message
+and then be stopped after the grace period you choose. Plex can't show
+messages, so there the message becomes the reason shown when a stream is
+stopped. StreamForge checks every 30 seconds; the section lists what it did
+recently.
+
 ## Personal API tokens
 
 On your page (click your name → **Account**), **API tokens → Make token**.
