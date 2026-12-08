@@ -263,6 +263,8 @@ server.
   Jellyfin's own record (the last time each user finished each movie and
   episode), Emby's activity log or Plex's watch history, so it isn't empty on
   day one.
+  Coming from Tautulli? Import its history in Settings → System to bring
+  in every play with its device, player and watch time.
 - **Your own page.** Everyone gets a page (click your name in the sidebar)
   with continue watching, next up, watch history, their Seerr requests,
   signed-in devices and two-factor settings.

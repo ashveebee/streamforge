@@ -50,4 +50,14 @@ export default {
     shown: 'Services on the page',
     open: 'Open the page',
   },
+  tautulli: {
+    title: 'Import watch history from Tautulli',
+    hint: 'Brings Tautulli’s plays into Stats and Watch history, with device, player, how each played and how long was watched. Only plays from before StreamForge started recording each person are added, and importing again only adds what’s new. The API key isn’t saved.',
+    url: 'Tautulli address, such as http://tautulli:8181',
+    key: 'API key (Settings → Web Interface)',
+    import: 'Import',
+    running: 'Importing… {read} of {total} plays read',
+    done: 'Last import {when}: {imported} plays added, {skipped} already there or recorded by StreamForge',
+    failed: 'The import stopped: {error}',
+  },
 };

@@ -34,6 +34,7 @@ import { disable as disableMfa, mfaUsers } from './services/mfa.js';
 import { hasServerKey } from './services/jellyfin.js';
 import { BackupError, canSelfRestart, createBackup, restartSoon, restoreBackup } from './services/backup.js';
 import { allTokens, removeToken } from './services/tokens.js';
+import { startTautulliImport, tautulliStatus, testTautulli } from './services/tautulli.js';
 import { statusPageCandidates, statusPageSettings, updateStatusPage } from './services/statusPage.js';
 import { addClient, adapterFor, CLIENT_FIELDS, CLIENT_NAMES, CLIENT_TYPES, describeClients, getClient, removeClient, updateClient } from './services/clients/index.js';
 import { addInstance, describeInstances, getStoredInstance, removeInstance, updateInstance } from './services/instances.js';
@@ -552,6 +553,32 @@ settingsRouter.put('/status-page', (req, res) => {
   const s = updateStatusPage(b.data);
   audit(req, `[settings] public status page ${s.enabled !== before ? (s.enabled ? 'switched on' : 'switched off') : 'updated'}`);
   res.json({ settings: s, services: statusPageCandidates() });
+});
+
+/* ----------------------------- Tautulli import ----------------------------- */
+
+const tautulliBody = z.object({ url: z.string().trim().url('Enter Tautulli’s address, such as http://tautulli:8181').max(500), apiKey: z.string().trim().min(8, 'Paste Tautulli’s API key').max(200) }).strict();
+settingsRouter.get('/tautulli', (_req, res) => res.set('Cache-Control', 'no-store').json(tautulliStatus()));
+settingsRouter.post('/tautulli/test', async (req, res) => {
+  const b = tautulliBody.safeParse(req.body ?? {});
+  if (!b.success) return badRequest(res, b.error.issues[0]?.message ?? 'Invalid request');
+  try {
+    res.json({ ok: true, ...(await testTautulli(b.data.url, b.data.apiKey)) });
+  } catch (err) {
+    res.json({ ok: false, message: (err as Error).message });
+  }
+});
+settingsRouter.post('/tautulli/import', async (req, res) => {
+  const b = tautulliBody.safeParse(req.body ?? {});
+  if (!b.success) return badRequest(res, b.error.issues[0]?.message ?? 'Invalid request');
+  try {
+    await testTautulli(b.data.url, b.data.apiKey);
+    const s = startTautulliImport(b.data.url, b.data.apiKey);
+    audit(req, `[settings] watch history import from Tautulli started`);
+    res.json(s);
+  } catch (err) {
+    res.status(err instanceof UpstreamError && err.status === 409 ? 409 : 400).json({ error: 'bad_request', message: (err as Error).message });
+  }
 });
 
 /* ----------------------------- personal tokens ----------------------------- */

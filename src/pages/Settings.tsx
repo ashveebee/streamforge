@@ -52,6 +52,7 @@ import { MoonfinSection } from '@/components/settings/MoonfinSection';
 import { KometaSection } from '@/components/settings/KometaSection';
 import { UpdatesSection } from '@/components/settings/UpdatesSection';
 import { StatusPageSection } from '@/components/settings/StatusPageSection';
+import { TautulliSection } from '@/components/settings/TautulliSection';
 import { RequestsSection } from '@/components/settings/RequestsSection';
 import { PersonalChannelsSection } from '@/components/settings/PersonalChannelsSection';
 import { AccountsSection } from '@/components/settings/AccountsSection';
@@ -704,6 +705,7 @@ export default function SettingsPage() {
             <UpdatesSection />
             <StatusPageSection />
             <BackupSection />
+            <TautulliSection />
             <AppHistoryLink />
           </>
         )}

@@ -51,6 +51,16 @@ const ext: Messages['ext'] = {
     shown: 'Dienste auf der Seite',
     open: 'Seite öffnen',
   },
+  tautulli: {
+    title: 'Wiedergabeverlauf aus Tautulli importieren',
+    hint: 'Übernimmt Tautullis Wiedergaben in Statistiken und Verlauf – mit Gerät, Player, Wiedergabeart und Sehdauer. Es kommen nur Wiedergaben aus der Zeit, bevor StreamForge die jeweilige Person aufgezeichnet hat; ein erneuter Import fügt nur Neues hinzu. Der API-Schlüssel wird nicht gespeichert.',
+    url: 'Tautulli-Adresse, z. B. http://tautulli:8181',
+    key: 'API-Schlüssel (Settings → Web Interface)',
+    import: 'Importieren',
+    running: 'Importiere… {read} von {total} Wiedergaben gelesen',
+    done: 'Letzter Import {when}: {imported} Wiedergaben hinzugefügt, {skipped} schon vorhanden oder von StreamForge aufgezeichnet',
+    failed: 'Der Import wurde abgebrochen: {error}',
+  },
 };
 
 export default ext;

@@ -51,6 +51,16 @@ const ext: Messages['ext'] = {
     shown: 'Serviços na página',
     open: 'Abrir a página',
   },
+  tautulli: {
+    title: 'Importar o histórico do Tautulli',
+    hint: 'Traz as reproduções do Tautulli para Estatísticas e Histórico, com dispositivo, player, como tocou e quanto foi assistido. Só entram as de antes de o StreamForge começar a registrar cada pessoa, e importar de novo só acrescenta o que é novo. A chave de API não é salva.',
+    url: 'Endereço do Tautulli, como http://tautulli:8181',
+    key: 'Chave de API (Settings → Web Interface)',
+    import: 'Importar',
+    running: 'Importando… {read} de {total} reproduções lidas',
+    done: 'Última importação {when}: {imported} reproduções adicionadas, {skipped} já existiam ou foram registradas pelo StreamForge',
+    failed: 'A importação parou: {error}',
+  },
 };
 
 export default ext;
