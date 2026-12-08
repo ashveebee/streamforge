@@ -1176,8 +1176,8 @@ export async function requestsOverview(srv: JfServerTarget) {
 }
 
 /** Pending requests, for new-request alerts. */
-export async function pendingRequests(srv: JfServerTarget) {
-  return listRequests(srv, { view: 'needs_approval', limit: 20 });
+export async function pendingRequests(srv: JfServerTarget, limit = 20) {
+  return listRequests(srv, { view: 'needs_approval', limit });
 }
 
 /** One person's requests (by their Silo user id), newest first. */

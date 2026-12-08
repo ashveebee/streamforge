@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { calendarFor } from './services/calendar.js';
+import { calendarOwner } from './services/calendarOwner.js';
 import { publicStatus } from './services/statusPage.js';
 import { findToken, touchToken } from './services/tokens.js';
 import { runPushAction } from './services/pushActions.js';
-import { decideRequest } from './services/seerr.js';
+import { decideRequest, requestStillPending } from './services/seerr.js';
 import { audit } from './lib/audit.js';
 
 /*
@@ -26,10 +27,16 @@ publicRouter.get('/calendar/:token', async (req, res) => {
     res.status(404).type('text/plain').send('Unknown or revoked calendar address');
     return;
   }
+  // The address only works while its owner could still sign in.
+  const owner = await calendarOwner(t);
+  if (!owner.ok) {
+    res.status(404).type('text/plain').send('Unknown or revoked calendar address');
+    return;
+  }
   touchToken(t, req.ip);
   try {
     const scope = req.query.scope === 'all' ? 'all' : 'requests';
-    const body = await calendarFor(t, scope);
+    const body = await calendarFor(t, scope, owner.isAdmin);
     res.set({ 'Cache-Control': 'private, max-age=900', 'Content-Disposition': 'inline; filename="streamforge.ics"' }).type('text/calendar; charset=utf-8').send(body);
   } catch (err) {
     res.status(502).type('text/plain').send(`Could not build the calendar: ${(err as Error).message}`);
@@ -53,7 +60,10 @@ publicRouter.post('/push-action', async (req, res) => {
     return;
   }
   try {
-    const r = await runPushAction(b.token, action, (id, d, by) => decideRequest(id, d, by));
+    const r = await runPushAction(b.token, action, async (id, d, by) => {
+      if (!(await requestStillPending(id))) throw new Error('This request was already handled');
+      await decideRequest(id, d, by);
+    });
     audit({ userName: r.by, ip: req.ip }, `[requests] request #${r.requestId} ${action}d from a push notification`);
     res.json({ ok: true, message: action === 'approve' ? 'Request approved' : 'Request declined' });
   } catch (err) {

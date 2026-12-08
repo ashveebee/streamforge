@@ -2,7 +2,7 @@ import './helpers/tmpData.js';
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { Session } from '../server/lib/sessions.js';
-import { createToken, findToken, removeToken, sessionFor, TokenError, tokenMayCall, tokensOf } from '../server/services/tokens.js';
+import { apiPath, BEARER_TOKEN, createToken, findToken, removeToken, sessionFor, TokenError, tokenMayCall, tokensOf } from '../server/services/tokens.js';
 import { buildIcs, fold, onlyRequested, type CalEvent } from '../server/services/calendar.js';
 
 const session = (over: Partial<Session> = {}): Session => ({ id: 's', userId: 'u1', userName: 'Alex', isAdmin: false, token: 'jf', deviceId: 'd', createdAt: 0, expiresAt: Date.now() + 1e6, lastValidatedAt: Date.now(), method: 'local', ...over });
@@ -27,6 +27,30 @@ describe('personal tokens', () => {
     const w = findToken(createToken(session(), { kind: 'api', name: 'HA', readOnly: false }).secret, 'api')!;
     assert.equal(tokenMayCall(w, 'POST', '/requests'), true);
     for (const p of ['/me/tokens', '/me/tokens/abc', '/settings/tokens', '/settings/backup/restore', '/auth/logout']) assert.equal(tokenMayCall(w, 'GET', p), false, p);
+  });
+
+  test('blocked paths are checked on the full URL, whatever the case, escapes or slashes', () => {
+    const w = findToken(createToken(session(), { kind: 'api', name: 'HA', readOnly: false }).secret, 'api')!;
+    for (const p of [
+      '/api/auth/mfa/setup',
+      '/api/auth/sessions/abc?x=1',
+      '/api/Auth/password',
+      '/api/Settings/Backup/restore',
+      '/API/SETTINGS/TOKENS/abc',
+      '/api//settings/backup',
+      '/api/%73ettings/backup',
+      '/api/me/Tokens',
+    ])
+      assert.equal(tokenMayCall(w, 'POST', p), false, p);
+    assert.equal(tokenMayCall(w, 'POST', '/api/requests'), true);
+    assert.equal(tokenMayCall(w, 'GET', '/api/settings/tokensmith'), true, 'only the tokens endpoint itself');
+    assert.equal(apiPath('/api/Me/Overview?a=b'), '/me/overview');
+    assert.equal(apiPath('/api/%zz'), '/%zz');
+  });
+
+  test('the bearer header pattern is the one both checks use', () => {
+    assert.ok(BEARER_TOKEN.test(`Bearer sf_${'a'.repeat(30)}`));
+    assert.ok(!BEARER_TOKEN.test('Bearer sf_x'), 'a short one is not a token, so it gets no CSRF pass');
   });
 
   test('API tokens are refused for Emby and app sessions', () => {

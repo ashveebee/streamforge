@@ -82,6 +82,22 @@ describe('enforce', () => {
     assert.deepEqual(calls, [['b', 'stop', 'One screen please']]);
   });
 
+  test('a stop the media server refused is tried again on the next pass', async () => {
+    savePolicySettings({ enabled: true, policies: [policy({ action: 'stop', graceSeconds: 0, maxStreams: 1 })] });
+    let fail = true;
+    const flaky = async (id: string, c: 'message' | 'stop', t?: string) => {
+      if (fail) throw new Error('timeout');
+      calls.push([id, c, t]);
+    };
+    const s = [stream('a', 'Sam'), stream('b', 'Sam')];
+    await enforce(s, at(12), flaky, true);
+    assert.deepEqual(calls, []);
+    assert.ok(!policyStatus().recent.some((e) => e.did === 'stopped' || e.did === 'messaged'), 'nothing recorded as done');
+    fail = false;
+    await enforce(s, new Date(at(12).getTime() + 30_000), flaky, true);
+    assert.deepEqual(calls.map((c) => [c[0], c[1]]), [['b', 'message'], ['b', 'stop']]);
+  });
+
   test('switched off as a whole, nothing happens', async () => {
     savePolicySettings({ enabled: false, policies: [policy({ action: 'stop', graceSeconds: 0, maxStreams: 1 })] });
     await enforce([stream('a', 'Sam'), stream('b', 'Sam')], at(12), control, true);

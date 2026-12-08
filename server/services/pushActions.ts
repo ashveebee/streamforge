@@ -46,14 +46,33 @@ function find(raw: string, now: number) {
 
 type Decide = (requestId: string, decision: PushDecision, by: string) => Promise<unknown>;
 
-/** Runs a button press. Throws with a message fit to show on the notification. */
+/** A request was decided (anywhere): its buttons stop working. */
+export function forgetPushActions(requestId: string) {
+  const before = tokens.length;
+  tokens = tokens.filter((x) => x.requestId !== requestId);
+  if (tokens.length !== before) persist();
+}
+
+/**
+ * Runs a button press. Throws with a message fit to show on the notification.
+ * The request's tokens are taken before deciding, so a second press (on this
+ * device or another) is refused rather than deciding twice; if deciding
+ * fails they're put back for another try.
+ */
 export async function runPushAction(raw: string, decision: PushDecision, decide: Decide, now = Date.now()) {
   if (!/^pa_[\w-]{20,64}$/.test(raw)) throw new Error('This button has expired');
   const t = find(raw, now);
   if (!t) throw new Error('This button has expired or the request was already handled');
-  await decide(t.requestId, decision, t.by);
+  const taken = tokens.filter((x) => x.requestId === t.requestId);
   tokens = tokens.filter((x) => x.requestId !== t.requestId);
   persist();
+  try {
+    await decide(t.requestId, decision, t.by);
+  } catch (err) {
+    tokens = [...tokens, ...taken];
+    persist();
+    throw err;
+  }
   return { requestId: t.requestId, by: t.by };
 }
 

@@ -182,8 +182,9 @@ export function canSeeAll(t: Pick<PersonalToken, 'isAdmin' | 'method'>) {
   return areas.includes('sonarr') || areas.includes('radarr');
 }
 
-export async function calendarFor(t: PersonalToken, scope: 'all' | 'requests') {
-  const all = scope === 'all' && canSeeAll(t);
+/** `isAdmin` is the owner's standing now (see calendarOwner.ts), not when the address was made. */
+export async function calendarFor(t: PersonalToken, scope: 'all' | 'requests', isAdmin: boolean) {
+  const all = scope === 'all' && canSeeAll({ method: t.method, isAdmin });
   const events = await allEvents();
   const list = all ? events : onlyRequested(events, requestedKeys(t.userId));
   return buildIcs(all ? 'StreamForge' : `StreamForge – ${t.userName}’s requests`, list);

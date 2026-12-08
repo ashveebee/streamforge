@@ -116,3 +116,5 @@ Calendar apps refresh it every hour or so.
 
 Anyone with the address can read that calendar, so keep it to yourself; remove
 it from your page to stop it working.
+It also stops working when your account is removed or can no longer sign in
+(checked every 15 minutes).

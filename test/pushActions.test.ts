@@ -2,7 +2,7 @@ import './helpers/tmpData.js';
 import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
 import { pushBody } from '../server/services/notify.js';
-import { createActionToken, resetPushActions, runPushAction } from '../server/services/pushActions.js';
+import { createActionToken, forgetPushActions, resetPushActions, runPushAction } from '../server/services/pushActions.js';
 
 describe('push actions', () => {
   let calls: [string, string, string][];
@@ -37,6 +37,25 @@ describe('push actions', () => {
     await assert.rejects(runPushAction(a, 'approve', async () => Promise.reject(new Error('Seerr is down'))), /Seerr is down/);
     await runPushAction(a, 'approve', decide);
     assert.deepEqual(calls, [['9', 'approve', 'Alex']]);
+  });
+
+  test('a decision made elsewhere spends the buttons', async () => {
+    const a = createActionToken('11', 'Alex');
+    forgetPushActions('11');
+    await assert.rejects(runPushAction(a, 'approve', decide), /already handled/);
+    assert.deepEqual(calls, []);
+  });
+
+  test('two presses at once decide only once', async () => {
+    const a = createActionToken('12', 'Alex');
+    const b = createActionToken('12', 'Sam');
+    let release!: () => void;
+    const slow = (id: string, d: string, by: string) => new Promise<void>((r) => (release = r)).then(() => void calls.push([id, d, by]));
+    const first = runPushAction(a, 'approve', slow);
+    await assert.rejects(runPushAction(b, 'decline', decide), /already handled/);
+    release();
+    await first;
+    assert.deepEqual(calls, [['12', 'approve', 'Alex']]);
   });
 
   test('only request pushes get buttons, each with its own token', () => {

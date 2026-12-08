@@ -297,11 +297,19 @@ async function limitDownloads(mbps: number) {
   const snaps = new Map(clientsSnapshot().clients.map((c) => [c.id, c]));
   let n = 0;
   for (const c of enabledClients()) {
-    const cur = snaps.get(c.id);
+    const adapter = adapterFor(c);
     // Remember the user's own limits the first time; a second limit keeps the original.
-    if (!savedLimits.has(c.id)) savedLimits.set(c.id, { down: cur?.downLimit ?? 0, up: cur?.upLimit ?? 0 });
+    if (!savedLimits.has(c.id)) {
+      // Read them from the client now; the last sample is only a fallback. With
+      // neither, the limits are unknown: leave this client alone rather than
+      // record "unlimited" and wipe its own limits when restoring.
+      const cached = snaps.get(c.id);
+      const cur = await adapter.snapshot().catch(() => (cached?.online ? cached : undefined));
+      if (!cur) continue;
+      savedLimits.set(c.id, { down: cur.downLimit ?? 0, up: cur.upLimit ?? 0 });
+    }
     try {
-      await adapterFor(c).setLimits(bytes, savedLimits.get(c.id)!.up);
+      await adapter.setLimits(bytes, savedLimits.get(c.id)!.up);
       n++;
     } catch {
       /* the client may be offline; the next firing tries again */
@@ -472,26 +480,52 @@ export function validateRule(input: Omit<Rule, 'id' | 'createdAt'>) {
   if (!input.actions.length) throw new RuleError('Pick at least one action');
 }
 
-export function saveRule(input: Omit<Rule, 'id' | 'createdAt'> & { id?: string }) {
+/**
+ * A rule that's in effect (it fired and hasn't cleared) is about to stop
+ * being checked as it is: changed, switched off or removed. Its own "when it
+ * clears" actions run now, so nothing it did (paused or slowed downloads)
+ * stays behind with no rule left to undo it.
+ */
+async function release(r: Rule, why: string) {
+  const s = state.get(r.id);
+  if (!s?.active) return;
+  s.active = false;
+  s.lastCleared = new Date().toISOString();
+  if (r.clearActions?.length) await act(r, { matched: false, summary: why }, r.clearActions, 'cleared').catch((err: unknown) => console.warn(`[rules] undoing “${r.name}”: ${(err as Error).message}`));
+}
+
+export async function saveRule(input: Omit<Rule, 'id' | 'createdAt'> & { id?: string }) {
   validateRule(input);
   const cur = input.id ? rules.find((r) => r.id === input.id) : undefined;
   if (input.id && !cur) throw new RuleError('Unknown rule');
   const rule: Rule = { ...input, name: input.name.trim() || CONDITIONS[input.condition].label, id: cur?.id ?? randomBytes(5).toString('hex'), createdAt: cur?.createdAt ?? new Date().toISOString() };
+  const changed =
+    !!cur &&
+    (cur.condition !== rule.condition ||
+      cur.value !== rule.value ||
+      JSON.stringify(cur.window) !== JSON.stringify(rule.window) ||
+      JSON.stringify(cur.actions) !== JSON.stringify(rule.actions) ||
+      JSON.stringify(cur.clearActions ?? []) !== JSON.stringify(rule.clearActions ?? []) ||
+      cur.limitMbps !== rule.limitMbps);
+  // Undo with the old rule's clear actions: they match what it did.
+  if (cur && (changed || (cur.enabled && !rule.enabled))) await release(cur, changed ? 'The rule was changed' : 'The rule was switched off');
   rules = cur ? rules.map((r) => (r.id === rule.id ? rule : r)) : [...rules, rule];
   // A changed rule starts fresh.
-  if (cur && (cur.condition !== rule.condition || cur.value !== rule.value || JSON.stringify(cur.window) !== JSON.stringify(rule.window))) state.delete(rule.id);
+  if (changed) state.delete(rule.id);
   writePref('rules', rules);
   persistState();
   return rule;
 }
 
-export function removeRule(id: string) {
-  const before = rules.length;
+export async function removeRule(id: string) {
+  const cur = rules.find((r) => r.id === id);
+  if (!cur) return false;
+  await release(cur, 'The rule was removed');
   rules = rules.filter((r) => r.id !== id);
   state.delete(id);
   writePref('rules', rules);
   persistState();
-  return rules.length !== before;
+  return true;
 }
 
 /** Evaluates a rule now. With `fire`, its actions run if it matches. */

@@ -142,6 +142,9 @@ function record(e: Omit<PolicyEvent, 'at'>) {
   recent.splice(30);
 }
 
+/** Runs a session command; true when the media server accepted it. */
+const sent = (fn: () => Promise<unknown>) => fn().then(() => true, (err: unknown) => (console.warn(`[policies] ${(err as Error).message}`), false));
+
 const BREACH_TEXT: Record<Breach, string> = { curfew: 'during curfew', streams: 'over their stream limit', remote: 'over their away-from-home limit' };
 
 /** One pass: finds breaches and acts on them. `control` is the session remote, swappable for tests. */
@@ -172,14 +175,14 @@ export async function enforce(
       handled.set(key, h);
       emit('playback_alert', { title: `${v.user} is streaming ${BREACH_TEXT[v.breach]}`, message: `${p.name}: ${titleOf(s)} on ${s.device ?? s.client ?? 'a device'}`, url: '/now-playing' });
       record({ ...base, did: 'alerted' });
-      if (p.action !== 'alert' && canMessage) {
-        await control(v.sessionId, 'message', text).catch(() => undefined);
-        h.messaged = true;
-        record({ ...base, did: 'messaged' });
-      }
     }
-    if (p.action === 'stop' && !h.stopped && t - h.at >= p.graceSeconds * 1000) {
-      await control(v.sessionId, 'stop', text).catch(() => undefined);
+    // Each step counts only once the media server took it; a failed one is tried again on the next pass.
+    // The grace period runs from when the breach was first seen, so a failed message doesn't delay the stop.
+    if (p.action !== 'alert' && canMessage && !h.messaged && (await sent(() => control(v.sessionId, 'message', text)))) {
+      h.messaged = true;
+      record({ ...base, did: 'messaged' });
+    }
+    if (p.action === 'stop' && !h.stopped && t - h.at >= p.graceSeconds * 1000 && (await sent(() => control(v.sessionId, 'stop', text)))) {
       h.stopped = true;
       active.add(`${v.sessionId}:stop`);
       record({ ...base, did: 'stopped' });

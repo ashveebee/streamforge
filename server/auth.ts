@@ -1,4 +1,4 @@
-import { findToken, sessionFor, tokenMayCall, touchToken } from './services/tokens.js';
+import { BEARER_TOKEN, findToken, sessionFor, tokenMayCall, touchToken } from './services/tokens.js';
 import { createHash, randomBytes } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { Router } from 'express';
@@ -83,7 +83,7 @@ export const ctxOf = (s: Session): jellyfin.JfCtx => ({
  * that revoking a device or disabling a user in Jellyfin takes effect here too.
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
-  const bearer = /^Bearer\s+(sf_[\w-]{20,})$/.exec(req.get('authorization') ?? '')?.[1];
+  const bearer = BEARER_TOKEN.exec(req.get('authorization') ?? '')?.[1];
   if (bearer) {
     // Personal API tokens (see services/tokens.ts): act as their owner, re-validated like a session.
     const t = findToken(bearer, 'api');
@@ -91,7 +91,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       res.status(401).json({ error: 'unauthenticated', message: 'Unknown or revoked API token' });
       return;
     }
-    if (!tokenMayCall(t, req.method, req.path)) {
+    // The full URL: under a router (such as /api/auth) req.path is only the part after where it's mounted.
+    if (!tokenMayCall(t, req.method, req.originalUrl)) {
       res.status(403).json({ error: 'forbidden', message: t.readOnly ? 'This API token is read only' : 'API tokens can’t do this' });
       return;
     }
@@ -252,7 +253,8 @@ export const sessionHandle = (s: Session) => createHash('sha256').update(s.id).d
  */
 export function requireCsrfHeader(req: Request, res: Response, next: NextFunction) {
   // A bearer token isn't sent by browsers on their own, so it can't be forged across sites.
-  if (/^Bearer\s+sf_/.test(req.get('authorization') ?? '')) return next();
+  // Only a well-formed one, the same requireAuth accepts: anything else signs in with the cookie.
+  if (BEARER_TOKEN.test(req.get('authorization') ?? '')) return next();
   if (req.method !== 'GET' && req.method !== 'HEAD' && req.get('x-streamforge') !== '1') {
     res.status(403).json({ error: 'forbidden', message: 'Missing request header' });
     return;

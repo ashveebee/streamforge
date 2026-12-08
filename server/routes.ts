@@ -59,7 +59,7 @@ import { account as localAccountOf, accountSettings, createInvite, listAccounts,
 import { editRequest, requestMany, setBlocked, canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, ownRequestsOn, quotaFor, requestCount, requestSettings, setRequestSystem, updateRequestSettings } from './services/requests.js';
 import { addUserPushSubscription, hasUserPushSubscription, pushPublicKey, removeUserPushSubscription, userPushDevices } from './services/notify.js';
 import { infinidiskOverview } from './services/infinidisk.js';
-import { apiTokenBlocker, createToken, removeToken, TokenError, tokensOf } from './services/tokens.js';
+import { apiTokenBlocker, createToken, removeToken, removeTokensOf, TokenError, tokensOf } from './services/tokens.js';
 import { canSeeAll } from './services/calendar.js';
 import { bazarrOverview, bazarrSearch } from './services/bazarr.js';
 import { musicMissing, musicOverview, musicQueueRemove, musicSearch, type BookOrMusic } from './services/music.js';
@@ -1303,6 +1303,8 @@ api.delete(
     const name = localAccountOf(id)?.username ?? id;
     removeAccount(id);
     endSessionsOf(id);
+    // Their API tokens and calendar addresses go with the account.
+    removeTokensOf(id);
     audit(req, `[accounts] ${name} removed`);
     return accountsView();
   }),
@@ -1639,7 +1641,7 @@ api.post(
     const b = ruleBody.safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid rule');
     try {
-      const r = saveRule(b.data as Parameters<typeof saveRule>[0]);
+      const r = await saveRule(b.data as Parameters<typeof saveRule>[0]);
       audit(req, `[rules] rule “${r.name}” added`);
       return rulesStatus();
     } catch (err) {
@@ -1654,7 +1656,7 @@ api.put(
     const b = ruleBody.safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid rule');
     try {
-      const r = saveRule({ ...(b.data as Parameters<typeof saveRule>[0]), id: String(req.params.id) });
+      const r = await saveRule({ ...(b.data as Parameters<typeof saveRule>[0]), id: String(req.params.id) });
       audit(req, `[rules] rule “${r.name}” updated`);
       return rulesStatus();
     } catch (err) {
@@ -1666,7 +1668,7 @@ api.delete(
   '/rules/:id',
   requireAdmin,
   handle(null, async (req) => {
-    if (!removeRule(String(req.params.id))) throw new HttpError(404, 'Unknown rule', 'not_found');
+    if (!(await removeRule(String(req.params.id)))) throw new HttpError(404, 'Unknown rule', 'not_found');
     audit(req, `[rules] rule ${String(req.params.id)} removed`);
     return rulesStatus();
   }),

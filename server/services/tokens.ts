@@ -176,9 +176,30 @@ function build(t: PersonalToken): Session {
   return { ...base, method: 'oidc', token: serverApiKey() ?? '' };
 }
 
+/** An `Authorization` header carrying a personal API token; the token is the first group. */
+export const BEARER_TOKEN = /^Bearer\s+(sf_[\w-]{20,})$/;
+
 /** Paths an API token may never call (below /api). */
-const TOKEN_BLOCKED = [/^\/auth(\/|$)/, /^\/me\/tokens/, /^\/settings\/tokens/, /^\/settings\/backup/];
+const TOKEN_BLOCKED = [/^\/auth(\/|$)/, /^\/me\/tokens(\/|$)/, /^\/settings\/tokens(\/|$)/, /^\/settings\/backup(\/|$)/];
+
+/**
+ * The path below /api a request is for, as routing sees it: from the full
+ * URL (a router's own `req.path` is relative to where it's mounted), decoded,
+ * lowercased (routing ignores case) and with repeated slashes collapsed.
+ */
+export function apiPath(originalUrl: string) {
+  let p = originalUrl.split('?')[0] ?? '';
+  try {
+    p = decodeURIComponent(p);
+  } catch {
+    // Malformed escapes: check it as written.
+  }
+  p = p.toLowerCase().replace(/\/{2,}/g, '/');
+  return p.startsWith('/api/') || p === '/api' ? p.slice(4) || '/' : p;
+}
+
 export function tokenMayCall(t: PersonalToken, method: string, path: string) {
-  if (TOKEN_BLOCKED.some((re) => re.test(path))) return false;
+  const p = apiPath(path);
+  if (TOKEN_BLOCKED.some((re) => re.test(p))) return false;
   return !t.readOnly || method === 'GET' || method === 'HEAD';
 }
