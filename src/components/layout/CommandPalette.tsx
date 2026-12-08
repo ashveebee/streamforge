@@ -54,7 +54,7 @@ function usePages(): PageCmd[] {
     if (canSee('now-playing')) out.push({ key: 'p:/now-playing', label: t('nav.nowPlaying'), path: '/now-playing', icon: PlayCircle, keywords: 'now playing streams sessions' });
     if (canSee('stats')) out.push({ key: 'p:/stats', label: t('nav.stats'), path: '/stats', icon: BarChart3, keywords: 'stats plays watch time' });
     if (canSee('library')) out.push({ key: 'p:/library', label: t('nav.libraryHealth'), path: '/library', icon: Stethoscope, keywords: 'library health missing upgrades cleanup unwatched' });
-    if (canSee('downloads') && cfg?.downloadClients) out.push({ key: 'p:/downloads', label: t('nav.downloads'), path: '/downloads', icon: Download, keywords: 'downloads qbittorrent sabnzbd transmission biglybt rtorrent rutorrent nzbget torrents' });
+    if (canSee('downloads') && cfg?.downloadClients) out.push({ key: 'p:/downloads', label: t('nav.downloads'), path: '/downloads', icon: Download, keywords: 'downloads qbittorrent sabnzbd transmission biglybt rtorrent rutorrent deluge nzbget torrents' });
     if (canSee('system')) out.push({ key: 'p:/system', label: t('nav.systemStatus'), path: '/system', icon: Activity, keywords: 'system status health cpu disk' });
     if (user?.isAdmin) {
       out.push({ key: 'p:/settings', label: t('nav.settings'), path: '/settings', icon: Settings, keywords: 'settings configure services media server jellyfin plex emby silo api key connect' });
@@ -65,7 +65,7 @@ function usePages(): PageCmd[] {
         ['storage', 'storage infinidisk drives disks'],
       ] as const)
         out.push({ key: `p:/settings/${path}`, label: `${t('nav.settings')} · ${t(`settings.tabs.${path}.label`)}`, path: `/settings/${path}`, icon: Settings, keywords });
-      out.push({ key: 'p:/settings/downloads', label: t('palette.pages.settingsDownloads'), path: '/settings/downloads', icon: Settings, keywords: 'download clients qbittorrent transmission biglybt rtorrent rutorrent sabnzbd nzbget' });
+      out.push({ key: 'p:/settings/downloads', label: t('palette.pages.settingsDownloads'), path: '/settings/downloads', icon: Settings, keywords: 'download clients qbittorrent transmission biglybt rtorrent rutorrent deluge sabnzbd nzbget' });
       out.push({ key: 'p:/settings/notifications', label: t('palette.pages.settingsNotifications'), path: '/settings/notifications', icon: Settings, keywords: 'notifications alerts discord ntfy pushover webhook push' });
       out.push({ key: 'p:/settings/access', label: t('palette.pages.settingsAccess'), path: '/settings/access', icon: Settings, keywords: 'access members users sign in sso oidc authentik' });
       out.push({ key: 'p:/settings/system', label: t('palette.pages.settingsSystem'), path: '/settings/system', icon: Settings, keywords: 'updates update version release backup restore' });

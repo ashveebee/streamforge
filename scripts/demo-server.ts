@@ -1735,6 +1735,7 @@ app.get('/api/settings/clients', json(() => ({
     { id: 'transmission', name: 'Transmission', fields: ['username', 'password'] },
     { id: 'biglybt', name: 'BiglyBT', fields: ['username', 'password'] },
     { id: 'rtorrent', name: 'rTorrent', fields: ['username', 'password'] },
+    { id: 'deluge', name: 'Deluge', fields: ['password'] },
     { id: 'sabnzbd', name: 'SABnzbd', fields: ['apiKey'] },
     { id: 'nzbget', name: 'NZBGet', fields: ['username', 'password'] },
   ],

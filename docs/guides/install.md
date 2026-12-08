@@ -154,6 +154,7 @@ you don't use and they disappear from the sidebar.
 | Transmission, NZBGet | Your web UI username and password (**Settings → Download clients**) |
 | BiglyBT | Install the **Web Remote** plugin in BiglyBT (Tools → Plugins → Installation Wizard) and use the username and password set in its options. The address is the plugin's, usually port 9091 (**Settings → Download clients**). |
 | rTorrent, ruTorrent | The XML-RPC address: usually `http://host/RPC2` from the web server in front of rTorrent, or ruTorrent's address, such as `http://host/rutorrent/`, which StreamForge reaches through ruTorrent's **RPC** plugin (`plugins/rpc/rpc.php`, which must be enabled). An address with no path gets `/RPC2`. Removing a torrent with its files deletes its own folder, or only its own files when it shares a folder with others; rTorrent does the deleting, so it needs write access to them. Add the web server's username and password if it asks for one (**Settings → Download clients**). |
+| Deluge | The Web UI's address, usually port 8112, and its password (there is no username). The Web UI has to be connected to a daemon; if it isn't, StreamForge connects to the first one in the Web UI's Connection Manager. Labels from Deluge's Label plugin show as categories (**Settings → Download clients**). |
 | SABnzbd | Config → General → API Key (**Settings → Download clients**) |
 | Infinidisk | Your Infinidisk settings (optional if its status endpoint is public) |
 
