@@ -157,7 +157,8 @@ export function matchTitle<T extends Titled>(parsed: string, library: T[], year?
       .map(normaliseTitle);
     let best = 0;
     for (const n of names) {
-      if (n === want || (s.year && `${n} ${s.year}` === want)) return { s, score: 1.01 };
+      // Exact beats everything below, so "Dune 1984" isn't lost to a same-named remake that only matches without the year.
+      if (n === want || (s.year && `${n} ${s.year}` === want)) return { s, score: 2 };
       if (stripYear(n) === wantNoYear) best = Math.max(best, 1);
       else best = Math.max(best, similarity(stripYear(n), wantNoYear));
     }
