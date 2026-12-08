@@ -59,10 +59,11 @@ function usePages(): PageCmd[] {
     if (user?.isAdmin) {
       out.push({ key: 'p:/settings', label: t('nav.settings'), path: '/settings', icon: Settings, keywords: 'settings configure services media server jellyfin plex emby silo api key connect' });
       for (const [path, keywords] of [
-        ['library', 'sonarr radarr lidarr readarr prowlarr indexers arr instances'],
+        ['library', 'sonarr radarr lidarr readarr whisparr prowlarr autobrr indexers irc arr instances'],
         ['requests', 'requests seerr overseerr jellyseerr tmdb discover approve quota'],
         ['metadata', 'metadata bazarr subtitles kometa collections overlays'],
         ['storage', 'storage infinidisk drives disks'],
+        ['apps', 'tdarr unmanic transcode audiobookshelf audiobooks podcasts'],
       ] as const)
         out.push({ key: `p:/settings/${path}`, label: `${t('nav.settings')} · ${t(`settings.tabs.${path}.label`)}`, path: `/settings/${path}`, icon: Settings, keywords });
       out.push({ key: 'p:/settings/downloads', label: t('palette.pages.settingsDownloads'), path: '/settings/downloads', icon: Settings, keywords: 'download clients qbittorrent transmission biglybt rtorrent rutorrent deluge sabnzbd nzbget' });

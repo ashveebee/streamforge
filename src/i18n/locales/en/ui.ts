@@ -16,6 +16,11 @@ export default {
     bazarr: 'Subtitles',
     lidarr: 'Music',
     readarr: 'Books',
+    whisparr: 'Adult',
+    tdarr: 'Transcoding',
+    unmanic: 'Transcoding',
+    audiobookshelf: 'Audiobooks',
+    autobrr: 'IRC releases',
   },
   method: {
     directPlay: 'Direct Play',

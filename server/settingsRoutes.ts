@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { appProbe } from './services/extraApps.js';
 import type { Request, Response } from 'express';
 import { requireAdmin } from './auth.js';
 import { AREAS, memberAccess, setMemberAccess } from './access.js';
@@ -136,6 +137,7 @@ function missing(id: ServiceId, s: ServiceSettings) {
   if (isComplete(id, s)) return undefined;
   if (id === 'jellyfin') return 'Enter the Jellyfin server address.';
   if (id === 'infinidisk') return 'Enter a server address or at least one local mount path.';
+  if (id === 'tdarr' || id === 'unmanic') return 'Enter the server address.';
   return s.url ? 'Enter the API key.' : 'Enter the server address and API key.';
 }
 
@@ -159,6 +161,12 @@ export async function testSettings(id: ServiceId, s: ServiceSettings): Promise<H
       return seerrProbe(seerrClient(url, apiKey));
     case 'infinidisk':
       return infinidiskProbe(infinidiskTarget(infinidiskSettings(s)));
+    case 'whisparr':
+    case 'tdarr':
+    case 'unmanic':
+    case 'audiobookshelf':
+    case 'autobrr':
+      return appProbe(id, { url, apiKey: apiKey || undefined })!();
   }
 }
 

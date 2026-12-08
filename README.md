@@ -15,8 +15,8 @@
 </div>
 
 A modern control centre for a **Jellyfin, Plex, Emby or Silo** media server and the
-services around it: **Sonarr, Radarr, Lidarr, Readarr, Bazarr, Prowlarr, Seerr,
-Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
+services around it: **Sonarr, Radarr, Lidarr, Readarr, Whisparr, Bazarr, Prowlarr, Seerr,
+autobrr, Tdarr, Unmanic, Audiobookshelf, Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
 rTorrent, Deluge, SABnzbd, NZBGet). Each install watches one media server, chosen on first run; then
 StreamForge finds your apps on the network so you only paste their keys.
 Using Plex, Emby or Silo? See [Plex, Emby and Silo households](#plex-emby-and-silo-households).
@@ -152,6 +152,13 @@ server.
     buttons.
   - *Bazarr:* episodes and movies missing subtitles, with per-title and bulk
     searches, plus recent subtitle activity.
+  - *Whisparr:* library counts, what's missing and the download queue.
+  - *Tdarr and Unmanic:* what each worker is transcoding right now, with
+    progress, plus the queue, errors and (Tdarr) space saved.
+  - *Audiobookshelf:* libraries with their size and hours, and who's listening
+    right now.
+  - *autobrr:* releases seen, sent to your clients and filtered out, recent
+    releases, and whether each IRC network is healthy.
   - *Jellyfin maintenance:* admins can scan all libraries or one, refresh a
     library's metadata, and run or stop Jellyfin's scheduled tasks.
 - **System status.** A background monitor checks every service on an interval
@@ -561,7 +568,11 @@ immediately; no restart is needed. Skip any service you don't run.
 | Plex | The server owner's Plex token (on the Plex card in Settings) |
 | Sonarr / Radarr / Prowlarr | Settings → General → Security → API Key |
 | Seerr | Settings → General → API Key |
-| Lidarr / Readarr / Bazarr | Settings → General → Security → API Key |
+| Lidarr / Readarr / Bazarr / Whisparr | Settings → General → Security → API Key |
+| Tdarr | Only with authentication on: Tools → API keys |
+| Unmanic | Only when it's behind authentication |
+| Audiobookshelf | Settings → API Keys (an admin key also shows who's listening) |
+| autobrr | Settings → API keys |
 | qBittorrent | Your web UI username and password, or an API key on qBittorrent 5.2+ (Settings → Download clients) |
 | Transmission / NZBGet | Your web UI username and password (Settings → Download clients) |
 | BiglyBT | The username and password set in BiglyBT's Web Remote plugin, which must be installed and running (Settings → Download clients) |

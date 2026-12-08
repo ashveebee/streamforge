@@ -147,7 +147,7 @@ you don't use and they disappear from the sidebar.
 
 | Service | Where to find the API key |
 | --- | --- |
-| Sonarr, Radarr, Lidarr, Readarr, Prowlarr | Settings → General → Security → API Key |
+| Sonarr, Radarr, Lidarr, Readarr, Whisparr, Prowlarr | Settings → General → Security → API Key |
 | Bazarr | Settings → General → Security → API Key |
 | Seerr (Overseerr / Jellyseerr) | Settings → General → API Key |
 | qBittorrent | Your web UI username and password, or an API key on qBittorrent 5.2+ (**Settings → Download clients**). If qBittorrent's authentication bypass covers StreamForge's address, you can leave all three blank. |
@@ -157,6 +157,10 @@ you don't use and they disappear from the sidebar.
 | Deluge | The Web UI's address, usually port 8112, and its password (there is no username). The Web UI has to be connected to a daemon; if it isn't, StreamForge connects to the first one in the Web UI's Connection Manager. Labels from Deluge's Label plugin show as categories (**Settings → Download clients**). |
 | SABnzbd | Config → General → API Key (**Settings → Download clients**) |
 | Infinidisk | Your Infinidisk settings (optional if its status endpoint is public) |
+| Tdarr | The server's address, usually port 8265. A key is needed only with Tdarr's authentication on (Tools → API keys). Under **Settings → More apps**. |
+| Unmanic | The address, usually port 8888. A key is needed only if Unmanic is behind authentication. Under **Settings → More apps**. |
+| Audiobookshelf | Settings → API Keys. With an admin's key the page also shows who's listening. Under **Settings → More apps**. |
+| autobrr | Settings → API keys. Under **Settings → Library apps**, next to Prowlarr. |
 
 **More than one Sonarr or Radarr?** (a 4K Radarr, an anime Sonarr) Add the
 extra ones under the main Sonarr or Radarr card. See the

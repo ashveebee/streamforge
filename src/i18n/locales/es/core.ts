@@ -267,6 +267,7 @@ const es: Core = {
       requests: { label: 'Solicitudes', description: 'Cómo se piden películas y series nuevas: las solicitudes propias de StreamForge, Seerr, Descubrir y la API de solicitudes para apps.' },
       metadata: { label: 'Metadatos', description: 'Subtítulos de Bazarr y las colecciones, superposiciones y listas de Kometa.' },
       storage: { label: 'Almacenamiento', description: 'Estado y capacidad de los discos.' },
+      apps: { label: 'Más apps', description: 'Tdarr y Unmanic para transcodificar, y Audiobookshelf para audiolibros y pódcasts.' },
       downloads: {
         label: 'Clientes de descarga',
         description: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd y NZBGet, para ver velocidades reales y la página de Descargas.',
@@ -284,6 +285,7 @@ const es: Core = {
       requests: { title: 'Solicitudes', description: 'Permite que las personas pidan nuevas películas y series.' },
       metadata: { title: 'Metadatos y subtítulos', description: 'Subtítulos, colecciones, superposiciones y listas de reproducción.' },
       storage: { title: 'Almacenamiento', description: 'Estado y capacidad de los discos.' },
+      apps: { title: 'Más apps', description: 'Tdarr y Unmanic para transcodificar, y Audiobookshelf para audiolibros y pódcasts.' },
     },
     siloRequests:
       'Las solicitudes propias de Silo están activadas, así que StreamForge las usa para la página de Solicitudes, los botones Solicitar y las aprobaciones en lugar de Seerr. Cada solicitud se hace en nombre de cada persona. Silo envía las aprobadas a los servidores de solicitudes configurados en Silo (Admin → Requests → Settings → Servers), como los complementos comunitarios de Sonarr y Radarr o de Seerr.',

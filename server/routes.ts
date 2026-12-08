@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { EXTRA_APPS, extraOverview } from './services/extraApps.js';
 import { Router } from 'express';
 import { audit, auditEntries } from './lib/audit.js';
 import { z } from 'zod';
@@ -585,6 +586,7 @@ api.get('/infinidisk/overview', handle('infinidisk', () => infinidiskOverview())
 /* --------------------------- bazarr, lidarr, readarr --------------------------- */
 
 api.get('/bazarr/overview', handle('bazarr', () => bazarrOverview()));
+for (const id of EXTRA_APPS) api.get(`/${id}/overview`, handle(id, () => extraOverview(id)));
 const bazarrSearchBody = z
   .object({ seriesId: z.number().int().positive().optional(), movieId: z.number().int().positive().optional(), all: z.enum(['episodes', 'movies']).optional() })
   .strict()

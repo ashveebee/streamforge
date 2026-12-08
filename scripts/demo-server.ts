@@ -496,8 +496,13 @@ const VERSIONS: Record<ServiceId, string> = {
   bazarr: '1.5.3',
   lidarr: '2.13.3.4711',
   readarr: '0.4.18.2805',
+  whisparr: '3.0.0.1093',
+  tdarr: '2.45.01',
+  unmanic: '0.3.0',
+  audiobookshelf: '2.30.0',
+  autobrr: '1.68.0',
 };
-const BASE_MS: Record<ServiceId, number> = { jellyfin: 38, sonarr: 64, radarr: 71, prowlarr: 112, seerr: 55, infinidisk: 22, bazarr: 48, lidarr: 69, readarr: 83 };
+const BASE_MS: Record<ServiceId, number> = { jellyfin: 38, sonarr: 64, radarr: 71, prowlarr: 112, seerr: 55, infinidisk: 22, bazarr: 48, lidarr: 69, readarr: 83, whisparr: 77, tdarr: 41, unmanic: 36, audiobookshelf: 29, autobrr: 18 };
 
 function health(): HealthSnapshot {
   const now = Date.now();
@@ -516,7 +521,7 @@ function health(): HealthSnapshot {
     return {
       id,
       kind: id,
-      name: id === 'infinidisk' ? 'Infinidisk' : id[0]!.toUpperCase() + id.slice(1),
+      name: id === 'autobrr' ? 'autobrr' : id[0]!.toUpperCase() + id.slice(1),
       configured: true,
       status: id === 'prowlarr' ? 'degraded' : 'healthy',
       reason: id === 'prowlarr' ? issues[0]!.message : undefined,
@@ -929,10 +934,10 @@ const autoImport: AutoImportStatus = {
 };
 
 function settings(): ServiceSettingsView[] {
-  const hints: Record<ServiceId, string | undefined> = { jellyfin: '••••7f3a', sonarr: '••••b21c', radarr: '••••9e04', prowlarr: '••••4d18', seerr: '••••0aa9', infinidisk: undefined, bazarr: '••••c55e', lidarr: '••••12fd', readarr: '••••e771' };
+  const hints: Record<ServiceId, string | undefined> = { jellyfin: '••••7f3a', sonarr: '••••b21c', radarr: '••••9e04', prowlarr: '••••4d18', seerr: '••••0aa9', infinidisk: undefined, bazarr: '••••c55e', lidarr: '••••12fd', readarr: '••••e771', whisparr: '••••5b07', tdarr: undefined, unmanic: undefined, audiobookshelf: '••••a3c9', autobrr: '••••77de' };
   return (Object.keys(VERSIONS) as ServiceId[]).map((id) => ({
     id,
-    name: id === 'infinidisk' ? 'Infinidisk' : id[0]!.toUpperCase() + id.slice(1),
+    name: id === 'autobrr' ? 'autobrr' : id[0]!.toUpperCase() + id.slice(1),
     source: id === 'infinidisk' ? 'environment' : 'database',
     configured: !APPS_SETUP || APPS_CONNECTED.has(id),
     enabled: !disabledServices.has(id),
@@ -1698,6 +1703,42 @@ app.get(['/api/lidarr/missing', '/api/readarr/missing'], (req, res) => {
   const list = req.path.includes('lidarr') ? ALBUMS : BOOKS;
   res.json({ total: list.length, page: 1, pageSize: 25, items: list.map((a, i) => ({ id: i + 1, title: a.title, subtitle: a.creator, date: iso((i + 1) * 40 * DAY) })) });
 });
+app.get('/api/whisparr/overview', json(() => ({
+  kind: 'whisparr',
+  flavour: 'sites',
+  stats: { items: 18, monitored: 15, downloaded: 412, missing: 37, sizeOnDisk: 1.9e12 },
+  queue: { total: 1, items: [{ title: 'Release.2026.12.07.1080p-DEMO', status: 'downloading', progress: 0.42, timeLeft: '00:12:40' }] },
+})));
+app.get('/api/tdarr/overview', json(() => ({
+  kind: 'tdarr',
+  nodes: [{ name: 'Tower', paused: false, workers: 2 }, { name: 'Mini PC', paused: true, workers: 0 }],
+  workers: [
+    { node: 'Tower', file: 'Copper.Valley.S02E04.1080p.WEB-DL.mkv', type: 'transcodegpu', progress: 0.63, status: 'Processing', eta: '0:04:12' },
+    { node: 'Tower', file: 'Quiet.Orbit.2024.2160p.UHD.mkv', type: 'healthcheckcpu', progress: 0.18, status: 'Health check', eta: '0:01:50' },
+  ],
+  stats: { files: 8421, transcodes: 2310, healthChecks: 8102, savedBytes: 3.4e12, queued: 214, done: 8133, errors: 12 },
+})));
+app.get('/api/unmanic/overview', json(() => ({
+  kind: 'unmanic',
+  workers: [{ name: 'Worker-1', idle: false, paused: false, file: 'Northbound.2023.1080p.mkv', progress: 0.37 }, { name: 'Worker-2', idle: true, paused: false }],
+  pending: { total: 9, items: ['Low.Tide.S01E05.mkv', 'Low.Tide.S01E06.mkv', 'Signal.Fire.S03E01.mkv'].map((file, i) => ({ id: i + 1, file, status: 'pending' })) },
+  history: { total: 1284, succeeded: 1270, failed: 14, items: ['Signal.Fire.S02E10.mkv', 'Copper.Valley.S02E03.mkv', 'Quiet.Orbit.2024.mkv'].map((label, i) => ({ id: i + 1, label, ok: i !== 2, at: iso((i + 1) * HOUR) })) },
+})));
+app.get('/api/audiobookshelf/overview', json(() => ({
+  kind: 'audiobookshelf',
+  libraries: [
+    { id: 'books', name: 'Audiobooks', type: 'book', items: 642, authors: 311, hours: 7420, size: 4.1e11 },
+    { id: 'pods', name: 'Podcasts', type: 'podcast', items: 38, hours: 1210, size: 9.2e10 },
+  ],
+  listening: [{ id: 's1', title: 'The Long Way Home', author: 'Mara Ellis', user: 'Sam', device: 'Android', progress: 0.58 }],
+})));
+app.get('/api/autobrr/overview', json(() => ({
+  kind: 'autobrr',
+  stats: { total: 48210, filtered: 912, rejected: 47298, approved: 701, pushRejected: 198, errors: 13 },
+  networks: [{ name: 'Tracker A', enabled: true, healthy: true, channels: 2 }, { name: 'Tracker B', enabled: true, healthy: false, channels: 1 }, { name: 'Tracker C', enabled: false, channels: 1 }],
+  filters: { total: 9, enabled: 7 },
+  releases: ['Copper.Valley.S02E05.1080p.WEB.h264-DEMO', 'Quiet.Orbit.2024.2160p.WEB-DL.DDP5.1-DEMO', 'Signal.Fire.S03E02.720p.HDTV-DEMO'].map((name, i) => ({ id: i + 1, name, filter: i ? 'Movies 4K' : 'TV 1080p', indexer: 'Tracker A', at: iso((i * 7 + 3) * 60_000), status: (['approved', 'rejected', 'filtered'] as const)[i] })),
+})));
 app.get('/api/bazarr/overview', json(() => ({
   counts: { episodes: 23, movies: 6, providerIssues: 1, healthIssues: 0 },
   episodes: { total: 23, items: ['Low Tide', 'Signal Fire', 'Copper Valley'].map((t, i) => ({ seriesId: i + 1, episodeId: i + 10, title: t, subtitle: `S0${i + 1}E0${i + 3} · Episode ${i + 3}`, missing: i ? ['English', 'Spanish'] : ['English (HI)'] })) },

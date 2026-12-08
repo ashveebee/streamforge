@@ -1,4 +1,4 @@
-import { BookOpen, Captions, Clapperboard, Cylinder, Film, HardDrive, Inbox, MonitorPlay, Music, Radar, Tv, Projector } from 'lucide-react';
+import { BookOpen, Captions, Clapperboard, Cylinder, Film, Flame, HardDrive, Headphones, Inbox, MonitorPlay, Music, Radar, Tv, Projector, Wand, Workflow, Zap } from 'lucide-react';
 import type { MediaServerType, ServiceHealth, ServiceId } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { t } from '@/i18n';
@@ -13,6 +13,11 @@ export const SERVICES: Record<ServiceId, { name: string; color: string; icon: ty
   bazarr: { name: 'Bazarr', color: 'var(--color-bazarr)', icon: Captions, get tagline() { return t('ui.tagline.bazarr'); }, path: '/bazarr' },
   lidarr: { name: 'Lidarr', color: 'var(--color-lidarr)', icon: Music, get tagline() { return t('ui.tagline.lidarr'); }, path: '/lidarr' },
   readarr: { name: 'Readarr', color: 'var(--color-readarr)', icon: BookOpen, get tagline() { return t('ui.tagline.readarr'); }, path: '/readarr' },
+  whisparr: { name: 'Whisparr', color: 'var(--color-whisparr)', icon: Flame, get tagline() { return t('ui.tagline.whisparr'); }, path: '/whisparr' },
+  tdarr: { name: 'Tdarr', color: 'var(--color-tdarr)', icon: Workflow, get tagline() { return t('ui.tagline.tdarr'); }, path: '/tdarr' },
+  unmanic: { name: 'Unmanic', color: 'var(--color-unmanic)', icon: Wand, get tagline() { return t('ui.tagline.unmanic'); }, path: '/unmanic' },
+  audiobookshelf: { name: 'Audiobookshelf', color: 'var(--color-audiobookshelf)', icon: Headphones, get tagline() { return t('ui.tagline.audiobookshelf'); }, path: '/audiobookshelf' },
+  autobrr: { name: 'autobrr', color: 'var(--color-autobrr)', icon: Zap, get tagline() { return t('ui.tagline.autobrr'); }, path: '/autobrr' },
 };
 
 type Meta = (typeof SERVICES)[ServiceId];
