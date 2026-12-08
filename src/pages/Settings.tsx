@@ -13,6 +13,7 @@ import {
   Eye,
   EyeOff,
   HardDrive,
+  Blocks,
   Inbox,
   Library,
   Captions,
@@ -51,9 +52,14 @@ import { SsoSection } from '@/components/settings/SsoSection';
 import { MoonfinSection } from '@/components/settings/MoonfinSection';
 import { KometaSection } from '@/components/settings/KometaSection';
 import { UpdatesSection } from '@/components/settings/UpdatesSection';
+import { StatusPageSection } from '@/components/settings/StatusPageSection';
+import { HomeAssistantSection } from '@/components/settings/HomeAssistantSection';
+import { TautulliSection } from '@/components/settings/TautulliSection';
 import { RequestsSection } from '@/components/settings/RequestsSection';
 import { PersonalChannelsSection } from '@/components/settings/PersonalChannelsSection';
 import { AccountsSection } from '@/components/settings/AccountsSection';
+import { TokensAdminSection } from '@/components/me/TokensCards';
+import { StreamPoliciesSection } from '@/components/settings/StreamPoliciesSection';
 import { ConfigureLink } from '@/components/settings/ConfigureLink';
 import { AppConfig, GROUP_TAB } from '@/pages/Configure';
 import { useConfigTargets } from '@/lib/configure';
@@ -74,6 +80,11 @@ const HELP: Record<ServiceId, { placeholder: string; keyHelp: MessageKey; keyOpt
   lidarr: { placeholder: 'https://lidarr.example.com', keyHelp: 'settings.keyHelp.arr' },
   readarr: { placeholder: 'https://readarr.example.com', keyHelp: 'settings.keyHelp.arr' },
   infinidisk: { placeholder: 'https://infinidisk.example.com', keyHelp: 'settings.keyHelp.infinidisk', keyOptional: true },
+  whisparr: { placeholder: 'https://whisparr.example.com', keyHelp: 'settings.keyHelp.arr' },
+  tdarr: { placeholder: 'http://tdarr.local:8265', keyHelp: 'ext.apps.keyHelp.tdarr', keyOptional: true },
+  unmanic: { placeholder: 'http://unmanic.local:8888', keyHelp: 'ext.apps.keyHelp.unmanic', keyOptional: true },
+  audiobookshelf: { placeholder: 'https://audiobookshelf.example.com', keyHelp: 'ext.apps.keyHelp.audiobookshelf' },
+  autobrr: { placeholder: 'https://autobrr.example.com', keyHelp: 'ext.apps.keyHelp.autobrr' },
 };
 
 /* -------------------------------- inputs -------------------------------- */
@@ -477,11 +488,12 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
 /** Services, grouped by what each app does. */
 const GROUPS = [
   { id: 'media', services: ['jellyfin'] },
-  { id: 'library', services: ['sonarr', 'radarr', 'lidarr', 'readarr'] },
-  { id: 'indexers', services: ['prowlarr'] },
+  { id: 'library', services: ['sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr'] },
+  { id: 'indexers', services: ['prowlarr', 'autobrr'] },
   { id: 'requests', services: ['seerr'] },
   { id: 'metadata', services: ['bazarr'] },
   { id: 'storage', services: ['infinidisk'] },
+  { id: 'apps', services: ['tdarr', 'unmanic', 'audiobookshelf'] },
 ] as const satisfies readonly { id: string; services: readonly ServiceId[] }[];
 
 type GroupId = (typeof GROUPS)[number]['id'];
@@ -494,6 +506,7 @@ const TABS = [
   { path: 'requests', key: 'requests', icon: Inbox, groups: ['requests'] },
   { path: 'metadata', key: 'metadata', icon: Captions, groups: ['metadata'] },
   { path: 'storage', key: 'storage', icon: HardDrive, groups: ['storage'] },
+  { path: 'apps', key: 'apps', icon: Blocks, groups: ['apps'] },
   { path: 'notifications', key: 'notifications', icon: Bell },
   { path: 'access', key: 'access', icon: Users },
   { path: 'rules', key: 'rules', icon: Sparkles },
@@ -690,8 +703,10 @@ export default function SettingsPage() {
         {tab.path === 'access' && (
           <>
             <MembersSection />
+            <StreamPoliciesSection />
             <AccountsSection />
             {!main.other && <SsoSection />}
+            <TokensAdminSection />
           </>
         )}
         {tab.path === 'rules' && <RulesPage embedded />}
@@ -699,7 +714,10 @@ export default function SettingsPage() {
         {tab.path === 'system' && (
           <>
             <UpdatesSection />
+            <StatusPageSection />
+            <HomeAssistantSection />
             <BackupSection />
+            <TautulliSection />
             <AppHistoryLink />
           </>
         )}

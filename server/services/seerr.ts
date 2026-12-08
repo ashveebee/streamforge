@@ -1,4 +1,5 @@
 import { derived } from '../settings.js';
+import { forgetPushActions } from './pushActions.js';
 import { createClient, UpstreamError, type ServiceClient } from '../lib/http.js';
 import { cache } from '../lib/cache.js';
 import type { HealthProbe } from './types.js';
@@ -178,7 +179,28 @@ export async function seerrOverview() {
 /* Approvals                                                           */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Whether a request is still waiting for a decision. Push buttons check this
+ * first, so an old notification can't overturn a decision made since. (Our
+ * own requests, and Silo's, refuse a contrary second decision by themselves:
+ * Silo answers 409.)
+ */
+export async function requestStillPending(id: string) {
+  if ((await requestSource()) === 'streamforge') return true;
+  if (await siloRequests()) return true;
+  if (!/^[1-9][0-9]{0,9}$/.test(id)) return false;
+  const r = await seerr()!.get<{ status?: number }>(`/api/v1/request/${id}`);
+  // Seerr: 1 = pending approval.
+  return r.status === 1;
+}
+
 export async function decideRequest(id: string, decision: 'approve' | 'decline', by = 'An admin', reason?: string, choices?: own.Choices) {
+  await decide(id, decision, by, reason, choices);
+  // However it was decided, the request's push buttons stop working.
+  forgetPushActions(id);
+}
+
+async function decide(id: string, decision: 'approve' | 'decline', by: string, reason?: string, choices?: own.Choices) {
   if ((await requestSource()) === 'streamforge') {
     if (!/^[1-9][0-9]{0,9}$/.test(id)) throw new UpstreamError('Unknown request', 400, 'requests');
     return decision === 'approve' ? own.approve(Number(id), { name: by }, choices) : own.decline(Number(id), by, reason);
@@ -217,6 +239,7 @@ async function checkPending() {
       title: `New request: ${r.title}${r.year ? ` (${r.year})` : ''}`,
       message: `${r.requestedBy} requested this ${r.type === 'tv' ? `series${r.seasons.length ? ` (season ${r.seasons.join(', ')})` : ''}` : 'movie'}${r.is4k ? ' in 4K' : ''}.`,
       url: si ? '/requests' : '/seerr',
+      request: { id: String(r.id) },
     });
   }
 }

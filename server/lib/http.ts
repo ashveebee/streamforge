@@ -114,8 +114,8 @@ export async function requestJson<T>(url: string, opts: RequestOptions = {}): Pr
 export function createClient(service: string, baseUrl: string, headers: Record<string, string>) {
   return {
     baseUrl,
-    get: <T>(path: string, query?: RequestOptions['query']) =>
-      requestJson<T>(buildUrl(baseUrl, path, query), { headers, service }),
+    get: <T>(path: string, query?: RequestOptions['query'], opts?: Pick<RequestOptions, 'timeoutMs'>) =>
+      requestJson<T>(buildUrl(baseUrl, path, query), { headers, service, ...opts }),
     post: <T>(path: string, body: unknown, query?: RequestOptions['query']) =>
       requestJson<T>(buildUrl(baseUrl, path, query), { method: 'POST', body, headers, service }),
     put: <T>(path: string, body: unknown, query?: RequestOptions['query']) =>

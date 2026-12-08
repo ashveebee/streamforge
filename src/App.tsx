@@ -15,6 +15,7 @@ import Dashboard from '@/pages/Dashboard';
 import { useT } from '@/i18n';
 
 const NowPlaying = lazyPage(() => import('@/pages/NowPlaying'));
+const StatusPage = lazyPage(() => import('@/pages/Status'));
 const MediaServer = lazyPage(() => import('@/pages/MediaServer'));
 const Kometa = lazyPage(() => import('@/pages/Kometa'));
 const KometaCollection = lazyPage(() => import('@/pages/KometaCollection'));
@@ -22,6 +23,11 @@ const Sonarr = lazyPage(() => import('@/pages/Arr').then((m) => ({ default: m.So
 const Radarr = lazyPage(() => import('@/pages/Arr').then((m) => ({ default: m.RadarrPage })));
 const Prowlarr = lazyPage(() => import('@/pages/Prowlarr'));
 const Seerr = lazyPage(() => import('@/pages/Seerr'));
+const WhisparrPage = lazyPage(() => import('@/pages/Apps').then((m) => ({ default: m.WhisparrPage })));
+const TdarrPage = lazyPage(() => import('@/pages/Apps').then((m) => ({ default: m.TdarrPage })));
+const UnmanicPage = lazyPage(() => import('@/pages/Apps').then((m) => ({ default: m.UnmanicPage })));
+const AudiobookshelfPage = lazyPage(() => import('@/pages/Apps').then((m) => ({ default: m.AudiobookshelfPage })));
+const AutobrrPage = lazyPage(() => import('@/pages/Apps').then((m) => ({ default: m.AutobrrPage })));
 const Bazarr = lazyPage(() => import('@/pages/Bazarr'));
 const Lidarr = lazyPage(() => import('@/pages/Music').then((m) => ({ default: m.LidarrPage })));
 const Readarr = lazyPage(() => import('@/pages/Music').then((m) => ({ default: m.ReadarrPage })));
@@ -133,6 +139,16 @@ function RouteError() {
 const router = createBrowserRouter([
   { element: <PublicOnly />, children: [{ path: '/login', element: <Login /> }] },
   { path: '/setup', element: <SetupRoute />, errorElement: <RouteError /> },
+  // The public status page: no sign-in.
+  {
+    path: '/status',
+    element: (
+      <Suspense fallback={<Splash />}>
+        <StatusPage />
+      </Suspense>
+    ),
+    errorElement: <RouteError />,
+  },
   // Invite and password reset links work whether or not someone is signed in.
   {
     path: '/invite/:token',
@@ -184,6 +200,11 @@ const router = createBrowserRouter([
       { path: '/bazarr', element: page(<Bazarr />, 'bazarr') },
       { path: '/lidarr', element: page(<Lidarr />, 'lidarr') },
       { path: '/readarr', element: page(<Readarr />, 'readarr') },
+      { path: '/whisparr', element: page(<WhisparrPage />, 'whisparr') },
+      { path: '/tdarr', element: page(<TdarrPage />, 'tdarr') },
+      { path: '/unmanic', element: page(<UnmanicPage />, 'unmanic') },
+      { path: '/audiobookshelf', element: page(<AudiobookshelfPage />, 'audiobookshelf') },
+      { path: '/autobrr', element: page(<AutobrrPage />, 'autobrr') },
       { path: '*', element: page(<NotFound />) },
     ],
   },

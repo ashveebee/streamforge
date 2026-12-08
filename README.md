@@ -15,9 +15,9 @@
 </div>
 
 A modern control centre for a **Jellyfin, Plex, Emby or Silo** media server and the
-services around it: **Sonarr, Radarr, Lidarr, Readarr, Bazarr, Prowlarr, Seerr,
-Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
-rTorrent, SABnzbd, NZBGet). Each install watches one media server, chosen on first run; then
+services around it: **Sonarr, Radarr, Lidarr, Readarr, Whisparr, Bazarr, Prowlarr, Seerr,
+autobrr, Tdarr, Unmanic, Audiobookshelf, Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
+rTorrent, Deluge, SABnzbd, NZBGet). Each install watches one media server, chosen on first run; then
 StreamForge finds your apps on the network so you only paste their keys.
 Using Plex, Emby or Silo? See [Plex, Emby and Silo households](#plex-emby-and-silo-households).
 
@@ -152,6 +152,13 @@ server.
     buttons.
   - *Bazarr:* episodes and movies missing subtitles, with per-title and bulk
     searches, plus recent subtitle activity.
+  - *Whisparr:* library counts, what's missing and the download queue.
+  - *Tdarr and Unmanic:* what each worker is transcoding right now, with
+    progress, plus the queue, errors and (Tdarr) space saved.
+  - *Audiobookshelf:* libraries with their size and hours, and who's listening
+    right now.
+  - *autobrr:* releases seen, sent to your clients and filtered out, recent
+    releases, and whether each IRC network is healthy.
   - *Jellyfin maintenance:* admins can scan all libraries or one, refresh a
     library's metadata, and run or stop Jellyfin's scheduled tasks.
 - **System status.** A background monitor checks every service on an interval
@@ -244,10 +251,12 @@ server.
   (optionally HMAC-signed) or straight to your phone or browser with web push.
   Pick events per channel: service offline or back, disk almost full, imports
   done or failed, stalled downloads removed, and new requests to approve.
+  Push notifications about a new request have **Approve** and **Decline**
+  buttons.
 - **Member access.** Let non-admin Jellyfin users sign in and choose which
   pages they see. Access is enforced by the server, and every action stays
   admin-only.
-- **Download clients.** Connect qBittorrent, Transmission, BiglyBT, rTorrent, SABnzbd or NZBGet
+- **Download clients.** Connect qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd or NZBGet
   for real transfer speeds and a Downloads page listing everything in each
   client. Admins can pause and resume, remove (with or without files) and set
   speed limits.
@@ -263,6 +272,8 @@ server.
   Jellyfin's own record (the last time each user finished each movie and
   episode), Emby's activity log or Plex's watch history, so it isn't empty on
   day one.
+  Coming from Tautulli? Import its history in Settings → System to bring
+  in every play with its device, player and watch time.
 - **Your own page.** Everyone gets a page (click your name in the sidebar)
   with continue watching, next up, watch history, their Seerr requests,
   signed-in devices and two-factor settings.
@@ -277,6 +288,11 @@ server.
   - Title pages show **Will it play?** for each device people watch on,
     with the reason and, for movies with several versions, which version
     to use.
+  - When a title converts somewhere, **Find a release that plays** runs
+    Radarr's search and ranks the releases by how they'd play on every
+    device (read from each release's name), so you can download the one
+    that plays directly. **Send to Tdarr** hands the title's files to Tdarr
+    instead (its libraries must see the same paths as Jellyfin).
   - Library health shows how the whole library plays on each device: how
     much plays directly, what makes the rest convert ("Dolby TrueHD audio:
     21 files") and which titles are affected.
@@ -296,6 +312,11 @@ server.
 - **Transcode and bandwidth alerts.** Get alerted when too many streams
   transcode at once, total bandwidth passes a limit, or a 4K file is being
   transcoded (optionally messaging the viewer).
+- **Stream policies.** House rules per person or for everyone (with
+  exceptions): a curfew ("no streaming 21:30–06:30 on school nights"), a
+  limit on streams at once, and a limit on streams away from home. A stream
+  that breaks one can alert admins, get a message on the screen, or get a
+  message and then be stopped after a grace period. Settings → Access.
 - **Buffering diagnosis.** StreamForge records every stream, the host's CPU
   and network, download client speeds and Jellyfin's response time every 15
   seconds, and keeps three days. It spots streams that fell behind real time
@@ -317,6 +338,19 @@ server.
 - **Rules.** Simple automations: if a disk is nearly full, pause the download
   clients; if downloads stall, run the cleanup; if a service stays down,
   notify; and more. Rules never delete anything.
+  - *Conditions:* disk usage and forecast, services offline or reporting
+    errors, stalled downloads, waiting or old requests, streams playing or
+    transcoding, failing Prowlarr indexers, high host CPU, ended series nobody
+    watches, or simply a time of day.
+  - *Actions:* notify, pause, resume or limit download clients (and put their
+    own limits back later), run the stalled-download cleanup, scan the media
+    server's libraries, search for everything missing, or stop monitoring
+    series.
+  - *Time windows:* a rule can apply only between two times, every day,
+    on weekdays or at weekends (in the server's time zone; overnight works).
+  - *When it clears:* actions to run once the rule stops matching, so "pause
+    downloads while people watch" resumes them afterwards, and "limit
+    downloads 18:00–23:00" restores the usual limits.
 - **Configure apps.** Each app in Settings has a **Configure** button: change
   its settings without leaving StreamForge,
   and undo any change later. Every change is previewed first as a list of
@@ -351,6 +385,27 @@ server.
   two-factor sign-in with an authenticator app.
 - **Update notices.** Admins see when a new StreamForge release is out, with
   what changed since their version and how to update.
+- **Home Assistant.** Connect to your MQTT broker (Settings → System) and a
+  StreamForge device appears in Home Assistant on its own: streams,
+  transcodes, bandwidth, download speeds, waiting requests, each service's
+  health and how full each volume is, plus a switch to pause downloads and
+  buttons to clean up stalled downloads, scan libraries and search for
+  missing items. See the [automation guide](docs/guides/automation.md).
+- **Calendar feeds.** Everyone can make a calendar address on their page
+  (Account tab) and subscribe to it in Google Calendar, Apple Calendar or
+  Outlook: episodes and movie releases of what they asked for, or, for people
+  who can see Sonarr or Radarr, everything those apps expect. Addresses can be
+  removed at any time, and admins can revoke anyone's in Settings → Access.
+- **Personal API tokens.** For scripts and home automation: make a token on
+  your page and send it as `Authorization: Bearer sf_…`. It acts as you, read
+  only unless you allow changes, and can never make more tokens, sign in or
+  restore a backup. Only a hash is stored. Jellyfin sign-ins need the Jellyfin
+  API key for this; Emby and Silo sign-ins can't make API tokens yet.
+- **Public status page.** Switch on a page at `/status` (Settings → System)
+  that anyone can open without signing in, showing whether each service is up
+  and its recent checks, with an optional note such as planned maintenance.
+  It never shows addresses, versions, errors or who is watching, and you
+  choose which services it lists.
 - **Backup and restore.** Download all settings as one encrypted file and
   restore it on another server from Settings.
 - **Installable.** StreamForge is a progressive web app: install it on a phone
@@ -525,11 +580,16 @@ immediately; no restart is needed. Skip any service you don't run.
 | Plex | The server owner's Plex token (on the Plex card in Settings) |
 | Sonarr / Radarr / Prowlarr | Settings → General → Security → API Key |
 | Seerr | Settings → General → API Key |
-| Lidarr / Readarr / Bazarr | Settings → General → Security → API Key |
+| Lidarr / Readarr / Bazarr / Whisparr | Settings → General → Security → API Key |
+| Tdarr | Only with authentication on: Tools → API keys |
+| Unmanic | Only when it's behind authentication |
+| Audiobookshelf | Settings → API Keys (an admin key also shows who's listening) |
+| autobrr | Settings → API keys |
 | qBittorrent | Your web UI username and password, or an API key on qBittorrent 5.2+ (Settings → Download clients) |
 | Transmission / NZBGet | Your web UI username and password (Settings → Download clients) |
 | BiglyBT | The username and password set in BiglyBT's Web Remote plugin, which must be installed and running (Settings → Download clients) |
 | rTorrent / ruTorrent | The XML-RPC address: usually `http://host/RPC2`, or your ruTorrent address (its RPC plugin must be enabled), with its web server's username and password if it asks for one (Settings → Download clients) |
+| Deluge | The Web UI's address (port 8112) and its password; there is no username. The Web UI must be able to reach a daemon: StreamForge connects to the first one in its Connection Manager if it isn't connected yet (Settings → Download clients) |
 | SABnzbd | Config → General → API Key (Settings → Download clients) |
 | Infinidisk | Your Infinidisk settings (optional if its status endpoint is public) |
 

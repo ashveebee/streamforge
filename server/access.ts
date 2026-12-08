@@ -12,7 +12,7 @@ import { readPref, writePref } from './lib/db.js';
  * is admin-only regardless.
  */
 
-export const AREAS = ['now-playing', 'stats', 'library', 'system', 'jellyfin', 'sonarr', 'radarr', 'prowlarr', 'seerr', 'infinidisk', 'bazarr', 'lidarr', 'readarr', 'downloads', 'requests'] as const;
+export const AREAS = ['now-playing', 'stats', 'library', 'system', 'jellyfin', 'sonarr', 'radarr', 'prowlarr', 'seerr', 'infinidisk', 'bazarr', 'lidarr', 'readarr', 'whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr', 'downloads', 'requests'] as const;
 export type Area = (typeof AREAS)[number];
 
 interface MemberAccess {
@@ -50,7 +50,8 @@ export function allowedAreas(req: Request): Set<Area> | null {
  */
 const LOCAL_ALLOWED = [
   /^\/config$/,
-  /^\/me\/(overview|requests|notify|notify\/test)$/,
+  /^\/me\/(overview|requests|notify|notify\/test|tokens)$/,
+  /^\/me\/tokens\/[a-f0-9]{12}$/,
   /^\/issues(\/\d{1,10}(\/(comments|status))?)?$/,
   /^\/watchlist(\/settings|\/sync|\/(movie|tv)\/\d{1,10})?$/,
   /^\/requests\/(me|options|bulk|push-key|push\/(subscribe|unsubscribe|status)|\d{1,10}|\d{1,10}\/cancel)$/,
@@ -74,7 +75,7 @@ function areasFor(path: string): Area[] | undefined {
   if (path.startsWith('/library/')) return ['library'];
   if (path.startsWith('/system/') || path.startsWith('/downloads') || path.startsWith('/storage/') || path.startsWith('/kometa/')) return ['system'];
   if (path.startsWith('/clients')) return ['downloads'];
-  for (const a of ['sonarr', 'radarr', 'prowlarr', 'seerr', 'infinidisk', 'bazarr', 'lidarr', 'readarr'] as const) if (path.startsWith(`/${a}/`)) return [a];
+  for (const a of ['sonarr', 'radarr', 'prowlarr', 'seerr', 'infinidisk', 'bazarr', 'lidarr', 'readarr', 'whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr'] as const) if (path.startsWith(`/${a}/`)) return [a];
   return undefined;
 }
 

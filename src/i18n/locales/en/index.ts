@@ -3,6 +3,7 @@ import core from './core';
 import acct from './acct';
 import admin from './admin';
 import cfg from './cfg';
+import ext from './ext';
 import kometa from './kometa';
 import library from './library';
 import media from './media';
@@ -14,7 +15,7 @@ import ui from './ui';
 import watch from './watch';
 import widgets from './widgets';
 
-const en = { ...core, acct, admin, cfg, kometa, library, media, more, req, sec, svc, ui, watch, widgets };
+const en = { ...core, acct, admin, cfg, ext, kometa, library, media, more, req, sec, svc, ui, watch, widgets };
 
 export type Messages = typeof en;
 export default en;

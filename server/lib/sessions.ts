@@ -24,8 +24,8 @@ export interface Session {
   /** Last request seen, for the "signed-in devices" list. */
   lastSeenAt?: number;
   userAgent?: string;
-  /** Made through the requests API for apps (like Moonfin): only works there. */
-  client?: 'app';
+  /** Made through the requests API for apps (like Moonfin): only works there. A personal API token's session is 'token': never stored. */
+  client?: 'app' | 'token';
 }
 
 export const SESSION_COOKIE = 'sf_session';

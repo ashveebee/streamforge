@@ -17,7 +17,10 @@ import { startPlaybackRecorder } from './services/playStats.js';
 import { startStorageSampler } from './services/storage.js';
 import { startClientSampler } from './services/clients/index.js';
 import { startPlaybackGuard } from './services/playbackGuard.js';
+import { startStreamPolicies } from './services/streamPolicy.js';
 import { hooksRouter } from './hooks.js';
+import { publicRouter } from './publicRoutes.js';
+import { startHomeAssistant } from './services/homeassistant.js';
 import { startDigest } from './services/digest.js';
 import { startRules } from './services/rules.js';
 import { startDiagnosisRecorder } from './services/diagnosis/index.js';
@@ -67,6 +70,8 @@ app.get('/healthz', (_req, res) => res.json({ ok: true, version: VERSION }));
 app.use('/api/hooks', hooksRouter);
 // The requests API for apps (like Moonfin): its own sign-in (a session cookie or the app key), no CSRF header.
 app.use('/api/v1', appApiRouter);
+// Calendar feeds and the public status page: no session; a calendar address carries its own token.
+app.use('/api/public', publicRouter);
 app.use('/api', requireCsrfHeader);
 app.use('/api/auth', authRouter);
 app.use('/api', api);
@@ -130,8 +135,10 @@ app.listen(config.port, config.host, () => {
   startStorageSampler();
   startClientSampler();
   startPlaybackGuard();
+  startStreamPolicies();
   startDigest();
   startRules();
+  startHomeAssistant();
   startDiagnosisRecorder();
   startUpdateCheck();
 });

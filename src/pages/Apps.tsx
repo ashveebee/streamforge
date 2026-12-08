@@ -1,0 +1,268 @@
+import type { ReactNode } from 'react';
+import { AlertTriangle, Antenna, Check, CircleCheck, CircleX, Clock, Cpu, Download, Eye, Filter, HardDrive, Headphones, Library, ListTodo, Server, Send, Sparkles, Workflow, X } from 'lucide-react';
+import { useAppOverview, type AppOverview, type AudiobookshelfOverview, type AutobrrOverview, type ExtraAppId, type TdarrOverview, type UnmanicOverview, type WhisparrOverview } from '@/hooks/useApps';
+import { bytes, compact, num, relative } from '@/lib/format';
+import { ServiceHeader } from '@/components/layout/ServiceHeader';
+import { Card, CardBody, CardHeader } from '@/components/ui/Card';
+import { StatTile } from '@/components/ui/Stat';
+import { Pill } from '@/components/ui/Status';
+import { ProgressBar } from '@/components/ui/Progress';
+import { PageLoader } from '@/components/ui/Loader';
+import { SERVICES } from '@/components/ui/ServiceIcon';
+import { EmptyState, QueryState } from '@/components/ui/States';
+import { t } from '@/i18n';
+
+/** One row with a name, an optional detail line and progress. */
+function Row({ title, detail, progress, trailing, color }: { title: string; detail?: ReactNode; progress?: number; trailing?: ReactNode; color: string }) {
+  return (
+    <li className="py-2.5">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-medium" title={title}>{title}</div>
+          {detail && <div className="truncate text-[11px] text-ink-4">{detail}</div>}
+        </div>
+        {trailing}
+      </div>
+      {progress !== undefined && <ProgressBar className="mt-2" value={progress} height={4} glow={false} color={color} label={title} />}
+    </li>
+  );
+}
+
+const pctLabel = (p?: number) => (p === undefined ? undefined : `${Math.round(p * 100)}%`);
+
+function Whisparr({ d, color }: { d: WhisparrOverview; color: string }) {
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <StatTile label={d.flavour === 'movies' ? t('ext.apps.movies') : t('ext.apps.sites')} value={d.stats.items} icon={Library} accent={color} />
+        <StatTile label={t('ext.apps.monitored')} value={d.stats.monitored} icon={Eye} accent={color} />
+        <StatTile label={t('ext.apps.downloaded')} value={d.stats.downloaded} icon={Check} accent="var(--color-ok)" />
+        <StatTile label={t('ext.apps.missing')} value={d.stats.missing} icon={AlertTriangle} accent="var(--color-warn)" />
+        <StatTile label={t('ext.apps.onDisk')} value={d.stats.sizeOnDisk} format={(n) => bytes(n)} icon={HardDrive} accent={color} />
+      </div>
+      <Card>
+        <CardHeader icon={Download} accent={color} title={t('ext.apps.queue')} subtitle={num(d.queue.total)} />
+        <CardBody>
+          {!d.queue.items.length ? (
+            <EmptyState icon={Download} title={t('ext.apps.queueEmpty')} />
+          ) : (
+            <ul className="divide-y divide-line">
+              {d.queue.items.map((q, i) => (
+                <Row key={i} title={q.title} detail={[q.status, q.timeLeft].filter(Boolean).join(' · ')} progress={q.progress} color={color} trailing={<span className="text-[11px] text-ink-3 tabular-nums">{pctLabel(q.progress)}</span>} />
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+    </div>
+  );
+}
+
+function Tdarr({ d, color }: { d: TdarrOverview; color: string }) {
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <StatTile label={t('ext.apps.files')} value={d.stats.files} format={compact} icon={Library} accent={color} />
+        <StatTile label={t('ext.apps.transcodes')} value={d.stats.transcodes} format={compact} icon={Workflow} accent={color} />
+        <StatTile label={t('ext.apps.saved')} value={d.stats.savedBytes} format={(n) => bytes(n)} icon={HardDrive} accent="var(--color-ok)" />
+        <StatTile label={t('ext.apps.queued')} value={d.stats.queued} icon={ListTodo} accent={color} />
+        <StatTile label={t('ext.apps.errors')} value={d.stats.errors} icon={AlertTriangle} accent="var(--color-bad)" />
+      </div>
+      <div className="grid items-start gap-5 xl:grid-cols-[2fr_1fr]">
+        <Card>
+          <CardHeader icon={Cpu} accent={color} title={t('ext.apps.workers')} subtitle={num(d.workers.length)} />
+          <CardBody>
+            {!d.workers.length ? (
+              <EmptyState icon={Cpu} title={t('ext.apps.workersIdle')} />
+            ) : (
+              <ul className="divide-y divide-line">
+                {d.workers.map((w, i) => (
+                  <Row key={i} title={w.file} detail={[w.node, w.type, w.status, w.eta].filter(Boolean).join(' · ')} progress={w.progress} color={color} trailing={<span className="text-[11px] text-ink-3 tabular-nums">{pctLabel(w.progress)}</span>} />
+                ))}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader icon={Server} accent={color} title={t('ext.apps.nodes')} subtitle={num(d.nodes.length)} />
+          <CardBody>
+            <ul className="divide-y divide-line">
+              {d.nodes.map((n) => (
+                <Row key={n.name} title={n.name} detail={t('ext.apps.workers') + ` · ${n.workers}`} color={color} trailing={n.paused ? <Pill tone="warn">{t('ext.apps.paused')}</Pill> : <Pill tone="ok">{t('ext.apps.healthy')}</Pill>} />
+              ))}
+            </ul>
+          </CardBody>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function Unmanic({ d, color }: { d: UnmanicOverview; color: string }) {
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label={t('ext.apps.workers')} value={d.workers.filter((w) => !w.idle).length} hint={`/ ${d.workers.length}`} icon={Cpu} accent={color} />
+        <StatTile label={t('ext.apps.pending')} value={d.pending.total} icon={ListTodo} accent={color} />
+        <StatTile label={t('ext.apps.succeeded')} value={d.history.succeeded ?? d.history.total} format={compact} icon={CircleCheck} accent="var(--color-ok)" />
+        <StatTile label={t('ext.apps.failed')} value={d.history.failed ?? 0} icon={CircleX} accent="var(--color-bad)" />
+      </div>
+      <Card>
+        <CardHeader icon={Cpu} accent={color} title={t('ext.apps.workers')} />
+        <CardBody>
+          <ul className="divide-y divide-line">
+            {d.workers.map((w) => (
+              <Row
+                key={w.name}
+                title={w.file ?? w.name}
+                detail={w.file ? w.name : undefined}
+                progress={w.idle ? undefined : w.progress}
+                color={color}
+                trailing={w.paused ? <Pill tone="warn">{t('ext.apps.paused')}</Pill> : w.idle ? <Pill>{t('ext.apps.idle')}</Pill> : <span className="text-[11px] text-ink-3 tabular-nums">{pctLabel(w.progress)}</span>}
+              />
+            ))}
+          </ul>
+        </CardBody>
+      </Card>
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        <Card>
+          <CardHeader icon={ListTodo} accent={color} title={t('ext.apps.pending')} subtitle={num(d.pending.total)} />
+          <CardBody>
+            {!d.pending.items.length ? (
+              <EmptyState icon={Check} title={t('ext.apps.nothingPending')} />
+            ) : (
+              <ul className="divide-y divide-line">{d.pending.items.map((p) => <Row key={p.id} title={p.file} color={color} />)}</ul>
+            )}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader icon={Clock} accent={color} title={t('ext.apps.history')} subtitle={num(d.history.total)} />
+          <CardBody>
+            <ul className="divide-y divide-line">
+              {d.history.items.map((h) => (
+                <Row key={h.id} title={h.label} detail={relative(h.at)} color={color} trailing={h.ok ? <Check className="size-4 text-ok" aria-label={t('ext.apps.succeeded')} /> : <X className="size-4 text-bad" aria-label={t('ext.apps.failed')} />} />
+              ))}
+            </ul>
+          </CardBody>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function Audiobookshelf({ d, color }: { d: AudiobookshelfOverview; color: string }) {
+  return (
+    <div className="grid items-start gap-5 xl:grid-cols-2">
+      <Card>
+        <CardHeader icon={Library} accent={color} title={t('ext.apps.libraries')} subtitle={num(d.libraries.length)} />
+        <CardBody>
+          <ul className="divide-y divide-line">
+            {d.libraries.map((l) => (
+              <Row key={l.id} title={l.name} detail={[t('ext.apps.items', { count: l.items }), t('ext.apps.hours', { count: num(l.hours) }), bytes(l.size)].join(' · ')} color={color} />
+            ))}
+          </ul>
+        </CardBody>
+      </Card>
+      <Card>
+        <CardHeader icon={Headphones} accent={color} title={t('ext.apps.listening')} subtitle={num(d.listening.length)} />
+        <CardBody>
+          {!d.listening.length ? (
+            <EmptyState icon={Headphones} title={t('ext.apps.nobodyListening')} />
+          ) : (
+            <ul className="divide-y divide-line">
+              {d.listening.map((s) => (
+                <Row key={s.id} title={s.title} detail={[s.author, s.user, s.device].filter(Boolean).join(' · ')} progress={s.progress} color={color} trailing={<span className="text-[11px] text-ink-3 tabular-nums">{pctLabel(s.progress)}</span>} />
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+    </div>
+  );
+}
+
+const RELEASE_TONE = { approved: 'ok', rejected: 'neutral', error: 'bad', filtered: 'brand' } as const;
+
+function Autobrr({ d, color }: { d: AutobrrOverview; color: string }) {
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label={t('ext.apps.seen')} value={d.stats.total} format={compact} icon={Sparkles} accent={color} />
+        <StatTile label={t('ext.apps.approved')} value={d.stats.approved} icon={Send} accent="var(--color-ok)" />
+        <StatTile label={t('ext.apps.filteredOut')} value={d.stats.rejected} format={compact} icon={Filter} accent={color} />
+        <StatTile label={t('ext.apps.pushErrors')} value={d.stats.errors} icon={AlertTriangle} accent="var(--color-bad)" />
+      </div>
+      <div className="grid items-start gap-5 xl:grid-cols-[2fr_1fr]">
+        <Card>
+          <CardHeader icon={Sparkles} accent={color} title={t('ext.apps.recent')} subtitle={t('ext.apps.filters', { enabled: d.filters.enabled, total: d.filters.total })} />
+          <CardBody>
+            {!d.releases.length ? (
+              <EmptyState icon={Sparkles} title={t('ext.apps.noReleases')} />
+            ) : (
+              <ul className="divide-y divide-line">
+                {d.releases.map((r) => (
+                  <Row key={r.id} title={r.name} detail={[r.filter, r.indexer, relative(r.at)].filter(Boolean).join(' · ')} color={color} trailing={<Pill tone={RELEASE_TONE[r.status]}>{t(`ext.apps.status.${r.status}`)}</Pill>} />
+                ))}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader icon={Antenna} accent={color} title={t('ext.apps.networks')} subtitle={num(d.networks.length)} />
+          <CardBody>
+            {!d.networks.length ? (
+              <EmptyState icon={Antenna} title={t('ext.apps.noNetworks')} />
+            ) : (
+              <ul className="divide-y divide-line">
+                {d.networks.map((n) => (
+                  <Row
+                    key={n.name}
+                    title={n.name}
+                    detail={t('ext.apps.channels', { count: n.channels })}
+                    color={color}
+                    trailing={!n.enabled ? <Pill>{t('ext.apps.off')}</Pill> : n.healthy ? <Pill tone="ok">{t('ext.apps.healthy')}</Pill> : <Pill tone="bad">{t('ext.apps.unhealthy')}</Pill>}
+                  />
+                ))}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function Body({ d, color }: { d: AppOverview; color: string }) {
+  switch (d.kind) {
+    case 'whisparr':
+      return <Whisparr d={d} color={color} />;
+    case 'tdarr':
+      return <Tdarr d={d} color={color} />;
+    case 'unmanic':
+      return <Unmanic d={d} color={color} />;
+    case 'audiobookshelf':
+      return <Audiobookshelf d={d} color={color} />;
+    case 'autobrr':
+      return <Autobrr d={d} color={color} />;
+  }
+}
+
+/** The overview page for Whisparr, Tdarr, Unmanic, Audiobookshelf or autobrr. */
+export function AppPage({ id }: { id: ExtraAppId }) {
+  const q = useAppOverview(id);
+  const meta = SERVICES[id];
+  return (
+    <>
+      <ServiceHeader id={id} />
+      <QueryState query={q} skeleton={<PageLoader label={t('ext.apps.loading', { name: meta.name })} />}>
+        {(d) => <Body d={d} color={meta.color} />}
+      </QueryState>
+    </>
+  );
+}
+
+export const WhisparrPage = () => <AppPage id="whisparr" />;
+export const TdarrPage = () => <AppPage id="tdarr" />;
+export const UnmanicPage = () => <AppPage id="unmanic" />;
+export const AudiobookshelfPage = () => <AppPage id="audiobookshelf" />;
+export const AutobrrPage = () => <AppPage id="autobrr" />;

@@ -455,6 +455,7 @@ export async function createRequest(u: Requester, input: { type: RequestType; tm
       title: `New request: ${meta.title}${meta.year ? ` (${meta.year})` : ''}`,
       message: `${u.name} requested this ${input.type === 'tv' ? `series (season ${seasons.join(', ')})` : 'movie'}${is4k ? ' in 4K' : ''}.`,
       url: '/requests',
+      request: { id: String(id) },
     });
   }
   const row = one(id)!;

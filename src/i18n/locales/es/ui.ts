@@ -12,6 +12,11 @@ const ui: Messages['ui'] = {
     bazarr: 'Subtítulos',
     lidarr: 'Música',
     readarr: 'Libros',
+    whisparr: 'Adultos',
+    tdarr: 'Transcodificación',
+    unmanic: 'Transcodificación',
+    audiobookshelf: 'Audiolibros',
+    autobrr: 'Lanzamientos IRC',
   },
   method: { directPlay: 'Reproducción directa', directStream: 'Transmisión directa', transcode: 'Transcodificación' },
   kind: {

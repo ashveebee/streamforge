@@ -16,6 +16,7 @@ import { demoLibrary, demoProfiles } from './demo-playability.js';
 import { parseNotes } from '../server/services/updates.js';
 import { VERSION as APP_VERSION } from '../server/version.js';
 import { libraryReport, statusOf, titleReport } from '../server/services/playability/report.js';
+import { scoreReleases } from '../server/services/playability/releases.js';
 import type {
   ActivityEntry,
   AutoImportEntry,
@@ -496,8 +497,13 @@ const VERSIONS: Record<ServiceId, string> = {
   bazarr: '1.5.3',
   lidarr: '2.13.3.4711',
   readarr: '0.4.18.2805',
+  whisparr: '3.0.0.1093',
+  tdarr: '2.45.01',
+  unmanic: '0.3.0',
+  audiobookshelf: '2.30.0',
+  autobrr: '1.68.0',
 };
-const BASE_MS: Record<ServiceId, number> = { jellyfin: 38, sonarr: 64, radarr: 71, prowlarr: 112, seerr: 55, infinidisk: 22, bazarr: 48, lidarr: 69, readarr: 83 };
+const BASE_MS: Record<ServiceId, number> = { jellyfin: 38, sonarr: 64, radarr: 71, prowlarr: 112, seerr: 55, infinidisk: 22, bazarr: 48, lidarr: 69, readarr: 83, whisparr: 77, tdarr: 41, unmanic: 36, audiobookshelf: 29, autobrr: 18 };
 
 function health(): HealthSnapshot {
   const now = Date.now();
@@ -516,7 +522,7 @@ function health(): HealthSnapshot {
     return {
       id,
       kind: id,
-      name: id === 'infinidisk' ? 'Infinidisk' : id[0]!.toUpperCase() + id.slice(1),
+      name: id === 'autobrr' ? 'autobrr' : id[0]!.toUpperCase() + id.slice(1),
       configured: true,
       status: id === 'prowlarr' ? 'degraded' : 'healthy',
       reason: id === 'prowlarr' ? issues[0]!.message : undefined,
@@ -929,10 +935,10 @@ const autoImport: AutoImportStatus = {
 };
 
 function settings(): ServiceSettingsView[] {
-  const hints: Record<ServiceId, string | undefined> = { jellyfin: '••••7f3a', sonarr: '••••b21c', radarr: '••••9e04', prowlarr: '••••4d18', seerr: '••••0aa9', infinidisk: undefined, bazarr: '••••c55e', lidarr: '••••12fd', readarr: '••••e771' };
+  const hints: Record<ServiceId, string | undefined> = { jellyfin: '••••7f3a', sonarr: '••••b21c', radarr: '••••9e04', prowlarr: '••••4d18', seerr: '••••0aa9', infinidisk: undefined, bazarr: '••••c55e', lidarr: '••••12fd', readarr: '••••e771', whisparr: '••••5b07', tdarr: undefined, unmanic: undefined, audiobookshelf: '••••a3c9', autobrr: '••••77de' };
   return (Object.keys(VERSIONS) as ServiceId[]).map((id) => ({
     id,
-    name: id === 'infinidisk' ? 'Infinidisk' : id[0]!.toUpperCase() + id.slice(1),
+    name: id === 'autobrr' ? 'autobrr' : id[0]!.toUpperCase() + id.slice(1),
     source: id === 'infinidisk' ? 'environment' : 'database',
     configured: !APPS_SETUP || APPS_CONNECTED.has(id),
     enabled: !disabledServices.has(id),
@@ -1523,6 +1529,42 @@ app.put('/api/watchlist/settings', (req, res) => {
 app.post('/api/watchlist/sync', json(() => ({ added: 1 })));
 const demoPersonal = { channels: { email: 'alex@example.com', ntfyTopic: 'alex-streamforge', events: { ready: true, declined: true, issues: true } }, available: { email: true, ntfy: true, pushover: true, telegram: false, discord: true } };
 app.get('/api/me/notify', json(() => demoPersonal));
+const DEMO_TOKENS = [
+  { id: 'a1b2c3d4e5f6', kind: 'calendar', name: 'Only what I asked for', userId: 'u1', userName: 'Alex', readOnly: true, hint: 'x9Qa', createdAt: iso(12 * DAY), lastUsedAt: iso(40 * MIN) },
+  { id: 'b1b2c3d4e5f6', kind: 'api', name: 'Home Assistant', userId: 'u1', userName: 'Alex', readOnly: true, hint: 'Lm3e', createdAt: iso(30 * DAY), lastUsedAt: iso(2 * MIN) },
+];
+const DEMO_STATUS_SERVICES = ['Jellyfin', 'Sonarr', 'Radarr', 'Seerr', 'Prowlarr', 'qBittorrent'];
+app.get('/api/public/status', json(() => ({
+  title: 'Home media status',
+  message: 'Planned maintenance Sunday 09:00–10:00: Jellyfin restarts for an update.',
+  overall: 'degraded',
+  checkedAt: iso(20_000),
+  services: DEMO_STATUS_SERVICES.map((name, i) => ({ id: name.toLowerCase(), name, status: i === 4 ? 'degraded' : 'healthy', uptime: i === 4 ? 0.933 : 1, checks: Array.from({ length: 30 }, (_, j) => !(i === 4 && (j === 12 || j === 27))) })),
+})));
+let demoPolicies = {
+  enabled: true,
+  policies: [
+    { id: 'kids', name: 'School nights', enabled: true, everyone: false, users: [{ name: 'Mia' }], except: [], curfew: { from: '21:30', to: '06:30', days: 'weekdays' }, action: 'stop', message: '', graceSeconds: 300 },
+    { id: 'all', name: 'Fair use', enabled: true, everyone: true, users: [], except: [{ name: 'Alex' }], maxStreams: 2, maxRemote: 1, action: 'message', message: '', graceSeconds: 120 },
+  ] as unknown[],
+};
+const policyView = () => ({
+  ...demoPolicies,
+  last: { at: iso(20_000), streams: 3, breaches: 0 },
+  recent: [{ at: iso(26 * HOUR), policy: 'School nights', user: 'Mia', title: 'Low Tide – Signal Fire', breach: 'curfew', did: 'stopped' }, { at: iso(26 * HOUR + 300_000), policy: 'School nights', user: 'Mia', title: 'Low Tide – Signal Fire', breach: 'curfew', did: 'messaged' }],
+  viewers: ['Alex', 'Sam', 'Mia', 'Jordan', 'Priya'].map((name) => ({ name })),
+  canMessage: true,
+});
+app.get('/api/settings/stream-policies', json(policyView));
+app.put('/api/settings/stream-policies', (req, res) => {
+  demoPolicies = { ...demoPolicies, ...(req.body as object) };
+  res.json(policyView());
+});
+app.get('/api/settings/status-page', json(() => ({ settings: { enabled: true, title: 'Home media status', message: 'Planned maintenance Sunday 09:00–10:00: Jellyfin restarts for an update.', hidden: ['qbittorrent'] }, services: DEMO_STATUS_SERVICES.map((name) => ({ id: name.toLowerCase(), name })) })));
+app.get('/api/settings/mqtt', json(() => ({ settings: { enabled: true, url: 'mqtt://homeassistant.local:1883', username: 'streamforge', passwordSet: true, baseTopic: 'streamforge', discoveryPrefix: 'homeassistant', intervalSeconds: 30 }, status: { enabled: true, connected: true, since: iso(3 * DAY), lastPublish: iso(12_000) } })));
+app.get('/api/settings/tautulli', json(() => ({ running: false, read: 18234, total: 18234, imported: 17012, skipped: 1222, startedAt: iso(6 * DAY + 4 * MIN), finishedAt: iso(6 * DAY) })));
+app.get('/api/me/tokens', json(() => ({ tokens: DEMO_TOKENS, apiBlocked: null, calendarAll: true })));
+app.get('/api/settings/tokens', json(() => ({ tokens: [...DEMO_TOKENS, { id: 'c1b2c3d4e5f6', kind: 'calendar', name: 'Only what I asked for', userId: 'u2', userName: 'Jonah', readOnly: true, hint: 'Pq7r', createdAt: iso(3 * DAY) }] })));
 app.put('/api/me/notify', (req, res) => {
   const { events, ...rest } = req.body ?? {};
   Object.assign(demoPersonal.channels, rest, { events: { ...demoPersonal.channels.events, ...events } });
@@ -1681,6 +1723,42 @@ app.get(['/api/lidarr/missing', '/api/readarr/missing'], (req, res) => {
   const list = req.path.includes('lidarr') ? ALBUMS : BOOKS;
   res.json({ total: list.length, page: 1, pageSize: 25, items: list.map((a, i) => ({ id: i + 1, title: a.title, subtitle: a.creator, date: iso((i + 1) * 40 * DAY) })) });
 });
+app.get('/api/whisparr/overview', json(() => ({
+  kind: 'whisparr',
+  flavour: 'sites',
+  stats: { items: 18, monitored: 15, downloaded: 412, missing: 37, sizeOnDisk: 1.9e12 },
+  queue: { total: 1, items: [{ title: 'Release.2026.12.07.1080p-DEMO', status: 'downloading', progress: 0.42, timeLeft: '00:12:40' }] },
+})));
+app.get('/api/tdarr/overview', json(() => ({
+  kind: 'tdarr',
+  nodes: [{ name: 'Tower', paused: false, workers: 2 }, { name: 'Mini PC', paused: true, workers: 0 }],
+  workers: [
+    { node: 'Tower', file: 'Copper.Valley.S02E04.1080p.WEB-DL.mkv', type: 'transcodegpu', progress: 0.63, status: 'Processing', eta: '0:04:12' },
+    { node: 'Tower', file: 'Quiet.Orbit.2024.2160p.UHD.mkv', type: 'healthcheckcpu', progress: 0.18, status: 'Health check', eta: '0:01:50' },
+  ],
+  stats: { files: 8421, transcodes: 2310, healthChecks: 8102, savedBytes: 3.4e12, queued: 214, done: 8133, errors: 12 },
+})));
+app.get('/api/unmanic/overview', json(() => ({
+  kind: 'unmanic',
+  workers: [{ name: 'Worker-1', idle: false, paused: false, file: 'Northbound.2023.1080p.mkv', progress: 0.37 }, { name: 'Worker-2', idle: true, paused: false }],
+  pending: { total: 9, items: ['Low.Tide.S01E05.mkv', 'Low.Tide.S01E06.mkv', 'Signal.Fire.S03E01.mkv'].map((file, i) => ({ id: i + 1, file, status: 'pending' })) },
+  history: { total: 1284, succeeded: 1270, failed: 14, items: ['Signal.Fire.S02E10.mkv', 'Copper.Valley.S02E03.mkv', 'Quiet.Orbit.2024.mkv'].map((label, i) => ({ id: i + 1, label, ok: i !== 2, at: iso((i + 1) * HOUR) })) },
+})));
+app.get('/api/audiobookshelf/overview', json(() => ({
+  kind: 'audiobookshelf',
+  libraries: [
+    { id: 'books', name: 'Audiobooks', type: 'book', items: 642, authors: 311, hours: 7420, size: 4.1e11 },
+    { id: 'pods', name: 'Podcasts', type: 'podcast', items: 38, hours: 1210, size: 9.2e10 },
+  ],
+  listening: [{ id: 's1', title: 'The Long Way Home', author: 'Mara Ellis', user: 'Sam', device: 'Android', progress: 0.58 }],
+})));
+app.get('/api/autobrr/overview', json(() => ({
+  kind: 'autobrr',
+  stats: { total: 48210, filtered: 912, rejected: 47298, approved: 701, pushRejected: 198, errors: 13 },
+  networks: [{ name: 'Tracker A', enabled: true, healthy: true, channels: 2 }, { name: 'Tracker B', enabled: true, healthy: false, channels: 1 }, { name: 'Tracker C', enabled: false, channels: 1 }],
+  filters: { total: 9, enabled: 7 },
+  releases: ['Copper.Valley.S02E05.1080p.WEB.h264-DEMO', 'Quiet.Orbit.2024.2160p.WEB-DL.DDP5.1-DEMO', 'Signal.Fire.S03E02.720p.HDTV-DEMO'].map((name, i) => ({ id: i + 1, name, filter: i ? 'Movies 4K' : 'TV 1080p', indexer: 'Tracker A', at: iso((i * 7 + 3) * 60_000), status: (['approved', 'rejected', 'filtered'] as const)[i] })),
+})));
 app.get('/api/bazarr/overview', json(() => ({
   counts: { episodes: 23, movies: 6, providerIssues: 1, healthIssues: 0 },
   episodes: { total: 23, items: ['Low Tide', 'Signal Fire', 'Copper Valley'].map((t, i) => ({ seriesId: i + 1, episodeId: i + 10, title: t, subtitle: `S0${i + 1}E0${i + 3} · Episode ${i + 3}`, missing: i ? ['English', 'Spanish'] : ['English (HI)'] })) },
@@ -1735,6 +1813,7 @@ app.get('/api/settings/clients', json(() => ({
     { id: 'transmission', name: 'Transmission', fields: ['username', 'password'] },
     { id: 'biglybt', name: 'BiglyBT', fields: ['username', 'password'] },
     { id: 'rtorrent', name: 'rTorrent', fields: ['username', 'password'] },
+    { id: 'deluge', name: 'Deluge', fields: ['password'] },
     { id: 'sabnzbd', name: 'SABnzbd', fields: ['apiKey'] },
     { id: 'nzbget', name: 'NZBGet', fields: ['username', 'password'] },
   ],
@@ -1821,6 +1900,22 @@ app.get('/api/playability/device', (req, res) => {
   res.json(libraryReport(p, playLibrary, Date.now() - 40 * 60_000));
 });
 app.get('/api/playability/title/:id', (req, res) => res.json(titleReport(playProfiles, playLibrary.filter((f) => f.titleId === req.params.id))));
+app.get('/api/playability/releases', json(() => {
+  const names = [
+    'Quiet.Orbit.2024.2160p.UHD.BluRay.TrueHD.Atmos.7.1.DV.HEVC.REMUX-DEMO',
+    'Quiet.Orbit.2024.2160p.WEB-DL.DDP5.1.Atmos.HDR10.H.265-DEMO',
+    'Quiet.Orbit.2024.1080p.WEB-DL.DDP5.1.H.264-DEMO',
+    'Quiet.Orbit.2024.2160p.WEB-DL.DDP5.1.DV.H.265-DEMO',
+    'Quiet.Orbit.2024.1080p.BluRay.DTS-HD.MA.5.1.x264-DEMO',
+  ];
+  const releases = scoreReleases(
+    names.map((title, i) => ({ guid: `demo-${i}`, indexerId: 1, title, indexer: i % 2 ? 'Tracker A' : 'Usenet B', protocol: i % 2 ? 'torrent' : 'usenet', seeders: 40 - i * 7, size: [62e9, 18e9, 7e9, 16e9, 14e9][i], quality: { quality: { name: title.includes('2160p') ? 'WEBDL-2160p' : 'WEBDL-1080p' } }, rejected: i === 2, rejections: i === 2 ? ['Existing file is better'] : [] })),
+    playProfiles,
+  );
+  return { devices: [], releases, total: releases.length };
+}));
+app.post('/api/playability/grab', json(() => ({ ok: true, instance: 'Radarr' })));
+app.post('/api/playability/tdarr', json(() => ({ queued: 1, unmatched: [] })));
 
 app.get('/api/audit', json(() => ({
   entries: [
@@ -1875,20 +1970,33 @@ const RULE_META = {
     pending_requests: { label: 'At least N requests are waiting for approval', param: { name: 'count', min: 1, max: 500, default: 5, unit: 'requests' } },
     active_streams: { label: 'At least N streams are playing', param: { name: 'count', min: 1, max: 100, default: 5, unit: 'streams' } },
     ended_unwatched: { label: 'Ended series nobody has watched in N days', param: { name: 'days', min: 30, max: 1460, default: 180, unit: 'days' } },
+    transcoding_streams: { label: 'At least N streams are transcoding', param: { name: 'count', min: 1, max: 50, default: 2, unit: 'streams' } },
+    service_issues: { label: 'A service has reported an error for N minutes', param: { name: 'minutes', min: 5, max: 1440, default: 30, unit: 'minutes' } },
+    indexers_failing: { label: 'At least N indexers are failing', param: { name: 'count', min: 1, max: 100, default: 1, unit: 'indexers' } },
+    cpu_high: { label: 'The host CPU has averaged over N% for 10 minutes', param: { name: 'percent', min: 50, max: 100, default: 90, unit: '%' } },
+    request_waiting: { label: 'A request has been waiting more than N days', param: { name: 'days', min: 1, max: 90, default: 3, unit: 'days' } },
+    in_window: { label: 'During the time window', param: null },
   },
   actions: {
     notify: { label: 'Send a notification', for: null },
-    pause_downloads: { label: 'Pause all download clients', for: ['disk_usage', 'disk_days_left', 'active_streams'] },
+    pause_downloads: { label: 'Pause all download clients', for: ['disk_usage', 'disk_days_left', 'active_streams', 'transcoding_streams', 'cpu_high', 'in_window'] },
     resume_downloads: { label: 'Resume all download clients', for: null },
+    limit_downloads: { label: 'Limit download speed', for: null },
+    restore_limits: { label: 'Restore download speed limits', for: null },
     run_cleanup: { label: 'Run the stalled-download cleanup', for: ['stalled_downloads'] },
+    scan_library: { label: 'Scan the media server’s libraries', for: null },
+    search_missing: { label: 'Search for everything missing in Sonarr and Radarr', for: null },
     unmonitor: { label: 'Stop monitoring those series in Sonarr', for: ['ended_unwatched'] },
   },
+  clearActions: ['notify', 'resume_downloads', 'restore_limits'],
+  timeZone: 'Europe/London',
 };
 app.get('/api/rules', json(() => ({
   ...RULE_META,
   rules: [
     { id: 'r1', name: 'Disk almost full', enabled: true, condition: 'disk_usage', value: 95, actions: ['notify', 'pause_downloads'], cooldownHours: 12, createdAt: iso(20 * DAY), state: { lastCheck: iso(2 * MIN), matched: false, summary: 'Every volume is under 95%', lastFired: iso(9 * DAY) } },
     { id: 'r2', name: 'Stalled downloads', enabled: true, condition: 'stalled_downloads', value: 3, actions: ['notify', 'run_cleanup'], cooldownHours: 6, createdAt: iso(20 * DAY), state: { lastCheck: iso(2 * MIN), matched: false, summary: '1 download is stalled' } },
+    { id: 'r4', name: 'Throttle downloads at prime time', enabled: true, condition: 'in_window', value: 0, actions: ['limit_downloads'], limitMbps: 20, clearActions: ['restore_limits'], window: { from: '18:00', to: '23:00', days: 'every' }, cooldownHours: 0, createdAt: iso(5 * DAY), state: { lastCheck: iso(2 * MIN), matched: false, summary: 'Outside its time window (18:00–23:00)', lastFired: iso(DAY - 3 * HOUR), lastCleared: iso(DAY - 8 * HOUR) } },
     { id: 'r3', name: 'Ended and unwatched', enabled: false, condition: 'ended_unwatched', value: 180, actions: ['notify'], cooldownHours: 168, createdAt: iso(8 * DAY), state: { lastCheck: iso(3 * DAY), matched: true, summary: '2 ended series unwatched for 180+ days: Copper Valley, The Long Winter' } },
   ],
 })));

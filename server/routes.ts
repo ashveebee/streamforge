@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { EXTRA_APPS, extraOverview } from './services/extraApps.js';
 import { Router } from 'express';
 import { audit, auditEntries } from './lib/audit.js';
 import { z } from 'zod';
@@ -28,7 +29,7 @@ import { UpstreamError } from './lib/http.js';
 import { playbackStats } from './services/playStats.js';
 import { excludedUsers, keepItem, reclaim, reclaimSuggestions, setExcludedUsers, UNWATCHED_DAYS, watchedByEveryone } from './services/reclaim.js';
 import { buildDigest, digestSettings, sendDigest, updateDigest } from './services/digest.js';
-import { ACTION_TYPES, CONDITION_TYPES, removeRule, RuleError, rulesStatus, runRule, saveRule } from './services/rules.js';
+import { ACTION_TYPES, CLEAR_ACTIONS, CONDITION_TYPES, removeRule, RuleError, rulesStatus, runRule, saveRule } from './services/rules.js';
 import { arrTitleSearch, jellyfinEpisodes, jellyfinMedia, mediaDetails, seasonEpisodes } from './services/media.js';
 import { myOverview, myRequests } from './services/me.js';
 import { requestMedia, search } from './services/search.js';
@@ -38,7 +39,8 @@ import { scanAll, scanLibrary, scheduledTasks, startTask, stopTask, TASK_ID_RE }
 import { libraryHealth } from './services/libraryHealth.js';
 import { HISTORY_DAYS, watchHistory } from './services/history.js';
 import { checkNow, updateStatus } from './services/updates.js';
-import { deviceReport, PlayabilityError, playabilityStatus, titlePlayability } from './services/playability/index.js';
+import { deviceProfiles, deviceReport, PlayabilityError, playabilityStatus, titlePaths, titlePlayability } from './services/playability/index.js';
+import { grabRelease, playableReleases, sendToTdarr } from './services/playability/actions.js';
 import { DiagnosisError, diagnosisStatus, explain, updateDiagnosisPrefs } from './services/diagnosis/index.js';
 import { setAlertPercent, storageForecast } from './services/storage.js';
 import { storageVolumes } from './services/storageVolumes.js';
@@ -57,6 +59,8 @@ import { account as localAccountOf, accountSettings, createInvite, listAccounts,
 import { editRequest, requestMany, setBlocked, canChoose, requestOptions, can4k, cancel, createRequest, importFromSeerr, knownPeople, ownRequestsOn, quotaFor, requestCount, requestSettings, setRequestSystem, updateRequestSettings } from './services/requests.js';
 import { addUserPushSubscription, hasUserPushSubscription, pushPublicKey, removeUserPushSubscription, userPushDevices } from './services/notify.js';
 import { infinidiskOverview } from './services/infinidisk.js';
+import { apiTokenBlocker, createToken, removeToken, removeTokensOf, TokenError, tokensOf } from './services/tokens.js';
+import { canSeeAll } from './services/calendar.js';
 import { bazarrOverview, bazarrSearch } from './services/bazarr.js';
 import { musicMissing, musicOverview, musicQueueRemove, musicSearch, type BookOrMusic } from './services/music.js';
 
@@ -583,6 +587,7 @@ api.get('/infinidisk/overview', handle('infinidisk', () => infinidiskOverview())
 /* --------------------------- bazarr, lidarr, readarr --------------------------- */
 
 api.get('/bazarr/overview', handle('bazarr', () => bazarrOverview()));
+for (const id of EXTRA_APPS) api.get(`/${id}/overview`, handle(id, () => extraOverview(id)));
 const bazarrSearchBody = z
   .object({ seriesId: z.number().int().positive().optional(), movieId: z.number().int().positive().optional(), all: z.enum(['episodes', 'movies']).optional() })
   .strict()
@@ -701,6 +706,40 @@ api.get(
   }),
 );
 api.get('/me/requests', handle(null, (req) => myRequests(ctxOf(req.session!))));
+
+/* Personal API and calendar tokens (services/tokens.ts). */
+api.get(
+  '/me/tokens',
+  handle(null, async (req) => {
+    const s = req.session!;
+    return { tokens: tokensOf(s.userId), apiBlocked: apiTokenBlocker(s) ?? null, calendarAll: canSeeAll(s) };
+  }),
+);
+const tokenBody = z.object({ kind: z.enum(['api', 'calendar']), name: z.string().trim().max(60).default(''), readOnly: z.boolean().default(true) }).strict();
+api.post(
+  '/me/tokens',
+  handle(null, async (req) => {
+    const b = tokenBody.safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid token');
+    try {
+      const r = createToken(req.session!, b.data);
+      audit(req, `[auth] ${b.data.kind === 'api' ? `API token “${r.token.name}” (${r.token.readOnly ? 'read only' : 'can make changes'})` : `calendar address “${r.token.name}”`} made`);
+      return r;
+    } catch (err) {
+      if (err instanceof TokenError) throw new HttpError(err.status, err.message);
+      throw err;
+    }
+  }),
+);
+api.delete(
+  '/me/tokens/:id',
+  handle(null, async (req) => {
+    const t = removeToken(String(req.params.id), req.session!.userId);
+    if (!t) throw new HttpError(404, 'Unknown token', 'not_found');
+    audit(req, `[auth] ${t.kind === 'api' ? 'API token' : 'calendar address'} “${t.name}” removed`);
+    return { tokens: tokensOf(req.session!.userId) };
+  }),
+);
 
 
 /* --------------------------------- digest -------------------------------- */
@@ -1264,6 +1303,8 @@ api.delete(
     const name = localAccountOf(id)?.username ?? id;
     removeAccount(id);
     endSessionsOf(id);
+    // Their API tokens and calendar addresses go with the account.
+    removeTokensOf(id);
     audit(req, `[accounts] ${name} removed`);
     return accountsView();
   }),
@@ -1577,6 +1618,14 @@ const ruleBody = z
     condition: z.enum(CONDITION_TYPES as [string, ...string[]]),
     value: z.number(),
     actions: z.array(z.enum(ACTION_TYPES as [string, ...string[]])).max(ACTION_TYPES.length),
+    clearActions: z.array(z.enum(CLEAR_ACTIONS)).max(CLEAR_ACTIONS.length).optional(),
+    limitMbps: z.number().min(0.1).max(10_000).optional(),
+    window: z
+      .object({ from: z.string().max(5), to: z.string().max(5), days: z.enum(['every', 'weekdays', 'weekends']) })
+      .strict()
+      .nullable()
+      .optional()
+      .transform((w) => w ?? undefined),
     cooldownHours: z.number().int().min(0).max(24 * 30).default(24),
   })
   .strict();
@@ -1592,7 +1641,7 @@ api.post(
     const b = ruleBody.safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid rule');
     try {
-      const r = saveRule(b.data as Parameters<typeof saveRule>[0]);
+      const r = await saveRule(b.data as Parameters<typeof saveRule>[0]);
       audit(req, `[rules] rule “${r.name}” added`);
       return rulesStatus();
     } catch (err) {
@@ -1607,7 +1656,7 @@ api.put(
     const b = ruleBody.safeParse(req.body ?? {});
     if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid rule');
     try {
-      const r = saveRule({ ...(b.data as Parameters<typeof saveRule>[0]), id: String(req.params.id) });
+      const r = await saveRule({ ...(b.data as Parameters<typeof saveRule>[0]), id: String(req.params.id) });
       audit(req, `[rules] rule “${r.name}” updated`);
       return rulesStatus();
     } catch (err) {
@@ -1619,7 +1668,7 @@ api.delete(
   '/rules/:id',
   requireAdmin,
   handle(null, async (req) => {
-    if (!removeRule(String(req.params.id))) throw new HttpError(404, 'Unknown rule', 'not_found');
+    if (!(await removeRule(String(req.params.id)))) throw new HttpError(404, 'Unknown rule', 'not_found');
     audit(req, `[rules] rule ${String(req.params.id)} removed`);
     return rulesStatus();
   }),
@@ -1696,6 +1745,39 @@ api.get(
     const id = String(req.params.id);
     if (!/^[a-f0-9-]{32,36}$/i.test(id)) throw new HttpError(400, 'Invalid item id');
     return titlePlayability(id).catch(playabilityError);
+  }),
+);
+
+api.get(
+  '/playability/releases',
+  requireAdmin,
+  handle('radarr', async (req) => {
+    const q = z.object({ instance: z.string().max(64), movieId: z.coerce.number().int().positive() }).safeParse(req.query);
+    if (!q.success) throw new HttpError(400, 'Invalid request');
+    return playableReleases(q.data.instance, q.data.movieId, deviceProfiles());
+  }),
+);
+api.post(
+  '/playability/grab',
+  requireAdmin,
+  handle('radarr', async (req) => {
+    const b = z.object({ instance: z.string().max(64), guid: z.string().min(1).max(2000), indexerId: z.number().int().nonnegative(), title: z.string().max(400).optional() }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Invalid request');
+    const r = await grabRelease(b.data.instance, b.data.guid, b.data.indexerId);
+    audit(req, `[search] ${r.instance}: grabbed ${b.data.title ?? 'a release'} to play on more devices`);
+    return r;
+  }),
+);
+api.post(
+  '/playability/tdarr',
+  requireAdmin,
+  handle('tdarr', async (req) => {
+    const id = String((req.body as { itemId?: unknown } | undefined)?.itemId ?? '');
+    if (!/^[a-f0-9-]{32,36}$/i.test(id)) throw new HttpError(400, 'Invalid item id');
+    const t = await titlePaths(id).catch(playabilityError);
+    const r = await sendToTdarr(t.paths);
+    audit(req, `[tdarr] queued ${r.queued} file(s) of ${t.title}`);
+    return r;
   }),
 );
 

@@ -1,4 +1,7 @@
 import path from 'node:path';
+import { policyStatus, savePolicySettings } from './services/streamPolicy.js';
+import { WINDOW_DAYS } from './services/rules.js';
+import { appProbe } from './services/extraApps.js';
 import type { Request, Response } from 'express';
 import { requireAdmin } from './auth.js';
 import { AREAS, memberAccess, setMemberAccess } from './access.js';
@@ -33,6 +36,10 @@ import { ctxOf } from './auth.js';
 import { disable as disableMfa, mfaUsers } from './services/mfa.js';
 import { hasServerKey } from './services/jellyfin.js';
 import { BackupError, canSelfRestart, createBackup, restartSoon, restoreBackup } from './services/backup.js';
+import { allTokens, removeToken } from './services/tokens.js';
+import { mqttSettingsView, mqttStatus, savedMqttPassword, testMqtt, updateMqttSettings } from './services/homeassistant.js';
+import { startTautulliImport, tautulliStatus, testTautulli } from './services/tautulli.js';
+import { statusPageCandidates, statusPageSettings, updateStatusPage } from './services/statusPage.js';
 import { addClient, adapterFor, CLIENT_FIELDS, CLIENT_NAMES, CLIENT_TYPES, describeClients, getClient, removeClient, updateClient } from './services/clients/index.js';
 import { addInstance, describeInstances, getStoredInstance, removeInstance, updateInstance } from './services/instances.js';
 import { describeServers, getStoredServer, ignoredServers, MEDIA_SERVER_NAMES, updateServer, type MediaServerType } from './services/mediaServers.js';
@@ -132,6 +139,7 @@ function missing(id: ServiceId, s: ServiceSettings) {
   if (isComplete(id, s)) return undefined;
   if (id === 'jellyfin') return 'Enter the Jellyfin server address.';
   if (id === 'infinidisk') return 'Enter a server address or at least one local mount path.';
+  if (id === 'tdarr' || id === 'unmanic') return 'Enter the server address.';
   return s.url ? 'Enter the API key.' : 'Enter the server address and API key.';
 }
 
@@ -155,6 +163,12 @@ export async function testSettings(id: ServiceId, s: ServiceSettings): Promise<H
       return seerrProbe(seerrClient(url, apiKey));
     case 'infinidisk':
       return infinidiskProbe(infinidiskTarget(infinidiskSettings(s)));
+    case 'whisparr':
+    case 'tdarr':
+    case 'unmanic':
+    case 'audiobookshelf':
+    case 'autobrr':
+      return appProbe(id, { url, apiKey: apiKey || undefined })!();
   }
 }
 
@@ -530,6 +544,138 @@ settingsRouter.post('/apps/import', async (req, res) => {
     results.push({ service: b.service, from: b.from, url: b.url, ok: test.ok, message: test.ok ? undefined : test.message });
   }
   res.json({ results });
+});
+
+/* ---------------------------- public status page ---------------------------- */
+
+settingsRouter.get('/status-page', (_req, res) => res.set('Cache-Control', 'no-store').json({ settings: statusPageSettings(), services: statusPageCandidates() }));
+const statusPageBody = z
+  .object({
+    enabled: z.boolean().optional(),
+    title: z.string().trim().max(80).optional(),
+    message: z.string().trim().max(500).optional(),
+    hidden: z.array(z.string().max(64)).max(100).optional(),
+  })
+  .strict();
+settingsRouter.put('/status-page', (req, res) => {
+  const b = statusPageBody.safeParse(req.body ?? {});
+  if (!b.success) return badRequest(res, b.error.issues[0]?.message ?? 'Invalid settings');
+  const before = statusPageSettings().enabled;
+  const s = updateStatusPage(b.data);
+  audit(req, `[settings] public status page ${s.enabled !== before ? (s.enabled ? 'switched on' : 'switched off') : 'updated'}`);
+  res.json({ settings: s, services: statusPageCandidates() });
+});
+
+/* ------------------------------ stream policies ----------------------------- */
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 22:00');
+const policyUser = z.object({ id: z.string().max(100).optional(), name: z.string().trim().min(1).max(100) }).strict();
+const policyBody = z
+  .object({
+    enabled: z.boolean().optional(),
+    policies: z
+      .array(
+        z
+          .object({
+            id: z.string().max(64).optional(),
+            name: z.string().trim().min(1).max(80),
+            enabled: z.boolean(),
+            everyone: z.boolean(),
+            users: z.array(policyUser).max(200),
+            except: z.array(policyUser).max(200),
+            curfew: z.object({ from: hhmm, to: hhmm, days: z.enum(WINDOW_DAYS) }).strict().optional(),
+            maxStreams: z.number().int().min(1).max(50).optional(),
+            maxRemote: z.number().int().min(0).max(50).optional(),
+            action: z.enum(['alert', 'message', 'stop']),
+            message: z.string().trim().max(400),
+            graceSeconds: z.number().int().min(0).max(3600),
+          })
+          .strict()
+          .refine((p) => p.curfew || p.maxStreams !== undefined || p.maxRemote !== undefined, 'Give the policy a curfew or a limit')
+          .refine((p) => p.everyone || p.users.length > 0, 'Choose who the policy covers'),
+      )
+      .max(30)
+      .optional(),
+  })
+  .strict();
+settingsRouter.get('/stream-policies', (_req, res) => res.set('Cache-Control', 'no-store').json(policyStatus()));
+settingsRouter.put('/stream-policies', (req, res) => {
+  const b = policyBody.safeParse(req.body ?? {});
+  if (!b.success) return badRequest(res, b.error.issues[0]?.message ?? 'Invalid settings');
+  const r = savePolicySettings(b.data);
+  audit(req, `[settings] stream policies ${b.data.enabled === undefined ? 'updated' : b.data.enabled ? 'switched on' : 'switched off'} (${r.policies.length} polic${r.policies.length === 1 ? 'y' : 'ies'})`);
+  res.json(r);
+});
+
+/* --------------------------- Home Assistant (MQTT) --------------------------- */
+
+const mqttBody = z
+  .object({
+    enabled: z.boolean().optional(),
+    url: z.string().trim().max(500).regex(/^(mqtts?|tcp|ssl):\/\/[^\s/]+(:\d+)?\/?$/, 'Use an address like mqtt://homeassistant.local:1883').or(z.literal('')).optional(),
+    username: z.string().trim().max(200).optional(),
+    password: z.string().max(500).optional(),
+    baseTopic: z.string().trim().min(1).max(100).regex(/^[\w\-/]+$/, 'Topics can use letters, numbers, - and /').optional(),
+    discoveryPrefix: z.string().trim().min(1).max(100).regex(/^[\w\-/]+$/, 'Topics can use letters, numbers, - and /').optional(),
+    intervalSeconds: z.number().int().min(10).max(3600).optional(),
+  })
+  .strict();
+settingsRouter.get('/mqtt', (_req, res) => res.set('Cache-Control', 'no-store').json({ settings: mqttSettingsView(), status: mqttStatus() }));
+settingsRouter.put('/mqtt', (req, res) => {
+  const b = mqttBody.safeParse(req.body ?? {});
+  if (!b.success) return badRequest(res, b.error.issues[0]?.message ?? 'Invalid settings', String(b.error.issues[0]?.path[0] ?? ''));
+  if (b.data.enabled && !(b.data.url ?? mqttSettingsView().url)) return badRequest(res, 'Enter the broker’s address', 'url');
+  const s = updateMqttSettings({ ...b.data, password: b.data.password || undefined });
+  audit(req, `[settings] Home Assistant (MQTT) ${b.data.enabled === undefined ? 'updated' : b.data.enabled ? 'switched on' : 'switched off'}`);
+  res.json({ settings: s, status: mqttStatus() });
+});
+settingsRouter.post('/mqtt/test', async (req, res) => {
+  const b = mqttBody.safeParse(req.body ?? {});
+  if (!b.success || !b.data.url) return badRequest(res, b.success ? 'Enter the broker’s address' : (b.error.issues[0]?.message ?? 'Invalid settings'), 'url');
+  const cur = mqttSettingsView();
+  try {
+    // A blank password means "the saved one" when the address and user are unchanged.
+    await testMqtt({ url: b.data.url, username: b.data.username ?? cur.username, password: b.data.password || savedMqttPassword() });
+    res.json({ ok: true });
+  } catch (err) {
+    res.json({ ok: false, message: (err as Error).message });
+  }
+});
+
+/* ----------------------------- Tautulli import ----------------------------- */
+
+const tautulliBody = z.object({ url: z.string().trim().url('Enter Tautulli’s address, such as http://tautulli:8181').max(500), apiKey: z.string().trim().min(8, 'Paste Tautulli’s API key').max(200) }).strict();
+settingsRouter.get('/tautulli', (_req, res) => res.set('Cache-Control', 'no-store').json(tautulliStatus()));
+settingsRouter.post('/tautulli/test', async (req, res) => {
+  const b = tautulliBody.safeParse(req.body ?? {});
+  if (!b.success) return badRequest(res, b.error.issues[0]?.message ?? 'Invalid request');
+  try {
+    res.json({ ok: true, ...(await testTautulli(b.data.url, b.data.apiKey)) });
+  } catch (err) {
+    res.json({ ok: false, message: (err as Error).message });
+  }
+});
+settingsRouter.post('/tautulli/import', async (req, res) => {
+  const b = tautulliBody.safeParse(req.body ?? {});
+  if (!b.success) return badRequest(res, b.error.issues[0]?.message ?? 'Invalid request');
+  try {
+    await testTautulli(b.data.url, b.data.apiKey);
+    const s = startTautulliImport(b.data.url, b.data.apiKey);
+    audit(req, `[settings] watch history import from Tautulli started`);
+    res.json(s);
+  } catch (err) {
+    res.status(err instanceof UpstreamError && err.status === 409 ? 409 : 400).json({ error: 'bad_request', message: (err as Error).message });
+  }
+});
+
+/* ----------------------------- personal tokens ----------------------------- */
+
+settingsRouter.get('/tokens', (_req, res) => res.set('Cache-Control', 'no-store').json({ tokens: allTokens() }));
+settingsRouter.delete('/tokens/:id', (req, res) => {
+  const t = removeToken(String(req.params.id));
+  if (!t) return res.status(404).json({ error: 'not_found', message: 'Unknown token' });
+  audit(req, `[settings] ${t.kind === 'api' ? 'API token' : 'calendar address'} “${t.name}” of ${t.userName} revoked`);
+  res.json({ tokens: allTokens() });
 });
 
 /* ---------------------------- download clients ---------------------------- */

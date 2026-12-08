@@ -69,6 +69,21 @@ with another admin.
 Without a Jellyfin API key, figures come from Jellyfin's activity log, which
 has plays but no watch time or transcode details. A note on the page says so.
 
+## Importing from Tautulli
+
+Moving from Tautulli? **Settings → System → Import watch history from
+Tautulli** reads its whole history with the address and API key (Tautulli →
+Settings → Web Interface → API key) and adds each play to StreamForge's own
+record, with its device, player, whether it transcoded and how long was
+watched (pauses left out).
+
+- Only plays from before StreamForge started recording each person are added,
+  so nothing counts twice. Importing again only adds new ones.
+- The API key is used for the import and not saved.
+- With Plex as your media server, imported plays link to their titles and
+  posters. With Jellyfin or Emby they show as plays on Plex, matched to people
+  by name.
+
 ## Who's watched it
 
 Admins see **Who's watched it** on a title's page: each person who has watched

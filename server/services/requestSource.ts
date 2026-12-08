@@ -1,7 +1,8 @@
 import { isConfigured } from '../settings.js';
 import { mainSilo } from './mainServer.js';
 import * as silo from './silo.js';
-import { ownRequestsOn, requestSettings } from './requests.js';
+import { ownRequestsOn, requestRows, requestSettings } from './requests.js';
+import { seerr } from './seerr.js';
 
 /*
  * Where requests go. StreamForge's own requests win when an admin switched
@@ -34,4 +35,16 @@ export const knownRequestSource = (): RequestSource => last ?? (ownRequestsOn() 
 /** The Silo server when Silo's own requests are in use. */
 export async function siloRequests() {
   return (await requestSource()) === 'silo' ? mainSilo() : undefined;
+}
+
+/** How many requests wait for approval in whichever system is in use, or undefined when requests aren't set up. */
+export async function pendingRequestCount(): Promise<number | undefined> {
+  const source = await requestSource();
+  if (source === 'streamforge') return requestRows("WHERE status = 'pending'").length;
+  if (source === 'silo') {
+    const si = mainSilo();
+    return si ? (await silo.pendingRequests(si)).length : undefined;
+  }
+  if (source === 'seerr') return (await seerr()!.get<{ pending: number }>('/api/v1/request/count')).pending;
+  return undefined;
 }

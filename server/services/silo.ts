@@ -978,6 +978,12 @@ export async function accountList(srv: JfServerTarget) {
   return (await accounts(srv)).filter((u) => u.enabled).map((u) => ({ id: u.id, name: u.username }));
 }
 
+/** One Silo account's standing now: undefined if it's gone or disabled. */
+export async function accountStanding(srv: JfServerTarget, id: string) {
+  const u = (await accounts(srv)).find((x) => x.id === id && x.enabled);
+  return u && { isAdmin: u.role === 'admin' || !!u.is_owner };
+}
+
 /**
  * Who has finished each episode of one season of a series, from Silo's
  * playback history (completed plays), keyed by episode number. Accounts are

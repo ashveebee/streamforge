@@ -57,7 +57,7 @@ export default {
     eyebrow: 'Transfers',
     description: 'Live speeds and every download in your torrent and usenet clients.',
     none: 'No download clients connected',
-    noneHint: 'Add qBittorrent, Transmission, BiglyBT, rTorrent, SABnzbd or NZBGet in Settings → Download clients to see real transfer speeds and manage downloads here.',
+    noneHint: 'Add qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd or NZBGet in Settings → Download clients to see real transfer speeds and manage downloads here.',
     loading: 'Connecting to your download clients',
     loadingHint: 'Reading speeds and queues…',
     remove: 'Remove',

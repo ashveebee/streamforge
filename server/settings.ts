@@ -12,7 +12,7 @@ import type { ServiceId } from './services/types.js';
  * Changes apply immediately — clients are rebuilt on the next call.
  */
 
-export const SERVICE_IDS: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk'];
+export const SERVICE_IDS: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr'];
 
 export const SERVICE_NAMES: Record<ServiceId, string> = {
   jellyfin: 'Jellyfin',
@@ -24,6 +24,11 @@ export const SERVICE_NAMES: Record<ServiceId, string> = {
   bazarr: 'Bazarr',
   lidarr: 'Lidarr',
   readarr: 'Readarr',
+  whisparr: 'Whisparr',
+  tdarr: 'Tdarr',
+  unmanic: 'Unmanic',
+  audiobookshelf: 'Audiobookshelf',
+  autobrr: 'autobrr',
 };
 
 export interface ServiceSettings {
@@ -53,6 +58,11 @@ const CACHE_PREFIX: Record<ServiceId, string> = {
   bazarr: 'bazarr:',
   lidarr: 'lidarr:',
   readarr: 'readarr:',
+  whisparr: 'whisparr:',
+  tdarr: 'tdarr:',
+  unmanic: 'unmanic:',
+  audiobookshelf: 'audiobookshelf:',
+  autobrr: 'autobrr:',
 };
 
 interface Row {
@@ -110,6 +120,10 @@ export function isComplete(id: ServiceId, s: ServiceSettings) {
       return !!s.url;
     case 'infinidisk':
       return !!s.url || !!s.mounts?.length;
+    // Tdarr and Unmanic only ask for a key when their authentication is switched on.
+    case 'tdarr':
+    case 'unmanic':
+      return !!s.url;
     default:
       return !!(s.url && s.apiKey);
   }

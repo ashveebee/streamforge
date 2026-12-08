@@ -1,4 +1,5 @@
 import { config } from './config.js';
+import { appProbe } from './services/extraApps.js';
 import * as jellyfin from './services/jellyfin.js';
 import { arrProbe, arrQueue } from './services/arr.js';
 import { arrInstances, onInstancesChange } from './services/instances.js';
@@ -75,6 +76,12 @@ function probeFor(id: ServiceId): (() => Promise<HealthProbe>) | undefined {
       return arr(lidarr(), 'v1');
     case 'readarr':
       return arr(readarr(), 'v1');
+    case 'whisparr':
+    case 'tdarr':
+    case 'unmanic':
+    case 'audiobookshelf':
+    case 'autobrr':
+      return appProbe(id);
   }
 }
 
