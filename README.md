@@ -366,6 +366,12 @@ server.
   two-factor sign-in with an authenticator app.
 - **Update notices.** Admins see when a new StreamForge release is out, with
   what changed since their version and how to update.
+- **Home Assistant.** Connect to your MQTT broker (Settings → System) and a
+  StreamForge device appears in Home Assistant on its own: streams,
+  transcodes, bandwidth, download speeds, waiting requests, each service's
+  health and how full each volume is, plus a switch to pause downloads and
+  buttons to clean up stalled downloads, scan libraries and search for
+  missing items. See the [automation guide](docs/guides/automation.md).
 - **Calendar feeds.** Everyone can make a calendar address on their page
   (Account tab) and subscribe to it in Google Calendar, Apple Calendar or
   Outlook: episodes and movie releases of what they asked for, or, for people

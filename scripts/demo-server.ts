@@ -1536,6 +1536,7 @@ app.get('/api/public/status', json(() => ({
   services: DEMO_STATUS_SERVICES.map((name, i) => ({ id: name.toLowerCase(), name, status: i === 4 ? 'degraded' : 'healthy', uptime: i === 4 ? 0.933 : 1, checks: Array.from({ length: 30 }, (_, j) => !(i === 4 && (j === 12 || j === 27))) })),
 })));
 app.get('/api/settings/status-page', json(() => ({ settings: { enabled: true, title: 'Home media status', message: 'Planned maintenance Sunday 09:00–10:00: Jellyfin restarts for an update.', hidden: ['qbittorrent'] }, services: DEMO_STATUS_SERVICES.map((name) => ({ id: name.toLowerCase(), name })) })));
+app.get('/api/settings/mqtt', json(() => ({ settings: { enabled: true, url: 'mqtt://homeassistant.local:1883', username: 'streamforge', passwordSet: true, baseTopic: 'streamforge', discoveryPrefix: 'homeassistant', intervalSeconds: 30 }, status: { enabled: true, connected: true, since: iso(3 * DAY), lastPublish: iso(12_000) } })));
 app.get('/api/settings/tautulli', json(() => ({ running: false, read: 18234, total: 18234, imported: 17012, skipped: 1222, startedAt: iso(6 * DAY + 4 * MIN), finishedAt: iso(6 * DAY) })));
 app.get('/api/me/tokens', json(() => ({ tokens: DEMO_TOKENS, apiBlocked: null, calendarAll: true })));
 app.get('/api/settings/tokens', json(() => ({ tokens: [...DEMO_TOKENS, { id: 'c1b2c3d4e5f6', kind: 'calendar', name: 'Only what I asked for', userId: 'u2', userName: 'Jonah', readOnly: true, hint: 'Pq7r', createdAt: iso(3 * DAY) }] })));

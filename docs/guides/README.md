@@ -13,6 +13,7 @@ Step-by-step guides for setting up and using StreamForge. The
 | [Configure apps](configure.md) | Changing Sonarr, Radarr, Prowlarr, Bazarr, download client and media server settings from StreamForge: previews, undo, the release tester, copying profiles, importing custom formats |
 | [Requests](requests.md) | StreamForge's own request system: turning it on, approvals, quotas, 4K, seasons, telling people when it's ready, moving over from Seerr |
 | [Requests API for apps](app-api.md) | Letting request apps such as Moonfin use StreamForge's requests: turning it on, Moonfin setup, signing in, what's included |
+| [Automation](automation.md) | Home Assistant over MQTT, personal API tokens for scripts, and calendar feeds |
 | [Notifications](notifications.md) | Discord, Slack, Telegram, ntfy, Pushover, Gotify, Pushbullet, email, webhooks and browser push, and which events you can subscribe to |
 
 Something missing or wrong? [Open an issue](https://github.com/ashveebee/streamforge/issues).

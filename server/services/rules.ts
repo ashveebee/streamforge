@@ -13,12 +13,11 @@ import { jf, serverApiKey, type JfCtx } from './jellyfin.js';
 import { scanAll } from './jellyfinTasks.js';
 import { prowlarr, prowlarrOverview } from './prowlarr.js';
 import { requestRows } from './requests.js';
-import { mainNowPlaying, mainSilo, notJellyfinMain } from './mainServer.js';
+import { mainNowPlaying, notJellyfinMain } from './mainServer.js';
 import { emit } from './notify.js';
 import { reclaimSuggestions } from './reclaim.js';
 import { seerr } from './seerr.js';
-import { requestSource } from './requestSource.js';
-import * as silo from './silo.js';
+import { pendingRequestCount, requestSource } from './requestSource.js';
 import { storageForecast } from './storage.js';
 
 /*
@@ -202,16 +201,9 @@ async function evaluate(r: Rule): Promise<Result> {
       return { matched: count >= n, summary: `${count} download${count === 1 ? ' is' : 's are'} stalled` };
     }
     case 'pending_requests': {
-      const source = await requestSource();
-      if (!source) return { matched: false, summary: 'Requests aren’t set up' };
-      const si = source === 'silo' ? mainSilo() : undefined;
-      const c =
-        source === 'streamforge'
-          ? { pending: requestRows("WHERE status = 'pending'").length }
-          : si
-            ? { pending: (await silo.pendingRequests(si)).length }
-            : await seerr()!.get<{ pending: number }>('/api/v1/request/count');
-      return { matched: c.pending >= n, summary: `${c.pending} request${c.pending === 1 ? '' : 's'} waiting` };
+      const pending = await pendingRequestCount();
+      if (pending === undefined) return { matched: false, summary: 'Requests aren’t set up' };
+      return { matched: pending >= n, summary: `${pending} request${pending === 1 ? '' : 's'} waiting` };
     }
     case 'request_waiting': {
       const source = await requestSource();

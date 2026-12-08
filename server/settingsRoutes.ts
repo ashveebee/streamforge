@@ -34,6 +34,7 @@ import { disable as disableMfa, mfaUsers } from './services/mfa.js';
 import { hasServerKey } from './services/jellyfin.js';
 import { BackupError, canSelfRestart, createBackup, restartSoon, restoreBackup } from './services/backup.js';
 import { allTokens, removeToken } from './services/tokens.js';
+import { mqttSettingsView, mqttStatus, savedMqttPassword, testMqtt, updateMqttSettings } from './services/homeassistant.js';
 import { startTautulliImport, tautulliStatus, testTautulli } from './services/tautulli.js';
 import { statusPageCandidates, statusPageSettings, updateStatusPage } from './services/statusPage.js';
 import { addClient, adapterFor, CLIENT_FIELDS, CLIENT_NAMES, CLIENT_TYPES, describeClients, getClient, removeClient, updateClient } from './services/clients/index.js';
@@ -553,6 +554,41 @@ settingsRouter.put('/status-page', (req, res) => {
   const s = updateStatusPage(b.data);
   audit(req, `[settings] public status page ${s.enabled !== before ? (s.enabled ? 'switched on' : 'switched off') : 'updated'}`);
   res.json({ settings: s, services: statusPageCandidates() });
+});
+
+/* --------------------------- Home Assistant (MQTT) --------------------------- */
+
+const mqttBody = z
+  .object({
+    enabled: z.boolean().optional(),
+    url: z.string().trim().max(500).regex(/^(mqtts?|tcp|ssl):\/\/[^\s/]+(:\d+)?\/?$/, 'Use an address like mqtt://homeassistant.local:1883').or(z.literal('')).optional(),
+    username: z.string().trim().max(200).optional(),
+    password: z.string().max(500).optional(),
+    baseTopic: z.string().trim().min(1).max(100).regex(/^[\w\-/]+$/, 'Topics can use letters, numbers, - and /').optional(),
+    discoveryPrefix: z.string().trim().min(1).max(100).regex(/^[\w\-/]+$/, 'Topics can use letters, numbers, - and /').optional(),
+    intervalSeconds: z.number().int().min(10).max(3600).optional(),
+  })
+  .strict();
+settingsRouter.get('/mqtt', (_req, res) => res.set('Cache-Control', 'no-store').json({ settings: mqttSettingsView(), status: mqttStatus() }));
+settingsRouter.put('/mqtt', (req, res) => {
+  const b = mqttBody.safeParse(req.body ?? {});
+  if (!b.success) return badRequest(res, b.error.issues[0]?.message ?? 'Invalid settings', String(b.error.issues[0]?.path[0] ?? ''));
+  if (b.data.enabled && !(b.data.url ?? mqttSettingsView().url)) return badRequest(res, 'Enter the broker’s address', 'url');
+  const s = updateMqttSettings({ ...b.data, password: b.data.password || undefined });
+  audit(req, `[settings] Home Assistant (MQTT) ${b.data.enabled === undefined ? 'updated' : b.data.enabled ? 'switched on' : 'switched off'}`);
+  res.json({ settings: s, status: mqttStatus() });
+});
+settingsRouter.post('/mqtt/test', async (req, res) => {
+  const b = mqttBody.safeParse(req.body ?? {});
+  if (!b.success || !b.data.url) return badRequest(res, b.success ? 'Enter the broker’s address' : (b.error.issues[0]?.message ?? 'Invalid settings'), 'url');
+  const cur = mqttSettingsView();
+  try {
+    // A blank password means "the saved one" when the address and user are unchanged.
+    await testMqtt({ url: b.data.url, username: b.data.username ?? cur.username, password: b.data.password || savedMqttPassword() });
+    res.json({ ok: true });
+  } catch (err) {
+    res.json({ ok: false, message: (err as Error).message });
+  }
 });
 
 /* ----------------------------- Tautulli import ----------------------------- */

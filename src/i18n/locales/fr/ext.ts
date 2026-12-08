@@ -61,6 +61,22 @@ const ext: Messages['ext'] = {
     done: 'Dernier import {when} : {imported} lectures ajoutées, {skipped} déjà présentes ou enregistrées par StreamForge',
     failed: 'L’import s’est arrêté : {error}',
   },
+  ha: {
+    title: 'Home Assistant (MQTT)',
+    hint: 'Envoie l’état de StreamForge à ton broker MQTT avec la découverte, pour que Home Assistant crée les entités tout seul : lectures, transcodages, bande passante, vitesses de téléchargement, demandes en attente, chaque service et chaque volume. Home Assistant peut mettre les téléchargements en pause, nettoyer ceux qui sont bloqués, analyser les bibliothèques et rechercher ce qui manque.',
+    enable: 'Se connecter au broker',
+    url: 'Adresse du broker, par ex. mqtt://homeassistant.local:1883',
+    username: 'Nom d’utilisateur',
+    password: 'Mot de passe',
+    baseTopic: 'Topic',
+    discoveryPrefix: 'Préfixe de découverte',
+    interval: 'Toutes les (secondes)',
+    test: 'Tester',
+    testOk: 'Connecté au broker',
+    connected: 'Connecté depuis {when}',
+    disconnected: 'Non connecté : {error}',
+    lastPublish: 'Dernier envoi {when}',
+  },
 };
 
 export default ext;

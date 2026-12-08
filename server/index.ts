@@ -19,6 +19,7 @@ import { startClientSampler } from './services/clients/index.js';
 import { startPlaybackGuard } from './services/playbackGuard.js';
 import { hooksRouter } from './hooks.js';
 import { publicRouter } from './publicRoutes.js';
+import { startHomeAssistant } from './services/homeassistant.js';
 import { startDigest } from './services/digest.js';
 import { startRules } from './services/rules.js';
 import { startDiagnosisRecorder } from './services/diagnosis/index.js';
@@ -135,6 +136,7 @@ app.listen(config.port, config.host, () => {
   startPlaybackGuard();
   startDigest();
   startRules();
+  startHomeAssistant();
   startDiagnosisRecorder();
   startUpdateCheck();
 });
