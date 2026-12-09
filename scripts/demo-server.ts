@@ -501,9 +501,10 @@ const VERSIONS: Record<ServiceId, string> = {
   tdarr: '2.45.01',
   unmanic: '0.3.0',
   audiobookshelf: '2.30.0',
+  bookorbit: '3.12.0',
   autobrr: '1.68.0',
 };
-const BASE_MS: Record<ServiceId, number> = { jellyfin: 38, sonarr: 64, radarr: 71, prowlarr: 112, seerr: 55, infinidisk: 22, bazarr: 48, lidarr: 69, readarr: 83, whisparr: 77, tdarr: 41, unmanic: 36, audiobookshelf: 29, autobrr: 18 };
+const BASE_MS: Record<ServiceId, number> = { jellyfin: 38, sonarr: 64, radarr: 71, prowlarr: 112, seerr: 55, infinidisk: 22, bazarr: 48, lidarr: 69, readarr: 83, whisparr: 77, tdarr: 41, unmanic: 36, audiobookshelf: 29, bookorbit: 33, autobrr: 18 };
 
 function health(): HealthSnapshot {
   const now = Date.now();
@@ -935,10 +936,10 @@ const autoImport: AutoImportStatus = {
 };
 
 function settings(): ServiceSettingsView[] {
-  const hints: Record<ServiceId, string | undefined> = { jellyfin: '••••7f3a', sonarr: '••••b21c', radarr: '••••9e04', prowlarr: '••••4d18', seerr: '••••0aa9', infinidisk: undefined, bazarr: '••••c55e', lidarr: '••••12fd', readarr: '••••e771', whisparr: '••••5b07', tdarr: undefined, unmanic: undefined, audiobookshelf: '••••a3c9', autobrr: '••••77de' };
+  const hints: Record<ServiceId, string | undefined> = { jellyfin: '••••7f3a', sonarr: '••••b21c', radarr: '••••9e04', prowlarr: '••••4d18', seerr: '••••0aa9', infinidisk: undefined, bazarr: '••••c55e', lidarr: '••••12fd', readarr: '••••e771', whisparr: '••••5b07', tdarr: undefined, unmanic: undefined, audiobookshelf: '••••a3c9', bookorbit: '••••k9qe', autobrr: '••••77de' };
   return (Object.keys(VERSIONS) as ServiceId[]).map((id) => ({
     id,
-    name: id === 'autobrr' ? 'autobrr' : id[0]!.toUpperCase() + id.slice(1),
+    name: id === 'autobrr' ? 'autobrr' : id === 'bookorbit' ? 'BookOrbit' : id[0]!.toUpperCase() + id.slice(1),
     source: id === 'infinidisk' ? 'environment' : 'database',
     configured: !APPS_SETUP || APPS_CONNECTED.has(id),
     enabled: !disabledServices.has(id),
@@ -1751,6 +1752,19 @@ app.get('/api/audiobookshelf/overview', json(() => ({
     { id: 'pods', name: 'Podcasts', type: 'podcast', items: 38, hours: 1210, size: 9.2e10 },
   ],
   listening: [{ id: 's1', title: 'The Long Way Home', author: 'Mara Ellis', user: 'Sam', device: 'Android', progress: 0.58 }],
+})));
+app.get('/api/bookorbit/overview', json(() => ({
+  kind: 'bookorbit',
+  stats: { books: 5438, authors: 1265, series: 574, storageBytes: 1.07e12 },
+  libraries: [
+    { id: '6', name: 'EBooks', books: 3267, sizeBytes: 9.6e11, formats: ['epub', 'mp3', 'm4b'], moreFormats: 4, lastScan: { status: 'completed', at: iso(6 * HOUR), missing: 0 } },
+    { id: '7', name: 'Comics', books: 2171, sizeBytes: 1.1e11, formats: ['cbz', 'cbr'], moreFormats: 0, lastScan: { status: 'completed', at: iso(30 * HOUR), missing: 0 } },
+  ],
+  reading: [
+    { id: '11', title: 'The Long Way Home', author: 'Mara Ellis', progress: 0.58, status: 'reading' },
+    { id: '12', title: 'Saltwind', author: 'Iris Calloway', series: 'Saltwind Duology', progress: 0.32, status: 'reading' },
+    { id: '13', title: 'Northbound', author: 'A. Writer', progress: 0.07, status: 'reading' },
+  ],
 })));
 app.get('/api/autobrr/overview', json(() => ({
   kind: 'autobrr',

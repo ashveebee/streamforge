@@ -12,7 +12,7 @@ import type { ServiceId } from './services/types.js';
  * Changes apply immediately — clients are rebuilt on the next call.
  */
 
-export const SERVICE_IDS: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr'];
+export const SERVICE_IDS: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk', 'tdarr', 'unmanic', 'audiobookshelf', 'bookorbit', 'autobrr'];
 
 export const SERVICE_NAMES: Record<ServiceId, string> = {
   jellyfin: 'Jellyfin',
@@ -28,6 +28,7 @@ export const SERVICE_NAMES: Record<ServiceId, string> = {
   tdarr: 'Tdarr',
   unmanic: 'Unmanic',
   audiobookshelf: 'Audiobookshelf',
+  bookorbit: 'BookOrbit',
   autobrr: 'autobrr',
 };
 
@@ -62,6 +63,7 @@ const CACHE_PREFIX: Record<ServiceId, string> = {
   tdarr: 'tdarr:',
   unmanic: 'unmanic:',
   audiobookshelf: 'audiobookshelf:',
+  bookorbit: 'bookorbit:',
   autobrr: 'autobrr:',
 };
 

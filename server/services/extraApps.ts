@@ -11,13 +11,14 @@ import type { HealthIssue, HealthProbe } from './types.js';
  *  - Tdarr: transcoding nodes, workers, its queue and space saved.
  *  - Unmanic: workers, pending tasks and recently finished ones.
  *  - Audiobookshelf: libraries and who's listening now.
+ *  - BookOrbit: ebook and audiobook libraries, totals and what's being read.
  *  - autobrr: IRC announce channels, filters and recent releases.
  *
  * Tdarr and Unmanic work without a key unless their authentication is on.
  */
 
-export type ExtraAppId = 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'autobrr';
-export const EXTRA_APPS: ExtraAppId[] = ['whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr'];
+export type ExtraAppId = 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'bookorbit' | 'autobrr';
+export const EXTRA_APPS: ExtraAppId[] = ['whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'bookorbit', 'autobrr'];
 
 const headersFor = (id: ExtraAppId, apiKey?: string): Record<string, string> => {
   if (!apiKey) return {};
@@ -29,6 +30,9 @@ const headersFor = (id: ExtraAppId, apiKey?: string): Record<string, string> => 
     case 'unmanic':
       return { Authorization: `Bearer ${apiKey}` };
     case 'audiobookshelf':
+      return { Authorization: `Bearer ${apiKey}` };
+    case 'bookorbit':
+      // BookOrbit accepts its `bok_` API keys and session JWTs through the same header.
       return { Authorization: `Bearer ${apiKey}` };
     case 'autobrr':
       return { 'X-API-Token': apiKey };
@@ -279,6 +283,99 @@ async function absOverview() {
   };
 }
 
+/* -------------------------------- BookOrbit ------------------------------- */
+
+interface BookOrbitHealth {
+  status?: string;
+  info?: { database?: { status?: string } };
+}
+interface BookOrbitAppInfo {
+  version?: string;
+  updateAvailable?: boolean;
+  latestVersion?: string;
+}
+interface BookOrbitLibrary {
+  id: number;
+  name: string;
+}
+interface BookOrbitLibraryStats {
+  libraryId: number;
+  totalBooks?: number;
+  totalSizeBytes?: number;
+  formatCounts?: Record<string, number>;
+  lastScan?: { status?: string; completedAt?: string; missingCount?: number };
+}
+interface BookOrbitTotals {
+  totalBooks?: number;
+  totalAuthors?: number;
+  totalSeries?: number;
+  totalStorageBytes?: number;
+}
+interface BookOrbitReadingBook {
+  id: number;
+  title: string;
+  authors?: string[];
+  seriesName?: string | null;
+  readingProgress?: number;
+  readStatus?: { status?: string };
+}
+
+async function bookorbitProbe(c: ServiceClient): Promise<HealthProbe> {
+  // /health needs no key; app-info proves the key works and carries the version.
+  const health = await c.get<BookOrbitHealth>('/api/v1/health');
+  const info = await c.get<BookOrbitAppInfo>('/api/v1/app-info');
+  const issues: HealthIssue[] = [];
+  if (health.status && health.status !== 'ok') issues.push({ level: 'warning', message: `BookOrbit reports “${health.status}”` });
+  if (health.info?.database?.status && health.info.database.status !== 'up') issues.push({ level: 'error', message: 'BookOrbit’s database is not up' });
+  if (info.updateAvailable && info.latestVersion) issues.push({ level: 'info', message: `BookOrbit ${info.latestVersion} is available` });
+  return { version: info.version, issues };
+}
+
+async function bookorbitOverview() {
+  const c = need('bookorbit');
+  // The per-library stats and dashboard widgets need more than a read-only key
+  // sometimes, so each degrades to empty instead of failing the whole page.
+  const [libs, libStats, totals, reading] = await Promise.all([
+    cache.get('bookorbit:libs', 5 * 60_000, () => c.get<BookOrbitLibrary[]>('/api/v1/libraries')),
+    cache.get('bookorbit:lib-stats', 5 * 60_000, () => c.get<BookOrbitLibraryStats[]>('/api/v1/libraries/overview')).catch(() => [] as BookOrbitLibraryStats[]),
+    cache.get('bookorbit:totals', 5 * 60_000, () => c.get<BookOrbitTotals>('/api/v1/dashboard/widgets/library-overview')).catch(() => ({}) as BookOrbitTotals),
+    cache.get('bookorbit:reading', 30_000, () => c.get<{ books?: BookOrbitReadingBook[] }>('/api/v1/dashboard/scrollers/continue-reading', { limit: 8 })).catch(() => ({ books: [] as BookOrbitReadingBook[] })),
+  ]);
+  const statsByLib = new Map((libStats ?? []).map((s) => [s.libraryId, s]));
+  return {
+    kind: 'bookorbit' as const,
+    stats: {
+      books: totals.totalBooks ?? 0,
+      authors: totals.totalAuthors ?? 0,
+      series: totals.totalSeries ?? 0,
+      storageBytes: totals.totalStorageBytes ?? 0,
+    },
+    libraries: (libs ?? []).map((l) => {
+      const s = statsByLib.get(l.id);
+      const formats = Object.entries(s?.formatCounts ?? {})
+        .sort((a, b) => b[1] - a[1])
+        .map(([f]) => f);
+      return {
+        id: String(l.id),
+        name: l.name,
+        books: s?.totalBooks ?? 0,
+        sizeBytes: s?.totalSizeBytes ?? 0,
+        formats: formats.slice(0, 3),
+        moreFormats: Math.max(0, formats.length - 3),
+        lastScan: s?.lastScan ? { status: s.lastScan.status, at: s.lastScan.completedAt, missing: s.lastScan.missingCount } : undefined,
+      };
+    }),
+    reading: (reading.books ?? []).map((b) => ({
+      id: String(b.id),
+      title: b.title,
+      author: b.authors?.[0],
+      series: b.seriesName ?? undefined,
+      progress: typeof b.readingProgress === 'number' ? Math.max(0, Math.min(1, b.readingProgress / 100)) : undefined,
+      status: b.readStatus?.status,
+    })),
+  };
+}
+
 /* --------------------------------- autobrr --------------------------------- */
 
 interface AutobrrIrc {
@@ -343,6 +440,8 @@ export function appProbe(id: ExtraAppId, s?: Pick<ServiceSettings, 'url' | 'apiK
       return () => unmanicProbe(c);
     case 'audiobookshelf':
       return () => absProbe(c);
+    case 'bookorbit':
+      return () => bookorbitProbe(c);
     case 'autobrr':
       return () => autobrrProbe(c);
   }
@@ -358,6 +457,8 @@ export function extraOverview(id: ExtraAppId) {
       return unmanicOverview();
     case 'audiobookshelf':
       return absOverview();
+    case 'bookorbit':
+      return bookorbitOverview();
     case 'autobrr':
       return autobrrOverview();
   }

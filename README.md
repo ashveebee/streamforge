@@ -16,7 +16,7 @@
 
 A modern control centre for a **Jellyfin, Plex, Emby or Silo** media server and the
 services around it: **Sonarr, Radarr, Lidarr, Readarr, Whisparr, Bazarr, Prowlarr, Seerr,
-autobrr, Tdarr, Unmanic, Audiobookshelf, Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
+autobrr, Tdarr, Unmanic, Audiobookshelf, BookOrbit, Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
 rTorrent, Deluge, SABnzbd, NZBGet). Each install watches one media server, chosen on first run; then
 StreamForge finds your apps on the network so you only paste their keys.
 Using Plex, Emby or Silo? See [Plex, Emby and Silo households](#plex-emby-and-silo-households).
@@ -157,6 +157,8 @@ server.
     progress, plus the queue, errors and (Tdarr) space saved.
   - *Audiobookshelf:* libraries with their size and hours, and who's listening
     right now.
+  - *BookOrbit:* ebook and audiobook libraries with their size and formats,
+    the whole-library totals, and what's being read right now.
   - *autobrr:* releases seen, sent to your clients and filtered out, recent
     releases, and whether each IRC network is healthy.
   - *Jellyfin maintenance:* admins can scan all libraries or one, refresh a
@@ -584,6 +586,7 @@ immediately; no restart is needed. Skip any service you don't run.
 | Tdarr | Only with authentication on: Tools → API keys |
 | Unmanic | Only when it's behind authentication |
 | Audiobookshelf | Settings → API Keys (an admin key also shows who's listening) |
+| BookOrbit | Settings → API keys (a read-only key that never expires works best) |
 | autobrr | Settings → API keys |
 | qBittorrent | Your web UI username and password, or an API key on qBittorrent 5.2+ (Settings → Download clients) |
 | Transmission / NZBGet | Your web UI username and password (Settings → Download clients) |

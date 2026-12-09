@@ -167,6 +167,7 @@ export async function testSettings(id: ServiceId, s: ServiceSettings): Promise<H
     case 'tdarr':
     case 'unmanic':
     case 'audiobookshelf':
+    case 'bookorbit':
     case 'autobrr':
       return appProbe(id, { url, apiKey: apiKey || undefined })!();
   }

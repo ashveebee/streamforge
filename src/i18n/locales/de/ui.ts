@@ -16,6 +16,7 @@ const ui: Messages['ui'] = {
     tdarr: 'Transkodierung',
     unmanic: 'Transkodierung',
     audiobookshelf: 'Hörbücher',
+    bookorbit: 'E-Books',
     autobrr: 'IRC-Releases',
   },
   method: { directPlay: 'Direkte Wiedergabe', directStream: 'Direkter Stream', transcode: 'Transkodierung' },
