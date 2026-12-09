@@ -39,6 +39,16 @@ const routes: Record<string, (body: unknown) => unknown> = {
   'GET /abs/api/libraries': () => ({ libraries: [{ id: 'L1', name: 'Books', mediaType: 'book' }] }),
   'GET /abs/api/libraries/L1/stats': () => ({ totalItems: 12, totalAuthors: 5, totalDuration: 7200, totalSize: 999 }),
   'GET /abs/api/users/online': () => (absAdmin ? { openSessions: [{ id: 's', displayTitle: 'Dune', displayAuthor: 'Herbert', currentTime: 30, duration: 120, user: { username: 'sam' }, deviceInfo: { clientName: 'Android' } }] } : 'forbidden'),
+  // BookOrbit
+  'GET /bo/api/v1/health': () => ({ status: 'ok', info: { database: { status: 'up' } } }),
+  'GET /bo/api/v1/app-info': () => ({ version: 'v3.12.0', updateAvailable: false, latestVersion: 'v3.12.0' }),
+  'GET /bo/api/v1/libraries': () => [{ id: 6, name: 'EBooks' }, { id: 7, name: 'Comics' }],
+  'GET /bo/api/v1/libraries/overview': () => [
+    { libraryId: 6, totalBooks: 100, totalSizeBytes: 5_000_000_000, formatCounts: { epub: 60, m4b: 30, mp3: 10 }, lastScan: { status: 'completed', completedAt: '2026-12-09T00:00:00.000Z', missingCount: 0 } },
+    { libraryId: 7, totalBooks: 20, totalSizeBytes: 900_000_000, formatCounts: { cbz: 20 } },
+  ],
+  'GET /bo/api/v1/dashboard/widgets/library-overview': () => ({ totalBooks: 120, totalAuthors: 40, totalSeries: 12, totalStorageBytes: 5_900_000_000, booksAddedThisYear: 5 }),
+  'GET /bo/api/v1/dashboard/scrollers/continue-reading': () => ({ books: [{ id: 11, title: 'Dune', authors: ['Herbert'], seriesName: null, readingProgress: 42.5, readStatus: { status: 'reading' } }, { id: 12, title: 'Spawn', authors: ['McFarlane'], seriesName: 'Spawn', readingProgress: 10, readStatus: { status: 'reading' } }] }),
   // autobrr
   'GET /autobrr/api/config': () => ({ version: '1.68.0' }),
   'GET /autobrr/api/irc': () => [{ name: 'Net', enabled: true, connected: true, healthy: false, connection_errors: ['timeout'], channels: [{ name: '#a', enabled: true }] }],
@@ -70,6 +80,7 @@ before(async () => {
   saveSettings('tdarr', { url: `${base}/tdarr` });
   saveSettings('unmanic', { url: `${base}/unmanic` });
   saveSettings('audiobookshelf', { url: `${base}/abs`, apiKey: 'ak' });
+  saveSettings('bookorbit', { url: `${base}/bo`, apiKey: 'bok_testkey' });
   saveSettings('autobrr', { url: `${base}/autobrr`, apiKey: 'bk' });
 });
 after(() => server.close());
@@ -115,6 +126,15 @@ describe('health probes', () => {
   test('Unmanic reads its version', async () => {
     fresh();
     assert.equal((await appProbe('unmanic')!()).version, '0.3.0');
+  });
+
+  test('BookOrbit checks the key with app-info after the public health call', async () => {
+    fresh();
+    const r = await appProbe('bookorbit')!();
+    assert.equal(r.version, 'v3.12.0');
+    assert.deepEqual(r.issues, []);
+    assert.deepEqual(seen.map((s) => s.path), ['/bo/api/v1/health', '/bo/api/v1/app-info']);
+    assert.equal(seen[1]?.headers.authorization, 'Bearer ' + 'bok_testkey');
   });
 });
 
@@ -186,6 +206,18 @@ describe('overviews', () => {
     d = await extraOverview('audiobookshelf');
     assert.ok(d.kind === 'audiobookshelf');
     assert.deepEqual(d.listening, []);
+  });
+
+  test('BookOrbit: totals, per-library stats and what is being read', async () => {
+    fresh();
+    const d = await extraOverview('bookorbit');
+    assert.ok(d.kind === 'bookorbit');
+    assert.deepEqual(d.stats, { books: 120, authors: 40, series: 12, storageBytes: 5_900_000_000 });
+    assert.deepEqual(d.libraries[0], { id: '6', name: 'EBooks', books: 100, sizeBytes: 5_000_000_000, formats: ['epub', 'm4b', 'mp3'], moreFormats: 0, lastScan: { status: 'completed', at: '2026-12-09T00:00:00.000Z', missing: 0 } });
+    assert.deepEqual(d.libraries[1]?.formats, ['cbz']);
+    assert.equal(d.reading[0]?.title, 'Dune');
+    assert.equal(d.reading[0]?.progress, 0.425);
+    assert.equal(d.reading[1]?.series, 'Spawn');
   });
 
   test('autobrr: stats, networks, filters and release status', async () => {

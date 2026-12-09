@@ -84,6 +84,7 @@ const HELP: Record<ServiceId, { placeholder: string; keyHelp: MessageKey; keyOpt
   tdarr: { placeholder: 'http://tdarr.local:8265', keyHelp: 'ext.apps.keyHelp.tdarr', keyOptional: true },
   unmanic: { placeholder: 'http://unmanic.local:8888', keyHelp: 'ext.apps.keyHelp.unmanic', keyOptional: true },
   audiobookshelf: { placeholder: 'https://audiobookshelf.example.com', keyHelp: 'ext.apps.keyHelp.audiobookshelf' },
+  bookorbit: { placeholder: 'https://bookorbit.example.com', keyHelp: 'ext.apps.keyHelp.bookorbit' },
   autobrr: { placeholder: 'https://autobrr.example.com', keyHelp: 'ext.apps.keyHelp.autobrr' },
 };
 
@@ -493,7 +494,7 @@ const GROUPS = [
   { id: 'requests', services: ['seerr'] },
   { id: 'metadata', services: ['bazarr'] },
   { id: 'storage', services: ['infinidisk'] },
-  { id: 'apps', services: ['tdarr', 'unmanic', 'audiobookshelf'] },
+  { id: 'apps', services: ['tdarr', 'unmanic', 'audiobookshelf', 'bookorbit'] },
 ] as const satisfies readonly { id: string; services: readonly ServiceId[] }[];
 
 type GroupId = (typeof GROUPS)[number]['id'];

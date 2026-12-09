@@ -70,6 +70,9 @@ const schema = z.object({
   AUDIOBOOKSHELF_URL: optionalUrl,
   AUDIOBOOKSHELF_PUBLIC_URL: optionalUrl,
   AUDIOBOOKSHELF_API_KEY: optionalString,
+  BOOKORBIT_URL: optionalUrl,
+  BOOKORBIT_PUBLIC_URL: optionalUrl,
+  BOOKORBIT_API_KEY: optionalString,
   AUTOBRR_URL: optionalUrl,
   AUTOBRR_PUBLIC_URL: optionalUrl,
   AUTOBRR_API_KEY: optionalString,
@@ -141,6 +144,7 @@ export const config = {
     tdarr: { url: env.TDARR_URL, publicUrl: env.TDARR_PUBLIC_URL, apiKey: env.TDARR_API_KEY },
     unmanic: { url: env.UNMANIC_URL, publicUrl: env.UNMANIC_PUBLIC_URL, apiKey: env.UNMANIC_API_KEY },
     audiobookshelf: { url: env.AUDIOBOOKSHELF_URL, publicUrl: env.AUDIOBOOKSHELF_PUBLIC_URL, apiKey: env.AUDIOBOOKSHELF_API_KEY },
+    bookorbit: { url: env.BOOKORBIT_URL, publicUrl: env.BOOKORBIT_PUBLIC_URL, apiKey: env.BOOKORBIT_API_KEY },
     autobrr: { url: env.AUTOBRR_URL, publicUrl: env.AUTOBRR_PUBLIC_URL, apiKey: env.AUTOBRR_API_KEY },
     infinidisk: {
       url: env.INFINIDISK_URL,

@@ -160,6 +160,7 @@ you don't use and they disappear from the sidebar.
 | Tdarr | The server's address, usually port 8265. A key is needed only with Tdarr's authentication on (Tools → API keys). Under **Settings → More apps**. |
 | Unmanic | The address, usually port 8888. A key is needed only if Unmanic is behind authentication. Under **Settings → More apps**. |
 | Audiobookshelf | Settings → API Keys. With an admin's key the page also shows who's listening. Under **Settings → More apps**. |
+| BookOrbit | Settings → API keys. A read-only key that never expires works best; the page shows libraries, totals and what's being read. Under **Settings → More apps**. |
 | autobrr | Settings → API keys. Under **Settings → Library apps**, next to Prowlarr. |
 
 **More than one Sonarr or Radarr?** (a 4K Radarr, an anime Sonarr) Add the
