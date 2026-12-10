@@ -73,6 +73,10 @@ const schema = z.object({
   AUTOBRR_URL: optionalUrl,
   AUTOBRR_PUBLIC_URL: optionalUrl,
   AUTOBRR_API_KEY: optionalString,
+  SPOKARR_URL: optionalUrl,
+  SPOKARR_PUBLIC_URL: optionalUrl,
+  SPOKARR_USERNAME: optionalString,
+  SPOKARR_PASSWORD: optionalString,
 
   INFINIDISK_URL: optionalUrl,
   INFINIDISK_PUBLIC_URL: optionalUrl,
@@ -142,6 +146,8 @@ export const config = {
     unmanic: { url: env.UNMANIC_URL, publicUrl: env.UNMANIC_PUBLIC_URL, apiKey: env.UNMANIC_API_KEY },
     audiobookshelf: { url: env.AUDIOBOOKSHELF_URL, publicUrl: env.AUDIOBOOKSHELF_PUBLIC_URL, apiKey: env.AUDIOBOOKSHELF_API_KEY },
     autobrr: { url: env.AUTOBRR_URL, publicUrl: env.AUTOBRR_PUBLIC_URL, apiKey: env.AUTOBRR_API_KEY },
+    // Spokarr has no API key: it signs in with an account, and the password sits where a key would.
+    spokarr: { url: env.SPOKARR_URL, publicUrl: env.SPOKARR_PUBLIC_URL, username: env.SPOKARR_USERNAME, apiKey: env.SPOKARR_PASSWORD },
     infinidisk: {
       url: env.INFINIDISK_URL,
       publicUrl: env.INFINIDISK_PUBLIC_URL,

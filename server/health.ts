@@ -81,6 +81,7 @@ function probeFor(id: ServiceId): (() => Promise<HealthProbe>) | undefined {
     case 'unmanic':
     case 'audiobookshelf':
     case 'autobrr':
+    case 'spokarr':
       return appProbe(id);
   }
 }

@@ -1,4 +1,4 @@
-export type ServiceId = 'jellyfin' | 'sonarr' | 'radarr' | 'prowlarr' | 'seerr' | 'infinidisk' | 'bazarr' | 'lidarr' | 'readarr' | 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'autobrr';
+export type ServiceId = 'jellyfin' | 'sonarr' | 'radarr' | 'prowlarr' | 'seerr' | 'infinidisk' | 'bazarr' | 'lidarr' | 'readarr' | 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'autobrr' | 'spokarr';
 
 export interface HealthIssue {
   level: 'info' | 'warning' | 'error';

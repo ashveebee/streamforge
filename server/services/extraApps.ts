@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { cache } from '../lib/cache.js';
-import { createClient, UpstreamError, type ServiceClient } from '../lib/http.js';
-import { derived, type ServiceSettings } from '../settings.js';
+import { buildUrl, createClient, requestJson, requestRaw, UpstreamError, type ServiceClient } from '../lib/http.js';
+import { derived, serviceSettings, type ServiceSettings } from '../settings.js';
 import { arrProbe } from './arr.js';
 import type { HealthIssue, HealthProbe } from './types.js';
 
@@ -12,14 +13,19 @@ import type { HealthIssue, HealthProbe } from './types.js';
  *  - Unmanic: workers, pending tasks and recently finished ones.
  *  - Audiobookshelf: libraries and who's listening now.
  *  - autobrr: IRC announce channels, filters and recent releases.
+ *  - Spokarr: audiobook requests, with approve and decline.
  *
  * Tdarr and Unmanic work without a key unless their authentication is on.
+ * Spokarr has no API key: it signs in with an account (see below).
  */
 
-export type ExtraAppId = 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'autobrr';
-export const EXTRA_APPS: ExtraAppId[] = ['whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr'];
+export type ExtraAppId = 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'autobrr' | 'spokarr';
+export const EXTRA_APPS: ExtraAppId[] = ['whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr'];
 
-const headersFor = (id: ExtraAppId, apiKey?: string): Record<string, string> => {
+type KeyedAppId = Exclude<ExtraAppId, 'spokarr'>;
+const KEYED_APPS = EXTRA_APPS.filter((id): id is KeyedAppId => id !== 'spokarr');
+
+const headersFor = (id: KeyedAppId, apiKey?: string): Record<string, string> => {
   if (!apiKey) return {};
   switch (id) {
     case 'whisparr':
@@ -35,12 +41,12 @@ const headersFor = (id: ExtraAppId, apiKey?: string): Record<string, string> => 
   }
 };
 
-export const extraClient = (id: ExtraAppId, s: Pick<ServiceSettings, 'url' | 'apiKey'>) => createClient(id, s.url ?? '', headersFor(id, s.apiKey));
+export const extraClient = (id: KeyedAppId, s: Pick<ServiceSettings, 'url' | 'apiKey'>) => createClient(id, s.url ?? '', headersFor(id, s.apiKey));
 
-const clients = Object.fromEntries(EXTRA_APPS.map((id) => [id, derived(id, (s) => extraClient(id, s))])) as Record<ExtraAppId, () => ServiceClient | undefined>;
-export const extraApp = (id: ExtraAppId) => clients[id]();
+const clients = Object.fromEntries(KEYED_APPS.map((id) => [id, derived(id, (s) => extraClient(id, s))])) as Record<KeyedAppId, () => ServiceClient | undefined>;
+export const extraApp = (id: KeyedAppId) => clients[id]();
 
-function need(id: ExtraAppId) {
+function need(id: KeyedAppId) {
   const c = extraApp(id);
   if (!c) throw new UpstreamError('Not configured', 404, id);
   return c;
@@ -328,10 +334,276 @@ async function autobrrOverview() {
   };
 }
 
+/* --------------------------------- Spokarr --------------------------------- */
+
+/*
+ * Spokarr has no API key. It signs in with an Audiobookshelf account and
+ * keeps a session cookie (`spokarr_session`, 30 days, renewed while used).
+ * The client signs in on first use and again whenever the session is refused.
+ * Saved settings keep the password in `apiKey`, so it is masked and handled
+ * like every other secret.
+ *
+ * Spokarr locks sign-ins for 15 minutes after 8 failures, and the account it
+ * checks is a real Audiobookshelf user. So a refused sign-in is remembered
+ * and not retried for a while: polling with a stale password must never keep
+ * that lock going. One client is kept per account, so changing other apps'
+ * settings doesn't sign in again or open new sessions.
+ */
+
+interface SpokarrUser {
+  username?: string;
+  role?: string;
+  permissions?: { manageRequests?: boolean };
+}
+
+export interface SpokarrClient {
+  baseUrl: string;
+  get: <T>(path: string, query?: Record<string, string | number | undefined>) => Promise<T>;
+  post: <T>(path: string, body?: unknown) => Promise<T>;
+  /** The account Spokarr signed in, once it has. */
+  user: () => SpokarrUser | undefined;
+  /** For a person pressing Test: allows one more sign-in after a refusal, unless Spokarr has locked sign-ins. */
+  allowRetry: () => void;
+  /** Signs out of Spokarr, ending the session (best effort). */
+  close: () => Promise<void>;
+}
+
+const SESSION_COOKIE = 'spokarr_session';
+/** How long a refused sign-in (wrong password, account off) is not retried. */
+export const SPOKARR_RETRY_MS = 5 * 60_000;
+/** How long after Spokarr locks sign-ins (429) before trying again: its lock lasts 15 minutes. */
+export const SPOKARR_LOCKOUT_MS = 15 * 60_000;
+
+/** The session token from a sign-in reply's Set-Cookie headers. */
+export function spokarrSessionCookie(setCookies: string[]): string | undefined {
+  for (const line of setCookies) {
+    const m = line.match(new RegExp(`^\\s*${SESSION_COOKIE}=([^;]+)`));
+    if (m?.[1]) return m[1];
+  }
+  return undefined;
+}
+
+/** Turns Spokarr's refusals of a signed-in call into something a person can act on. */
+function spokarrCallError(e: unknown): unknown {
+  if (!(e instanceof UpstreamError)) return e;
+  if (e.status === 403) return new UpstreamError('This Spokarr account isn’t allowed to do that. Use an Audiobookshelf admin account in Settings.', 403, 'spokarr');
+  if (e.status === 401) return new UpstreamError('Spokarr refused StreamForge’s session, even after signing in again.', 401, 'spokarr');
+  if (e.status === 409) return new UpstreamError('Spokarr has already acted on this request.', 409, 'spokarr');
+  return e;
+}
+
+export function spokarrClient(s: Pick<ServiceSettings, 'url' | 'username' | 'apiKey'>, now: () => number = Date.now): SpokarrClient {
+  const baseUrl = s.url ?? '';
+  let session: string | undefined;
+  let user: SpokarrUser | undefined;
+  let signingIn: Promise<string> | undefined;
+  let refused: { error: UpstreamError; until: number } | undefined;
+
+  async function request(): Promise<string> {
+    const res = await requestRaw(buildUrl(baseUrl, '/api/auth/login'), { method: 'POST', body: { username: s.username ?? '', password: s.apiKey ?? '' }, service: 'spokarr' });
+    if (res.status === 429) throw new UpstreamError('Spokarr is refusing sign-ins after too many failed tries. StreamForge will try again in 15 minutes; check the username and password meanwhile.', 429, 'spokarr');
+    if (res.status === 403) throw new UpstreamError('Spokarr refused this account: it’s switched off in Spokarr, or Spokarr hasn’t been set up yet. StreamForge will try again in 5 minutes, or when the settings change.', 403, 'spokarr');
+    if (res.status === 401) throw new UpstreamError('Sign-in failed. Check the username and password (they’re the Audiobookshelf account Spokarr uses). StreamForge will try again in 5 minutes, or when the settings change.', 401, 'spokarr');
+    if (!res.ok) throw new UpstreamError(`HTTP ${res.status} ${res.statusText}`.trim(), res.status, 'spokarr');
+    const token = spokarrSessionCookie(res.headers.getSetCookie());
+    const body = (await res.json().catch(() => undefined)) as { user?: SpokarrUser } | undefined;
+    if (!token) throw new UpstreamError('Spokarr signed in but sent no session cookie. Is this address really Spokarr?', res.status, 'spokarr');
+    user = body?.user;
+    return token;
+  }
+
+  async function login(): Promise<string> {
+    if (refused && now() < refused.until) throw refused.error;
+    refused = undefined;
+    try {
+      return await request();
+    } catch (e) {
+      if (e instanceof UpstreamError && (e.status === 401 || e.status === 403 || e.status === 429))
+        refused = { error: e, until: now() + (e.status === 429 ? SPOKARR_LOCKOUT_MS : SPOKARR_RETRY_MS) };
+      throw e;
+    }
+  }
+
+  async function signIn(fresh: boolean) {
+    if (fresh) session = undefined;
+    if (session) return session;
+    signingIn ??= login().finally(() => (signingIn = undefined));
+    session = await signingIn;
+    return session;
+  }
+
+  async function call<T>(method: string, path: string, query?: Record<string, string | number | undefined>, body?: unknown): Promise<T> {
+    const send = (token: string) =>
+      requestJson<T>(buildUrl(baseUrl, path, query), { method, body, headers: { Cookie: `${SESSION_COOKIE}=${token}` }, service: 'spokarr' });
+    const token = await signIn(false);
+    try {
+      return await send(token);
+    } catch (e) {
+      // The session expired or Spokarr restarted without it: sign in again once.
+      if (!(e instanceof UpstreamError) || e.status !== 401) throw spokarrCallError(e);
+      const again = await signIn(session === token);
+      return send(again).catch((err: unknown) => Promise.reject(spokarrCallError(err)));
+    }
+  }
+
+  return {
+    baseUrl,
+    get: (path, query) => call('GET', path, query),
+    // Spokarr refuses changes without a JSON body, so send an empty one.
+    post: (path, body) => call('POST', path, undefined, body ?? {}),
+    user: () => user,
+    allowRetry: () => {
+      if (refused && refused.error.status !== 429) refused = undefined;
+    },
+    close: async () => {
+      const token = session;
+      session = undefined;
+      if (!token) return;
+      await requestRaw(buildUrl(baseUrl, '/api/auth/logout'), { method: 'POST', body: {}, headers: { Cookie: `${SESSION_COOKIE}=${token}` }, service: 'spokarr', timeoutMs: 5_000 })
+        .then((r) => r.body?.cancel())
+        .catch(() => undefined);
+    },
+  };
+}
+
+/*
+ * One client per account (address, username and password). The saved
+ * account's client survives settings changes elsewhere; a Test with other
+ * details gets its own, and the oldest of those is signed out when more pile up.
+ */
+const spokarrPool = new Map<string, SpokarrClient>();
+const POOL_SIZE = 3;
+const accountKey = (s: Pick<ServiceSettings, 'url' | 'username' | 'apiKey'>) => createHash('sha256').update(JSON.stringify([s.url ?? '', s.username ?? '', s.apiKey ?? ''])).digest('hex');
+
+export function pooledSpokarr(s: Pick<ServiceSettings, 'url' | 'username' | 'apiKey'>): SpokarrClient {
+  const key = accountKey(s);
+  const found = spokarrPool.get(key);
+  // Newest last, so the first entries are the least recently used.
+  spokarrPool.delete(key);
+  const c = found ?? spokarrClient(s);
+  spokarrPool.set(key, c);
+  const saved = serviceSettings('spokarr');
+  const keep = saved ? accountKey(saved) : undefined;
+  for (const [k, old] of spokarrPool) {
+    if (spokarrPool.size <= POOL_SIZE) break;
+    if (k === key || k === keep) continue;
+    spokarrPool.delete(k);
+    void old.close();
+  }
+  return c;
+}
+
+const spokarr = derived('spokarr', (s) => pooledSpokarr(s));
+
+function needSpokarr() {
+  const c = spokarr();
+  if (!c) throw new UpstreamError('Not configured', 404, 'spokarr');
+  return c;
+}
+
+export type SpokarrStatus = 'pending' | 'downloading' | 'processing' | 'available' | 'declined' | 'not_found' | 'failed';
+
+interface SpokarrRequest {
+  id: string;
+  asin?: string;
+  status: SpokarrStatus | string;
+  /** 0–100 while downloading. */
+  progress?: number;
+  eta?: string;
+  message?: { code: string; params?: Record<string, unknown> } | null;
+  createdAt?: string;
+  updatedAt?: string;
+  stalled?: boolean;
+  release?: { title?: string; size?: number; indexer?: string; protocol?: string } | null;
+  book?: { title?: string; subtitle?: string; authors?: string[]; narrators?: string[]; cover?: string } | null;
+  requestedBy?: { id?: string; username?: string } | null;
+}
+
+const canManage = (u?: SpokarrUser) => u?.role === 'admin' || !!u?.permissions?.manageRequests;
+
+const ACTIVE = new Set(['downloading', 'processing']);
+const FAILED = new Set(['failed', 'not_found']);
+
+async function spokarrProbe(c: SpokarrClient): Promise<HealthProbe> {
+  // /api/health is public; reading the requests proves the sign-in works.
+  const h = await c.get<{ ok?: boolean; version?: string }>('/api/health');
+  const requests = await c.get<SpokarrRequest[]>('/api/requests');
+  const issues: HealthIssue[] = [];
+  if (!canManage(c.user()))
+    issues.push({ level: 'warning', message: 'This Spokarr account can’t manage requests, so StreamForge only sees its own and can’t approve any. Use an admin account.' });
+  const stalled = requests.filter((r) => r.stalled && ACTIVE.has(r.status)).length;
+  if (stalled) issues.push({ level: 'warning', message: stalled === 1 ? 'A Spokarr download has stalled' : `${stalled} Spokarr downloads have stalled` });
+  const pending = requests.filter((r) => r.status === 'pending').length;
+  return { version: h.version, issues, meta: { pending } };
+}
+
+/** Shapes Spokarr's requests for the overview page. */
+export function summariseSpokarr(requests: SpokarrRequest[], manage: boolean) {
+  const item = (r: SpokarrRequest) => ({
+    id: r.id,
+    title: r.book?.title || r.release?.title || r.asin || 'Untitled',
+    author: r.book?.authors?.filter(Boolean).join(', ') || undefined,
+    // Only show covers served over https (the page allows no other remote images).
+    cover: r.book?.cover?.startsWith('https://') ? r.book.cover : undefined,
+    status: r.status,
+    progress: ACTIVE.has(r.status) && typeof r.progress === 'number' ? Math.max(0, Math.min(1, r.progress / 100)) : undefined,
+    eta: r.eta || undefined,
+    stalled: !!r.stalled,
+    problem: r.message?.code,
+    user: r.requestedBy?.username,
+    at: r.createdAt,
+    updatedAt: r.updatedAt ?? r.createdAt,
+  });
+  const newest = (a: { updatedAt?: string }, b: { updatedAt?: string }) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
+  const by = (pred: (r: SpokarrRequest) => boolean) => requests.filter(pred).map(item);
+  return {
+    kind: 'spokarr' as const,
+    canManage: manage,
+    counts: {
+      total: requests.length,
+      pending: requests.filter((r) => r.status === 'pending').length,
+      active: requests.filter((r) => ACTIVE.has(r.status)).length,
+      available: requests.filter((r) => r.status === 'available').length,
+      failed: requests.filter((r) => FAILED.has(r.status)).length,
+    },
+    pending: by((r) => r.status === 'pending').sort((a, b) => (a.at ?? '').localeCompare(b.at ?? '')),
+    active: by((r) => ACTIVE.has(r.status)).sort(newest),
+    recent: by((r) => !ACTIVE.has(r.status) && r.status !== 'pending').sort(newest).slice(0, 15),
+  };
+}
+
+async function spokarrOverview() {
+  const c = needSpokarr();
+  // Whether the account manages requests is read with the requests, so a cached list never pairs with a client that hasn't signed in yet.
+  const d = await cache.get('spokarr:requests', 10_000, async () => {
+    const requests = await c.get<SpokarrRequest[]>('/api/requests');
+    return { requests: requests ?? [], manage: canManage(c.user()) };
+  });
+  return summariseSpokarr(d.requests, d.manage);
+}
+
+/** Approves or declines a pending Spokarr request. */
+export async function spokarrDecide(id: string, decision: 'approve' | 'decline') {
+  const c = needSpokarr();
+  await c.post(`/api/requests/${encodeURIComponent(id)}/${decision}`);
+  cache.delete('spokarr:');
+  return { ok: true };
+}
+
 /* ---------------------------------- shared --------------------------------- */
 
 /** The health probe for an app, with candidate settings (for a connection test) or its saved ones. */
-export function appProbe(id: ExtraAppId, s?: Pick<ServiceSettings, 'url' | 'apiKey'>): (() => Promise<HealthProbe>) | undefined {
+export function appProbe(id: ExtraAppId, s?: Pick<ServiceSettings, 'url' | 'apiKey' | 'username'>): (() => Promise<HealthProbe>) | undefined {
+  if (id === 'spokarr') {
+    if (!s) {
+      const saved = spokarr();
+      return saved && (() => spokarrProbe(saved));
+    }
+    // A connection test: a person pressed Test, so one more sign-in is fine after a refusal (but not during Spokarr's lock).
+    const sc = pooledSpokarr(s);
+    sc.allowRetry();
+    return () => spokarrProbe(sc);
+  }
   const c = s ? extraClient(id, s) : extraApp(id);
   if (!c) return undefined;
   switch (id) {
@@ -360,5 +632,7 @@ export function extraOverview(id: ExtraAppId) {
       return absOverview();
     case 'autobrr':
       return autobrrOverview();
+    case 'spokarr':
+      return spokarrOverview();
   }
 }

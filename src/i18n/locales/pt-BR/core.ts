@@ -267,7 +267,7 @@ const ptBR: Core = {
       requests: { label: 'Pedidos', description: 'Como as pessoas pedem filmes e séries novos: os pedidos do próprio StreamForge, Seerr, Descobrir e a API de pedidos para apps.' },
       metadata: { label: 'Metadados', description: 'Legendas do Bazarr e as coleções, sobreposições e playlists do Kometa.' },
       storage: { label: 'Armazenamento', description: 'Saúde e capacidade dos discos.' },
-      apps: { label: 'Mais apps', description: 'Tdarr e Unmanic para transcodificar, e Audiobookshelf para audiolivros e podcasts.' },
+      apps: { label: 'Mais apps', description: 'Tdarr e Unmanic para transcodificar, Audiobookshelf para audiolivros e podcasts, e Spokarr para pedidos de audiolivros.' },
       downloads: {
         label: 'Clientes de download',
         description: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd e NZBGet, para velocidades reais e a página de Downloads.',
@@ -285,7 +285,7 @@ const ptBR: Core = {
       requests: { title: 'Pedidos', description: 'Deixe as pessoas pedirem novos filmes e séries.' },
       metadata: { title: 'Metadados e legendas', description: 'Legendas, coleções, sobreposições e playlists.' },
       storage: { title: 'Armazenamento', description: 'Saúde e capacidade dos discos.' },
-      apps: { title: 'Mais apps', description: 'Tdarr e Unmanic para transcodificar, e Audiobookshelf para audiolivros e podcasts.' },
+      apps: { title: 'Mais apps', description: 'Tdarr e Unmanic para transcodificar, Audiobookshelf para audiolivros e podcasts, e Spokarr para pedidos de audiolivros.' },
     },
     siloRequests:
       'Os pedidos próprios do Silo estão ativados, então o StreamForge os usa para a página de Pedidos, os botões Pedir e as aprovações em vez do Seerr. Cada pedido é feito em nome da própria pessoa. O Silo envia os aprovados aos servidores de pedidos configurados nele (Admin → Requests → Settings → Servers), como os plugins da comunidade para Sonarr e Radarr ou Seerr.',

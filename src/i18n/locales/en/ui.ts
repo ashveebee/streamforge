@@ -21,6 +21,7 @@ export default {
     unmanic: 'Transcoding',
     audiobookshelf: 'Audiobooks',
     autobrr: 'IRC releases',
+    spokarr: 'Audiobook requests',
   },
   method: {
     directPlay: 'Direct Play',

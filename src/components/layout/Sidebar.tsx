@@ -15,7 +15,7 @@ import { LogoMark } from './Logo';
 import { useWatchTabs } from './WatchTabs';
 import { useT } from '@/i18n';
 
-const SERVICE_ORDER: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'prowlarr', 'autobrr', 'seerr', 'tdarr', 'unmanic', 'audiobookshelf', 'infinidisk'];
+const SERVICE_ORDER: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'prowlarr', 'autobrr', 'seerr', 'tdarr', 'unmanic', 'audiobookshelf', 'spokarr', 'infinidisk'];
 
 function NavItem({
   to,

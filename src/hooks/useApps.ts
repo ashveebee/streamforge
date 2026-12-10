@@ -1,10 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useConfigured } from './queries';
 
-/* Whisparr, Tdarr, Unmanic, Audiobookshelf and autobrr: one overview each. */
+/* Whisparr, Tdarr, Unmanic, Audiobookshelf, autobrr and Spokarr: one overview each. */
 
-export type ExtraAppId = 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'autobrr';
+export type ExtraAppId = 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'autobrr' | 'spokarr';
 
 export interface WhisparrOverview {
   kind: 'whisparr';
@@ -36,9 +36,34 @@ export interface AutobrrOverview {
   filters: { total: number; enabled: number };
   releases: { id: number; name: string; filter?: string; indexer?: string; at: string; status: 'approved' | 'rejected' | 'error' | 'filtered' }[];
 }
-export type AppOverview = WhisparrOverview | TdarrOverview | UnmanicOverview | AudiobookshelfOverview | AutobrrOverview;
+export type SpokarrStatus = 'pending' | 'downloading' | 'processing' | 'available' | 'declined' | 'not_found' | 'failed';
+export interface SpokarrRequest {
+  id: string;
+  title: string;
+  author?: string;
+  cover?: string;
+  /** Usually a SpokarrStatus; a newer Spokarr may add others. */
+  status: string;
+  progress?: number;
+  eta?: string;
+  stalled: boolean;
+  /** Spokarr's message code, such as `nothing_found` or `download_failed`. */
+  problem?: string;
+  user?: string;
+  at?: string;
+  updatedAt?: string;
+}
+export interface SpokarrOverview {
+  kind: 'spokarr';
+  canManage: boolean;
+  counts: { total: number; pending: number; active: number; available: number; failed: number };
+  pending: SpokarrRequest[];
+  active: SpokarrRequest[];
+  recent: SpokarrRequest[];
+}
+export type AppOverview = WhisparrOverview | TdarrOverview | UnmanicOverview | AudiobookshelfOverview | AutobrrOverview | SpokarrOverview;
 
-const REFRESH: Record<ExtraAppId, number> = { whisparr: 30_000, tdarr: 5_000, unmanic: 5_000, audiobookshelf: 15_000, autobrr: 15_000 };
+const REFRESH: Record<ExtraAppId, number> = { whisparr: 30_000, tdarr: 5_000, unmanic: 5_000, audiobookshelf: 15_000, autobrr: 15_000, spokarr: 10_000 };
 
 export function useAppOverview(id: ExtraAppId) {
   const on = useConfigured(id);
@@ -47,5 +72,14 @@ export function useAppOverview(id: ExtraAppId) {
     queryFn: ({ signal }) => api<AppOverview>(`/${id}/overview`, { signal }),
     refetchInterval: REFRESH[id],
     enabled: on,
+  });
+}
+
+/** Approves or declines a pending Spokarr request. */
+export function useSpokarrDecide() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision }: { id: string; decision: 'approve' | 'decline' }) => api<{ ok: boolean }>(`/spokarr/requests/${encodeURIComponent(id)}/${decision}`, { method: 'POST' }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['app', 'spokarr'] }),
   });
 }

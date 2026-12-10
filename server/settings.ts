@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { db, readPref, writePref } from './lib/db.js';
+import { db, dbExisted, readPref, writePref } from './lib/db.js';
 import { cache } from './lib/cache.js';
 import type { ServiceId } from './services/types.js';
 
@@ -12,7 +12,7 @@ import type { ServiceId } from './services/types.js';
  * Changes apply immediately — clients are rebuilt on the next call.
  */
 
-export const SERVICE_IDS: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr'];
+export const SERVICE_IDS: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr'];
 
 export const SERVICE_NAMES: Record<ServiceId, string> = {
   jellyfin: 'Jellyfin',
@@ -29,6 +29,7 @@ export const SERVICE_NAMES: Record<ServiceId, string> = {
   unmanic: 'Unmanic',
   audiobookshelf: 'Audiobookshelf',
   autobrr: 'autobrr',
+  spokarr: 'Spokarr',
 };
 
 export interface ServiceSettings {
@@ -36,6 +37,8 @@ export interface ServiceSettings {
   /** The address people open in their browser, when it differs from `url`. */
   publicUrl?: string;
   apiKey?: string;
+  /** Spokarr only: it has no API key, so it signs in with an account; `apiKey` holds the password. */
+  username?: string;
   /** Infinidisk only. */
   authHeader?: string;
   statusPath?: string;
@@ -63,6 +66,7 @@ const CACHE_PREFIX: Record<ServiceId, string> = {
   unmanic: 'unmanic:',
   audiobookshelf: 'audiobookshelf:',
   autobrr: 'autobrr:',
+  spokarr: 'spokarr:',
 };
 
 interface Row {
@@ -95,7 +99,7 @@ for (const r of db.prepare('SELECT service, data, updated_at, updated_by FROM se
 /** Drops empty values so "blank" and "missing" mean the same thing. */
 function clean(s: ServiceSettings): ServiceSettings {
   const out: ServiceSettings = {};
-  for (const k of ['url', 'publicUrl', 'apiKey', 'authHeader', 'statusPath', 'healthPath'] as const) {
+  for (const k of ['url', 'publicUrl', 'apiKey', 'username', 'authHeader', 'statusPath', 'healthPath'] as const) {
     const v = s[k]?.trim();
     if (v) out[k] = v;
   }
@@ -124,6 +128,8 @@ export function isComplete(id: ServiceId, s: ServiceSettings) {
     case 'tdarr':
     case 'unmanic':
       return !!s.url;
+    case 'spokarr':
+      return !!(s.url && s.username && s.apiKey);
     default:
       return !!(s.url && s.apiKey);
   }
@@ -153,6 +159,39 @@ export function serviceSettings(id: ServiceId): ServiceSettings | undefined {
 const disabled = new Set<ServiceId>(
   readPref<string[]>('disabledServices', []).filter((id): id is ServiceId => SERVICE_IDS.includes(id as ServiceId)),
 );
+
+/*
+ * Apps added in a StreamForge update start switched off on an install that
+ * already exists, unless they're already set up (from the environment, say).
+ * Otherwise every update would fill the dashboard, the sidebar and System
+ * Status with "Not configured" tiles. Entering an app's details in Settings
+ * switches it on. A new install meets every app in its setup step instead.
+ */
+const KNOWN_PREF = 'knownServices';
+
+/** The services an install had before StreamForge started tracking which ones it has met. */
+export const SERVICES_BEFORE_TRACKING: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk'];
+
+/** The services to switch off: new to this install, and not set up. */
+export function newUnconfiguredServices(known: readonly string[], ids: readonly ServiceId[], configured: (id: ServiceId) => boolean): ServiceId[] {
+  return ids.filter((id) => id !== 'jellyfin' && !known.includes(id) && !configured(id));
+}
+
+function adoptNewServices() {
+  const saved = readPref<string[] | null>(KNOWN_PREF, null);
+  // An install that existed before this tracking: its database was there before this start, or it has saved
+  // services or a finished setup. Environment settings alone don't count: a new Docker install has those too.
+  const existing = dbExisted || stored.size > 0 || readPref<{ appsDone?: boolean }>('setup', {}).appsDone === true;
+  const known = saved ?? (existing ? SERVICES_BEFORE_TRACKING : SERVICE_IDS);
+  const hide = newUnconfiguredServices(known, SERVICE_IDS, (id) => isComplete(id, resolve(id).settings));
+  if (hide.length) {
+    for (const id of hide) disabled.add(id);
+    writePref('disabledServices', [...disabled]);
+    console.log(`[settings] New apps switched off until they're set up in Settings: ${hide.map((id) => SERVICE_NAMES[id]).join(', ')}`);
+  }
+  if (!saved || SERVICE_IDS.some((id) => !saved.includes(id))) writePref(KNOWN_PREF, [...new Set([...(saved ?? []), ...SERVICE_IDS])]);
+}
+adoptNewServices();
 
 export const canDisable = (id: ServiceId) => id !== 'jellyfin';
 
@@ -276,7 +315,9 @@ export function describe(id: ServiceId) {
     url: s.url ?? '',
     publicUrl: s.publicUrl ?? '',
     apiKeySet: !!s.apiKey,
-    apiKeyHint: keyHint(s.apiKey),
+    // Spokarr's "key" is an account password: show no part of it.
+    apiKeyHint: id === 'spokarr' ? (s.apiKey ? '••••' : undefined) : keyHint(s.apiKey),
+    ...(id === 'spokarr' ? { username: s.username ?? '' } : {}),
     ...(id === 'infinidisk'
       ? {
           authHeader: s.authHeader ?? INFINIDISK_DEFAULTS.authHeader,
