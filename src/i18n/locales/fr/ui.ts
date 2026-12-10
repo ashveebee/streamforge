@@ -17,6 +17,7 @@ const ui: Messages['ui'] = {
     unmanic: 'Transcodage',
     audiobookshelf: 'Livres audio',
     autobrr: 'Sorties IRC',
+    spokarr: 'Demandes de livres audio',
   },
   method: { directPlay: 'Lecture directe', directStream: 'Flux direct', transcode: 'Transcodage' },
   kind: {

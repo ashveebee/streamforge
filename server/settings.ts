@@ -12,7 +12,7 @@ import type { ServiceId } from './services/types.js';
  * Changes apply immediately — clients are rebuilt on the next call.
  */
 
-export const SERVICE_IDS: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr'];
+export const SERVICE_IDS: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr'];
 
 export const SERVICE_NAMES: Record<ServiceId, string> = {
   jellyfin: 'Jellyfin',
@@ -29,6 +29,7 @@ export const SERVICE_NAMES: Record<ServiceId, string> = {
   unmanic: 'Unmanic',
   audiobookshelf: 'Audiobookshelf',
   autobrr: 'autobrr',
+  spokarr: 'Spokarr',
 };
 
 export interface ServiceSettings {
@@ -36,6 +37,8 @@ export interface ServiceSettings {
   /** The address people open in their browser, when it differs from `url`. */
   publicUrl?: string;
   apiKey?: string;
+  /** Spokarr only: it has no API key, so it signs in with an account; `apiKey` holds the password. */
+  username?: string;
   /** Infinidisk only. */
   authHeader?: string;
   statusPath?: string;
@@ -63,6 +66,7 @@ const CACHE_PREFIX: Record<ServiceId, string> = {
   unmanic: 'unmanic:',
   audiobookshelf: 'audiobookshelf:',
   autobrr: 'autobrr:',
+  spokarr: 'spokarr:',
 };
 
 interface Row {
@@ -95,7 +99,7 @@ for (const r of db.prepare('SELECT service, data, updated_at, updated_by FROM se
 /** Drops empty values so "blank" and "missing" mean the same thing. */
 function clean(s: ServiceSettings): ServiceSettings {
   const out: ServiceSettings = {};
-  for (const k of ['url', 'publicUrl', 'apiKey', 'authHeader', 'statusPath', 'healthPath'] as const) {
+  for (const k of ['url', 'publicUrl', 'apiKey', 'username', 'authHeader', 'statusPath', 'healthPath'] as const) {
     const v = s[k]?.trim();
     if (v) out[k] = v;
   }
@@ -124,6 +128,8 @@ export function isComplete(id: ServiceId, s: ServiceSettings) {
     case 'tdarr':
     case 'unmanic':
       return !!s.url;
+    case 'spokarr':
+      return !!(s.url && s.username && s.apiKey);
     default:
       return !!(s.url && s.apiKey);
   }
@@ -277,6 +283,7 @@ export function describe(id: ServiceId) {
     publicUrl: s.publicUrl ?? '',
     apiKeySet: !!s.apiKey,
     apiKeyHint: keyHint(s.apiKey),
+    ...(id === 'spokarr' ? { username: s.username ?? '' } : {}),
     ...(id === 'infinidisk'
       ? {
           authHeader: s.authHeader ?? INFINIDISK_DEFAULTS.authHeader,

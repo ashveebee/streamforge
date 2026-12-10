@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
-import { AlertTriangle, Antenna, Check, CircleCheck, CircleX, Clock, Cpu, Download, Eye, Filter, HardDrive, Headphones, Library, ListTodo, Server, Send, Sparkles, Workflow, X } from 'lucide-react';
-import { useAppOverview, type AppOverview, type AudiobookshelfOverview, type AutobrrOverview, type ExtraAppId, type TdarrOverview, type UnmanicOverview, type WhisparrOverview } from '@/hooks/useApps';
+import { useState, type ReactNode } from 'react';
+import { AlertTriangle, Antenna, BookHeadphones, Check, CircleCheck, CircleX, Clock, Cpu, Download, Eye, Filter, HardDrive, Headphones, Inbox, Library, ListTodo, LoaderCircle, Server, Send, Sparkles, Workflow, X } from 'lucide-react';
+import { useAppOverview, useSpokarrDecide, type AppOverview, type AudiobookshelfOverview, type AutobrrOverview, type ExtraAppId, type SpokarrOverview, type SpokarrRequest, type TdarrOverview, type UnmanicOverview, type WhisparrOverview } from '@/hooks/useApps';
+import { useAuth } from '@/hooks/useAuth';
+import { Button } from '@/components/ui/Button';
 import { bytes, compact, num, relative } from '@/lib/format';
 import { ServiceHeader } from '@/components/layout/ServiceHeader';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
@@ -232,6 +234,111 @@ function Autobrr({ d, color }: { d: AutobrrOverview; color: string }) {
   );
 }
 
+const SPOKARR_TONE: Record<string, 'ok' | 'warn' | 'bad' | 'brand' | 'neutral'> = { pending: 'warn', downloading: 'brand', processing: 'brand', available: 'ok', declined: 'neutral', not_found: 'bad', failed: 'bad' };
+const SPOKARR_STATUSES = ['pending', 'downloading', 'processing', 'available', 'declined', 'not_found', 'failed'] as const;
+const SPOKARR_PROBLEMS = ['stalled', 'paused', 'download_failed', 'import_failed', 'not_released', 'nothing_found', 'no_safe_match'] as const;
+
+const spokarrStatus = (s: string) => ((SPOKARR_STATUSES as readonly string[]).includes(s) ? t(`ext.apps.spokarr.status.${s as (typeof SPOKARR_STATUSES)[number]}`) : s);
+const spokarrProblem = (p?: string) => (p && (SPOKARR_PROBLEMS as readonly string[]).includes(p) ? t(`ext.apps.spokarr.problem.${p as (typeof SPOKARR_PROBLEMS)[number]}`) : undefined);
+
+function Cover({ r }: { r: SpokarrRequest }) {
+  const [broken, setBroken] = useState(false);
+  if (!r.cover || broken) return <div className="grid size-10 shrink-0 place-items-center rounded-md bg-white/[0.04] text-ink-4"><BookHeadphones className="size-4" /></div>;
+  return <img src={r.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="size-10 shrink-0 rounded-md object-cover" />;
+}
+
+function SpokarrRow({ r, color, trailing }: { r: SpokarrRequest; color: string; trailing?: ReactNode }) {
+  const detail = [r.author, r.user && t('ext.apps.spokarr.by', { user: r.user }), r.eta, spokarrProblem(r.problem), r.updatedAt && relative(r.updatedAt)].filter(Boolean).join(' · ');
+  return (
+    <li className="py-2.5">
+      <div className="flex items-center gap-3">
+        <Cover r={r} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-medium" title={r.title}>{r.title}</div>
+          {detail && <div className="truncate text-[11px] text-ink-4">{detail}</div>}
+        </div>
+        {trailing ?? <Pill tone={r.stalled ? 'warn' : (SPOKARR_TONE[r.status] ?? 'neutral')}>{r.stalled ? t('ext.apps.spokarr.problem.stalled') : spokarrStatus(r.status)}</Pill>}
+      </div>
+      {r.progress !== undefined && <ProgressBar className="mt-2" value={r.progress} height={4} glow={false} color={color} label={r.title} />}
+    </li>
+  );
+}
+
+function Spokarr({ d, color }: { d: SpokarrOverview; color: string }) {
+  const { user } = useAuth();
+  const decide = useSpokarrDecide();
+  const [done, setDone] = useState<Record<string, 'approve' | 'decline'>>({});
+  const act = (id: string, decision: 'approve' | 'decline') => decide.mutate({ id, decision }, { onSuccess: () => setDone((m) => ({ ...m, [id]: decision })) });
+  const busy = (id: string, decision: 'approve' | 'decline') => decide.isPending && decide.variables?.id === id && decide.variables.decision === decision;
+  const mayDecide = !!user?.isAdmin && d.canManage;
+  return (
+    <div className="space-y-5">
+      {!d.canManage && <p className="rounded-xl border border-warn/30 bg-warn/10 px-4 py-2.5 text-xs text-warn" role="status">{t('ext.apps.spokarr.notManager')}</p>}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label={t('ext.apps.spokarr.awaiting')} value={d.counts.pending} icon={Inbox} accent="var(--color-warn)" />
+        <StatTile label={t('ext.apps.spokarr.inProgress')} value={d.counts.active} icon={Download} accent={color} />
+        <StatTile label={t('ext.apps.spokarr.available')} value={d.counts.available} icon={CircleCheck} accent="var(--color-ok)" />
+        <StatTile label={t('ext.apps.failed')} value={d.counts.failed} icon={CircleX} accent="var(--color-bad)" />
+      </div>
+      {decide.error && <p className="text-xs text-bad" role="alert">{(decide.error as Error).message}</p>}
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        <Card>
+          <CardHeader icon={Inbox} accent={color} title={t('ext.apps.spokarr.awaiting')} subtitle={num(d.pending.length)} />
+          <CardBody>
+            {!d.pending.length ? (
+              <EmptyState icon={Check} title={t('ext.apps.spokarr.noPending')} />
+            ) : (
+              <ul className="divide-y divide-line">
+                {d.pending.map((r) => (
+                  <SpokarrRow
+                    key={r.id}
+                    r={r}
+                    color={color}
+                    trailing={
+                      done[r.id] ? (
+                        <Pill tone={done[r.id] === 'approve' ? 'ok' : 'neutral'}>{done[r.id] === 'approve' ? t('ext.apps.spokarr.approved') : t('ext.apps.spokarr.declined')}</Pill>
+                      ) : mayDecide ? (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button size="sm" disabled={decide.isPending} onClick={() => act(r.id, 'approve')} aria-label={t('ext.apps.spokarr.approveTitle', { title: r.title })}>
+                            {busy(r.id, 'approve') ? <LoaderCircle className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} {t('ext.apps.spokarr.approve')}
+                          </Button>
+                          <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => act(r.id, 'decline')} aria-label={t('ext.apps.spokarr.declineTitle', { title: r.title })}>
+                            {busy(r.id, 'decline') ? <LoaderCircle className="size-3.5 animate-spin" /> : <X className="size-3.5" />} {t('ext.apps.spokarr.decline')}
+                          </Button>
+                        </div>
+                      ) : undefined
+                    }
+                  />
+                ))}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader icon={Download} accent={color} title={t('ext.apps.spokarr.inProgress')} subtitle={num(d.active.length)} />
+          <CardBody>
+            {!d.active.length ? (
+              <EmptyState icon={Download} title={t('ext.apps.queueEmpty')} />
+            ) : (
+              <ul className="divide-y divide-line">{d.active.map((r) => <SpokarrRow key={r.id} r={r} color={color} />)}</ul>
+            )}
+          </CardBody>
+        </Card>
+      </div>
+      <Card>
+        <CardHeader icon={Clock} accent={color} title={t('ext.apps.spokarr.recent')} subtitle={t('ext.apps.spokarr.total', { count: d.counts.total })} />
+        <CardBody>
+          {!d.recent.length ? (
+            <EmptyState icon={BookHeadphones} title={t('ext.apps.spokarr.noRequests')} />
+          ) : (
+            <ul className="divide-y divide-line">{d.recent.map((r) => <SpokarrRow key={r.id} r={r} color={color} />)}</ul>
+          )}
+        </CardBody>
+      </Card>
+    </div>
+  );
+}
+
 function Body({ d, color }: { d: AppOverview; color: string }) {
   switch (d.kind) {
     case 'whisparr':
@@ -244,10 +351,12 @@ function Body({ d, color }: { d: AppOverview; color: string }) {
       return <Audiobookshelf d={d} color={color} />;
     case 'autobrr':
       return <Autobrr d={d} color={color} />;
+    case 'spokarr':
+      return <Spokarr d={d} color={color} />;
   }
 }
 
-/** The overview page for Whisparr, Tdarr, Unmanic, Audiobookshelf or autobrr. */
+/** The overview page for Whisparr, Tdarr, Unmanic, Audiobookshelf, autobrr or Spokarr. */
 export function AppPage({ id }: { id: ExtraAppId }) {
   const q = useAppOverview(id);
   const meta = SERVICES[id];
@@ -266,3 +375,4 @@ export const TdarrPage = () => <AppPage id="tdarr" />;
 export const UnmanicPage = () => <AppPage id="unmanic" />;
 export const AudiobookshelfPage = () => <AppPage id="audiobookshelf" />;
 export const AutobrrPage = () => <AppPage id="autobrr" />;
+export const SpokarrPage = () => <AppPage id="spokarr" />;

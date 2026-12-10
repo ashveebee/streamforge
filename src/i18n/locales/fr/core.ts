@@ -267,7 +267,7 @@ const fr: Core = {
       requests: { label: 'Demandes', description: 'Comment demander de nouveaux films et séries : les demandes de StreamForge, Seerr, Découvrir et l’API de demandes pour les apps.' },
       metadata: { label: 'Métadonnées', description: 'Les sous-titres de Bazarr, et les collections, overlays et playlists de Kometa.' },
       storage: { label: 'Stockage', description: 'Santé et capacité des disques.' },
-      apps: { label: 'Autres apps', description: 'Tdarr et Unmanic pour le transcodage, et Audiobookshelf pour les livres audio et les podcasts.' },
+      apps: { label: 'Autres apps', description: 'Tdarr et Unmanic pour le transcodage, Audiobookshelf pour les livres audio et les podcasts, et Spokarr pour les demandes de livres audio.' },
       downloads: {
         label: 'Clients de téléchargement',
         description: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd et NZBGet, pour les vitesses réelles et la page Téléchargements.',
@@ -285,7 +285,7 @@ const fr: Core = {
       requests: { title: 'Demandes', description: 'Permettre de demander de nouveaux films et séries.' },
       metadata: { title: 'Métadonnées et sous-titres', description: 'Sous-titres, collections, superpositions et listes de lecture.' },
       storage: { title: 'Stockage', description: 'État et capacité des disques.' },
-      apps: { title: 'Autres apps', description: 'Tdarr et Unmanic pour le transcodage, et Audiobookshelf pour les livres audio et les podcasts.' },
+      apps: { title: 'Autres apps', description: 'Tdarr et Unmanic pour le transcodage, Audiobookshelf pour les livres audio et les podcasts, et Spokarr pour les demandes de livres audio.' },
     },
     siloRequests:
       'Les demandes propres à Silo sont activées : StreamForge les utilise pour la page Demandes, les boutons Demander et les approbations à la place de Seerr. Chaque demande est faite au nom de la personne. Silo envoie celles qui sont approuvées aux serveurs de demandes configurés dans Silo (Admin → Requests → Settings → Servers), comme les plugins communautaires Sonarr et Radarr ou Seerr.',

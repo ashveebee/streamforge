@@ -502,8 +502,9 @@ const VERSIONS: Record<ServiceId, string> = {
   unmanic: '0.3.0',
   audiobookshelf: '2.30.0',
   autobrr: '1.68.0',
+  spokarr: '1.4.0',
 };
-const BASE_MS: Record<ServiceId, number> = { jellyfin: 38, sonarr: 64, radarr: 71, prowlarr: 112, seerr: 55, infinidisk: 22, bazarr: 48, lidarr: 69, readarr: 83, whisparr: 77, tdarr: 41, unmanic: 36, audiobookshelf: 29, autobrr: 18 };
+const BASE_MS: Record<ServiceId, number> = { jellyfin: 38, sonarr: 64, radarr: 71, prowlarr: 112, seerr: 55, infinidisk: 22, bazarr: 48, lidarr: 69, readarr: 83, whisparr: 77, tdarr: 41, unmanic: 36, audiobookshelf: 29, autobrr: 18, spokarr: 24 };
 
 function health(): HealthSnapshot {
   const now = Date.now();
@@ -935,7 +936,7 @@ const autoImport: AutoImportStatus = {
 };
 
 function settings(): ServiceSettingsView[] {
-  const hints: Record<ServiceId, string | undefined> = { jellyfin: '••••7f3a', sonarr: '••••b21c', radarr: '••••9e04', prowlarr: '••••4d18', seerr: '••••0aa9', infinidisk: undefined, bazarr: '••••c55e', lidarr: '••••12fd', readarr: '••••e771', whisparr: '••••5b07', tdarr: undefined, unmanic: undefined, audiobookshelf: '••••a3c9', autobrr: '••••77de' };
+  const hints: Record<ServiceId, string | undefined> = { jellyfin: '••••7f3a', sonarr: '••••b21c', radarr: '••••9e04', prowlarr: '••••4d18', seerr: '••••0aa9', infinidisk: undefined, bazarr: '••••c55e', lidarr: '••••12fd', readarr: '••••e771', whisparr: '••••5b07', tdarr: undefined, unmanic: undefined, audiobookshelf: '••••a3c9', autobrr: '••••77de', spokarr: '••••' };
   return (Object.keys(VERSIONS) as ServiceId[]).map((id) => ({
     id,
     name: id === 'autobrr' ? 'autobrr' : id[0]!.toUpperCase() + id.slice(1),
@@ -951,6 +952,7 @@ function settings(): ServiceSettingsView[] {
     apiKeySet: !!hints[id],
     apiKeyHint: hints[id],
     ...(id === 'infinidisk' ? { authHeader: 'X-Api-Key', statusPath: '/api/v1/status', healthPath: '', mounts: [] } : {}),
+    ...(id === 'spokarr' ? { username: 'alex' } : {}),
   }));
 }
 
@@ -1752,6 +1754,23 @@ app.get('/api/audiobookshelf/overview', json(() => ({
   ],
   listening: [{ id: 's1', title: 'The Long Way Home', author: 'Mara Ellis', user: 'Sam', device: 'Android', progress: 0.58 }],
 })));
+const spokarrBook = (id: string, title: string, author: string, status: string, user: string, ago: number, extra: Record<string, unknown> = {}) => ({ id, title, author, status, stalled: false, user, at: iso(ago * HOUR), updatedAt: iso(ago * HOUR * 0.5), ...extra });
+app.get('/api/spokarr/overview', json(() => ({
+  kind: 'spokarr',
+  canManage: true,
+  counts: { total: 57, pending: 2, active: 2, available: 49, failed: 2 },
+  pending: [spokarrBook('r1', 'The Salt Road', 'Ines Calder', 'pending', 'Sam', 3), spokarrBook('r2', 'A Map of Quiet Places', 'Theo Marsh', 'pending', 'Robin', 9)],
+  active: [
+    spokarrBook('r3', 'The Long Way Home', 'Mara Ellis', 'downloading', 'Sam', 1, { progress: 0.64, eta: '12m' }),
+    spokarrBook('r4', 'Lanterns Over Kell', 'J. Okafor', 'processing', 'Alex', 2, { progress: 1 }),
+  ],
+  recent: [
+    spokarrBook('r5', 'Northbound', 'Pia Lund', 'available', 'Robin', 20),
+    spokarrBook('r6', 'The Copper Garden', 'Ada Voss', 'not_found', 'Sam', 30, { problem: 'nothing_found' }),
+    spokarrBook('r7', 'Signal Fire', 'K. Mensah', 'available', 'Alex', 52),
+  ],
+})));
+app.post('/api/spokarr/requests/:id/:decision', json(() => ({ ok: true })));
 app.get('/api/autobrr/overview', json(() => ({
   kind: 'autobrr',
   stats: { total: 48210, filtered: 912, rejected: 47298, approved: 701, pushRejected: 198, errors: 13 },

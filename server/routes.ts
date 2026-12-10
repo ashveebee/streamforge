@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { EXTRA_APPS, extraOverview } from './services/extraApps.js';
+import { EXTRA_APPS, extraOverview, spokarrDecide } from './services/extraApps.js';
 import { Router } from 'express';
 import { audit, auditEntries } from './lib/audit.js';
 import { z } from 'zod';
@@ -588,6 +588,18 @@ api.get('/infinidisk/overview', handle('infinidisk', () => infinidiskOverview())
 
 api.get('/bazarr/overview', handle('bazarr', () => bazarrOverview()));
 for (const id of EXTRA_APPS) api.get(`/${id}/overview`, handle(id, () => extraOverview(id)));
+api.post(
+  '/spokarr/requests/:id/:decision',
+  requireAdmin,
+  handle('spokarr', async (req) => {
+    const id = String(req.params.id);
+    const decision = String(req.params.decision);
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || (decision !== 'approve' && decision !== 'decline')) throw new HttpError(400, 'Invalid request');
+    const r = await spokarrDecide(id, decision);
+    audit(req, `[spokarr] request ${id} ${decision}d`);
+    return r;
+  }),
+);
 const bazarrSearchBody = z
   .object({ seriesId: z.number().int().positive().optional(), movieId: z.number().int().positive().optional(), all: z.enum(['episodes', 'movies']).optional() })
   .strict()

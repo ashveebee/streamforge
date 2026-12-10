@@ -85,6 +85,7 @@ const HELP: Record<ServiceId, { placeholder: string; keyHelp: MessageKey; keyOpt
   unmanic: { placeholder: 'http://unmanic.local:8888', keyHelp: 'ext.apps.keyHelp.unmanic', keyOptional: true },
   audiobookshelf: { placeholder: 'https://audiobookshelf.example.com', keyHelp: 'ext.apps.keyHelp.audiobookshelf' },
   autobrr: { placeholder: 'https://autobrr.example.com', keyHelp: 'ext.apps.keyHelp.autobrr' },
+  spokarr: { placeholder: 'http://spokarr.local:5057', keyHelp: 'ext.apps.spokarr.passwordHelp' },
 };
 
 /* -------------------------------- inputs -------------------------------- */
@@ -160,6 +161,7 @@ interface FormState {
   publicUrl: string;
   apiKey: string;
   clearKey: boolean;
+  username: string;
   authHeader: string;
   statusPath: string;
   healthPath: string;
@@ -171,6 +173,7 @@ const initial = (s: ServiceSettingsView): FormState => ({
   publicUrl: s.publicUrl ?? '',
   apiKey: '',
   clearKey: false,
+  username: s.username ?? '',
   authHeader: s.authHeader ?? '',
   statusPath: s.statusPath ?? '',
   healthPath: s.healthPath ?? '',
@@ -181,6 +184,7 @@ function toInput(id: ServiceId, f: FormState): ServiceSettingsInput {
   const input: ServiceSettingsInput = { url: f.url.trim(), publicUrl: f.publicUrl.trim() };
   if (f.apiKey.trim()) input.apiKey = f.apiKey.trim();
   else if (f.clearKey) input.apiKey = '';
+  if (id === 'spokarr') input.username = f.username.trim();
   if (id === 'infinidisk') {
     input.authHeader = f.authHeader.trim();
     input.statusPath = f.statusPath.trim();
@@ -241,13 +245,19 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
     if (r?.signedOut) await logout();
   }
 
+  // Spokarr signs in with an account, so its key field holds a password.
+  const isPassword = s.id === 'spokarr';
   const keyPlaceholder = form.clearKey
-    ? t('settings.service.keyRemoved')
+    ? isPassword
+      ? t('ext.apps.spokarr.passwordRemoved')
+      : t('settings.service.keyRemoved')
     : s.apiKeySet
       ? t('settings.service.keySaved', { hint: s.apiKeyHint ?? '••••' })
       : help.keyOptional
         ? t('common.optional')
-        : t('settings.service.pasteKey');
+        : isPassword
+          ? t('ext.apps.spokarr.enterPassword')
+          : t('settings.service.pasteKey');
 
   return (
     <motion.li initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.04 }}>
@@ -344,7 +354,21 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
               />
             </Field>
 
-            <Field label={help.keyOptional ? t('settings.service.apiKeyOptional') : t('settings.service.apiKey')} htmlFor={`${s.id}-key`} error={fieldError('apiKey')} help={t(help.keyHelp)}>
+            {isPassword && (
+              <Field label={t('ext.apps.spokarr.username')} htmlFor={`${s.id}-username`} error={fieldError('username')} help={t('ext.apps.spokarr.usernameHelp')}>
+                <input
+                  id={`${s.id}-username`}
+                  className={inputCls}
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={form.username}
+                  aria-invalid={!!fieldError('username')}
+                  onChange={(e) => set('username', e.target.value)}
+                />
+              </Field>
+            )}
+
+            <Field label={isPassword ? t('ext.apps.spokarr.password') : help.keyOptional ? t('settings.service.apiKeyOptional') : t('settings.service.apiKey')} htmlFor={`${s.id}-key`} error={fieldError('apiKey')} help={t(help.keyHelp)}>
               <div className="relative">
                 <KeyRound className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink-4" />
                 <input
@@ -373,7 +397,7 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
                     type="button"
                     onClick={() => setShowKey((v) => !v)}
                     className="grid size-7 place-items-center rounded-md text-ink-4 hover:text-ink-2"
-                    aria-label={showKey ? t('settings.service.hideKey') : t('settings.service.showKey')}
+                    aria-label={isPassword ? (showKey ? t('ext.apps.spokarr.hidePassword') : t('ext.apps.spokarr.showPassword')) : showKey ? t('settings.service.hideKey') : t('settings.service.showKey')}
                   >
                     {showKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                   </button>
@@ -493,7 +517,7 @@ const GROUPS = [
   { id: 'requests', services: ['seerr'] },
   { id: 'metadata', services: ['bazarr'] },
   { id: 'storage', services: ['infinidisk'] },
-  { id: 'apps', services: ['tdarr', 'unmanic', 'audiobookshelf'] },
+  { id: 'apps', services: ['tdarr', 'unmanic', 'audiobookshelf', 'spokarr'] },
 ] as const satisfies readonly { id: string; services: readonly ServiceId[] }[];
 
 type GroupId = (typeof GROUPS)[number]['id'];

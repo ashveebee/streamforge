@@ -267,7 +267,7 @@ const de: Core = {
       requests: { label: 'Anfragen', description: 'Wie Leute neue Filme und Serien anfragen: StreamForges eigene Anfragen, Seerr, Entdecken und die Anfragen-API für Apps.' },
       metadata: { label: 'Metadaten', description: 'Untertitel von Bazarr sowie Kometas Sammlungen, Overlays und Playlists.' },
       storage: { label: 'Speicher', description: 'Zustand und Kapazität der Laufwerke.' },
-      apps: { label: 'Weitere Apps', description: 'Tdarr und Unmanic zum Transkodieren, Audiobookshelf für Hörbücher und Podcasts.' },
+      apps: { label: 'Weitere Apps', description: 'Tdarr und Unmanic zum Transkodieren, Audiobookshelf für Hörbücher und Podcasts, und Spokarr für Hörbuch-Anfragen.' },
       downloads: {
         label: 'Download-Clients',
         description: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd und NZBGet – für echte Geschwindigkeiten und die Downloads-Seite.',
@@ -285,7 +285,7 @@ const de: Core = {
       requests: { title: 'Anfragen', description: 'Lass andere neue Filme und Serien anfragen.' },
       metadata: { title: 'Metadaten und Untertitel', description: 'Untertitel, Sammlungen, Overlays und Playlists.' },
       storage: { title: 'Speicher', description: 'Zustand und Kapazität der Laufwerke.' },
-      apps: { title: 'Weitere Apps', description: 'Tdarr und Unmanic zum Transkodieren, Audiobookshelf für Hörbücher und Podcasts.' },
+      apps: { title: 'Weitere Apps', description: 'Tdarr und Unmanic zum Transkodieren, Audiobookshelf für Hörbücher und Podcasts, und Spokarr für Hörbuch-Anfragen.' },
     },
     siloRequests:
       'Silos eigene Anfragen sind aktiv, daher nutzt StreamForge sie statt Seerr für die Anfragen-Seite, die Anfragen-Schaltflächen und Freigaben. Anfragen werden im Namen der jeweiligen Person gestellt. Silo leitet freigegebene Anfragen an die in Silo eingerichteten Anfrage-Server weiter (Admin → Requests → Settings → Servers), etwa die Community-Plugins für Sonarr & Radarr oder Seerr.',
