@@ -160,6 +160,38 @@ const disabled = new Set<ServiceId>(
   readPref<string[]>('disabledServices', []).filter((id): id is ServiceId => SERVICE_IDS.includes(id as ServiceId)),
 );
 
+/*
+ * Apps added in a StreamForge update start switched off on an install that
+ * already exists, unless they're already set up (from the environment, say).
+ * Otherwise every update would fill the dashboard, the sidebar and System
+ * Status with "Not configured" tiles. Entering an app's details in Settings
+ * switches it on. A new install meets every app in its setup step instead.
+ */
+const KNOWN_PREF = 'knownServices';
+
+/** The services an install had before StreamForge started tracking which ones it has met. */
+export const SERVICES_BEFORE_TRACKING: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk'];
+
+/** The services to switch off: new to this install, and not set up. */
+export function newUnconfiguredServices(known: readonly string[], ids: readonly ServiceId[], configured: (id: ServiceId) => boolean): ServiceId[] {
+  return ids.filter((id) => id !== 'jellyfin' && !known.includes(id) && !configured(id));
+}
+
+function adoptNewServices() {
+  const saved = readPref<string[] | null>(KNOWN_PREF, null);
+  // An install that existed before this tracking: it has saved services, a finished setup or environment settings.
+  const existing = stored.size > 0 || readPref<{ appsDone?: boolean }>('setup', {}).appsDone === true || SERVICE_IDS.some(hasEnvSettings);
+  const known = saved ?? (existing ? SERVICES_BEFORE_TRACKING : SERVICE_IDS);
+  const hide = newUnconfiguredServices(known, SERVICE_IDS, (id) => isComplete(id, resolve(id).settings));
+  if (hide.length) {
+    for (const id of hide) disabled.add(id);
+    writePref('disabledServices', [...disabled]);
+    console.log(`[settings] New apps switched off until they're set up in Settings: ${hide.map((id) => SERVICE_NAMES[id]).join(', ')}`);
+  }
+  if (!saved || SERVICE_IDS.some((id) => !saved.includes(id))) writePref(KNOWN_PREF, [...new Set([...(saved ?? []), ...SERVICE_IDS])]);
+}
+adoptNewServices();
+
 export const canDisable = (id: ServiceId) => id !== 'jellyfin';
 
 export function isEnabled(id: ServiceId) {
