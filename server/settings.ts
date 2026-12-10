@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { db, readPref, writePref } from './lib/db.js';
+import { db, dbExisted, readPref, writePref } from './lib/db.js';
 import { cache } from './lib/cache.js';
 import type { ServiceId } from './services/types.js';
 
@@ -179,8 +179,9 @@ export function newUnconfiguredServices(known: readonly string[], ids: readonly 
 
 function adoptNewServices() {
   const saved = readPref<string[] | null>(KNOWN_PREF, null);
-  // An install that existed before this tracking: it has saved services, a finished setup or environment settings.
-  const existing = stored.size > 0 || readPref<{ appsDone?: boolean }>('setup', {}).appsDone === true || SERVICE_IDS.some(hasEnvSettings);
+  // An install that existed before this tracking: its database was there before this start, or it has saved
+  // services or a finished setup. Environment settings alone don't count: a new Docker install has those too.
+  const existing = dbExisted || stored.size > 0 || readPref<{ appsDone?: boolean }>('setup', {}).appsDone === true;
   const known = saved ?? (existing ? SERVICES_BEFORE_TRACKING : SERVICE_IDS);
   const hide = newUnconfiguredServices(known, SERVICE_IDS, (id) => isComplete(id, resolve(id).settings));
   if (hide.length) {
@@ -314,7 +315,8 @@ export function describe(id: ServiceId) {
     url: s.url ?? '',
     publicUrl: s.publicUrl ?? '',
     apiKeySet: !!s.apiKey,
-    apiKeyHint: keyHint(s.apiKey),
+    // Spokarr's "key" is an account password: show no part of it.
+    apiKeyHint: id === 'spokarr' ? (s.apiKey ? '••••' : undefined) : keyHint(s.apiKey),
     ...(id === 'spokarr' ? { username: s.username ?? '' } : {}),
     ...(id === 'infinidisk'
       ? {

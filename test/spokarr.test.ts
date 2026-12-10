@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { cache } from '../server/lib/cache.js';
 import { describe as describeService, isComplete, saveSettings } from '../server/settings.js';
-import { appProbe, extraOverview, spokarrDecide, spokarrSessionCookie, summariseSpokarr } from '../server/services/extraApps.js';
+import { appProbe, extraOverview, pooledSpokarr, SPOKARR_LOCKOUT_MS, SPOKARR_RETRY_MS, spokarrClient, spokarrDecide, spokarrSessionCookie, summariseSpokarr } from '../server/services/extraApps.js';
 
 /*
  * A mock Spokarr: it signs in with a username and password, hands out a
@@ -15,6 +15,7 @@ import { appProbe, extraOverview, spokarrDecide, spokarrSessionCookie, summarise
 let sessions = new Set<string>();
 let logins = 0;
 let role = 'admin';
+let lockedOut = false;
 let seen: { method: string; path: string; cookie?: string; contentType?: string; body?: unknown }[] = [];
 
 const requests = [
@@ -38,16 +39,23 @@ const server = http.createServer((req, res) => {
 
     if (req.method === 'GET' && path === '/api/health') return send(200, { ok: true, version: '1.4.0' });
     if (req.method === 'POST' && path === '/api/auth/login') {
+      if (lockedOut) return send(429, { error: 'login_rate_limited', params: {} });
       const b = body as { username?: string; password?: string };
       if (b?.username !== 'alex' || b.password !== 'secret') return send(401, { error: 'login_failed', params: {} });
       const t = `tok${++logins}`;
       sessions.add(t);
       return send(200, { user: { username: 'alex', role, permissions: { manageRequests: role === 'admin' } } }, { 'Set-Cookie': `spokarr_session=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000` });
     }
+    if (req.method === 'POST' && path === '/api/auth/logout') {
+      if (token) sessions.delete(token);
+      return send(200, { ok: true });
+    }
     if (!token || !sessions.has(token)) return send(401, { error: 'unauthorized', params: {} });
     if (req.method !== 'GET' && !req.headers['content-type']?.startsWith('application/json')) return send(415, { error: 'unsupported_media_type' });
     if (req.method === 'GET' && path === '/api/requests') return send(200, requests);
     const m = path.match(/^\/api\/requests\/([^/]+)\/(approve|decline)$/);
+    if (req.method === 'POST' && m?.[1] === 'nope') return send(403, { error: 'forbidden', params: {} });
+    if (req.method === 'POST' && m?.[1] === 'done') return send(409, { error: 'already_requested', params: {} });
     if (req.method === 'POST' && m) return send(200, { ok: true });
     send(404);
   });
@@ -64,7 +72,12 @@ beforeEach(() => {
   cache.delete('');
   seen = [];
   role = 'admin';
+  lockedOut = false;
 });
+
+/** Another address for the same mock, so a Test gets its own client. */
+const other = () => base.replace('127.0.0.1', 'localhost');
+const loginCalls = () => seen.filter((x) => x.path === '/api/auth/login').length;
 
 describe('Spokarr settings', () => {
   test('needs an address, a username and a password', () => {
@@ -73,11 +86,17 @@ describe('Spokarr settings', () => {
     assert.equal(isComplete('spokarr', { url: base, username: 'alex', apiKey: 'secret' }), true);
   });
 
-  test('shows the username but never the password', () => {
+  test('shows the username but no part of the password', () => {
+    saveSettings('spokarr', { url: base, username: 'alex', apiKey: 'secret' });
     const d = describeService('spokarr') as Record<string, unknown>;
     assert.equal(d.username, 'alex');
     assert.equal(d.apiKeySet, true);
+    assert.equal(d.apiKeyHint, '••••');
     assert.equal(JSON.stringify(d).includes('secret'), false);
+    // Long passwords too: other services show a key's last four characters.
+    saveSettings('spokarr', { url: base, username: 'alex', apiKey: 'CorrectHorse2024' });
+    assert.equal(describeService('spokarr').apiKeyHint, '••••');
+    saveSettings('spokarr', { url: base, username: 'alex', apiKey: 'secret' });
   });
 });
 
@@ -120,8 +139,61 @@ describe('Spokarr sign-in', () => {
 
   test('warns when the account can’t manage requests', async () => {
     role = 'user';
-    const r = await appProbe('spokarr', { url: base, username: 'alex', apiKey: 'secret' })!();
+    const r = await appProbe('spokarr', { url: other(), username: 'alex', apiKey: 'secret' })!();
     assert.match(r.issues[0]!.message, /can’t manage requests/);
+  });
+
+  test('a refused sign-in isn’t retried until the wait is over', async () => {
+    let t = 0;
+    const c = spokarrClient({ url: base, username: 'alex', apiKey: 'wrong' }, () => t);
+    await assert.rejects(c.get('/api/requests'), /Sign-in failed/);
+    await assert.rejects(c.get('/api/requests'), /Sign-in failed/);
+    await assert.rejects(c.get('/api/requests'), /Sign-in failed/);
+    assert.equal(loginCalls(), 1);
+    t += SPOKARR_RETRY_MS;
+    await assert.rejects(c.get('/api/requests'), /Sign-in failed/);
+    assert.equal(loginCalls(), 2);
+    // A person pressing Test may try once more straight away.
+    c.allowRetry();
+    await assert.rejects(c.get('/api/requests'), /Sign-in failed/);
+    assert.equal(loginCalls(), 3);
+  });
+
+  test('Spokarr’s lock is waited out, even by Test', async () => {
+    let t = 0;
+    lockedOut = true;
+    const c = spokarrClient({ url: base, username: 'alex', apiKey: 'secret' }, () => t);
+    await assert.rejects(c.get('/api/requests'), /15 minutes/);
+    c.allowRetry();
+    await assert.rejects(c.get('/api/requests'), /15 minutes/);
+    t += SPOKARR_RETRY_MS;
+    await assert.rejects(c.get('/api/requests'), /15 minutes/);
+    assert.equal(loginCalls(), 1);
+    lockedOut = false;
+    t += SPOKARR_LOCKOUT_MS;
+    assert.equal((await c.get<unknown[]>('/api/requests')).length, 5);
+    assert.equal(loginCalls(), 2);
+  });
+
+  test('one client per account, kept when other apps’ settings change', async () => {
+    const saved = pooledSpokarr({ url: base, username: 'alex', apiKey: 'secret' });
+    assert.equal(pooledSpokarr({ url: base, username: 'alex', apiKey: 'secret' }), saved);
+    assert.notEqual(pooledSpokarr({ url: other(), username: 'alex', apiKey: 'secret' }), saved);
+    await appProbe('spokarr')!();
+    saveSettings('tdarr', { url: 'http://tdarr:8265' });
+    seen = [];
+    const d = await extraOverview('spokarr');
+    assert.equal(d.kind === 'spokarr' && d.canManage, true);
+    assert.equal(loginCalls(), 0);
+  });
+
+  test('closing a client signs out of Spokarr', async () => {
+    const c = spokarrClient({ url: base, username: 'alex', apiKey: 'secret' });
+    await c.get('/api/requests');
+    const token = seen.at(-1)!.cookie!;
+    await c.close();
+    assert.equal(sessions.has(token), false);
+    assert.equal(seen.at(-1)?.path, '/api/auth/logout');
   });
 });
 
@@ -152,6 +224,11 @@ describe('Spokarr overview and decisions', () => {
     const posts = seen.filter((s) => s.method === 'POST' && s.path.startsWith('/api/requests/'));
     assert.deepEqual(posts.map((s) => s.path), ['/api/requests/a1/approve', '/api/requests/a2/decline']);
     assert.ok(posts.every((s) => s.contentType?.startsWith('application/json') && s.cookie));
+  });
+
+  test('a refusal names Spokarr, not an API key', async () => {
+    await assert.rejects(spokarrDecide('nope', 'approve'), /isn’t allowed to do that/);
+    await assert.rejects(spokarrDecide('done', 'decline'), /already acted on this request/);
   });
 
   test('summarise copes with missing books', () => {

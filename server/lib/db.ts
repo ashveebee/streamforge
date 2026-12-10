@@ -268,6 +268,8 @@ export function writePref(key: string, value: unknown) {
 }
 
 const current = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+/** True when the database was there before this start (it had run migrations), i.e. not a new install. */
+export const dbExisted = current > 0;
 for (let i = current; i < migrations.length; i++) {
   db.exec('BEGIN');
   try {
