@@ -1,9 +1,9 @@
 #!/bin/sh
 # StreamForge container entrypoint.
 #
-# Started as root (the image default), it makes the data folder belong to
-# PUID:PGID and then runs StreamForge as that user, never as root. The default,
-# 1000:1000, is the image's own "node" user. On Unraid use 99:100
+# Started as root (the image default), it makes sure PUID:PGID can write to
+# the data folder and then runs StreamForge as that user, never as root. The
+# default, 1000:1000, is the image's own "node" user. On Unraid use 99:100
 # (nobody:users), the owner of everything under /mnt/user/appdata, so the
 # settings database and a shared Kometa folder stay readable from the host.
 #
@@ -46,14 +46,21 @@ if ! setpriv --reuid="$PUID" --regid="$PGID" --groups="$groups" true 2>/dev/null
   exit 1
 fi
 
-# Hand the data folder to PUID:PGID: a fresh bind mount is created root-owned,
-# and an existing one may belong to the previous PUID. Only when it has to.
+# Hand the data folder to PUID:PGID only when PUID can't already read and
+# write all of it: a fresh bind mount is created root-owned, and one made by a
+# previous PUID is owner-only. A folder that already works is left as it is,
+# so the owner of files on the host doesn't change behind anyone's back.
+# (find exits non-zero when it can't enter a directory.)
 mkdir -p "$DATA"
-if [ "$(stat -c %u:%g "$DATA")" != "$PUID:$PGID" ] || [ -n "$(find "$DATA" \( ! -user "$PUID" -o ! -group "$PGID" \) -print -quit 2>/dev/null)" ]; then
-  echo "[entrypoint] Giving $DATA to $PUID:$PGID"
-  chown -R "$PUID:$PGID" "$DATA" || echo "[entrypoint] Couldn't change the owner of $DATA; StreamForge may not be able to save settings." >&2
+if ! blocked="$(setpriv --reuid="$PUID" --regid="$PGID" --groups="$groups" \
+      find "$DATA" \( ! -readable -o ! -writable \) -print -quit 2>/dev/null)" || [ -n "$blocked" ]; then
+  echo "[entrypoint] $PUID:$PGID can't write to $DATA; giving it to $PUID:$PGID"
+  if chown -R "$PUID:$PGID" "$DATA"; then
+    chmod 700 "$DATA" 2>/dev/null || true
+  else
+    echo "[entrypoint] Couldn't change the owner of $DATA; StreamForge may not be able to save settings." >&2
+  fi
 fi
-chmod 700 "$DATA" 2>/dev/null || true
 
 # HOME stays /root otherwise, which PUID can't write to.
 HOME="$(getent passwd "$PUID" | cut -d: -f6)"
