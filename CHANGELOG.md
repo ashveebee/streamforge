@@ -1,5 +1,25 @@
 # Changelog
 
+## [3.0.0](https://github.com/ashveebee/streamforge/compare/v2.7.0...v3.0.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* the container now starts as root to switch to PUID:PGID, so containers run with cap_drop: [ALL] need user: "1000:1000" ([9ae896f](https://github.com/ashveebee/streamforge/commit/9ae896fd3778bc4ff4eec4190aa15bb10d51a3cd))
+
+### Features
+
+* add Shoko: anime library, missing episodes and unrecognised files ([0026311](https://github.com/ashveebee/streamforge/commit/0026311dd1b887a407b8f7c31622942eea2235c6))
+* add Spokarr: audiobook requests with approve and decline ([b9a674c](https://github.com/ashveebee/streamforge/commit/b9a674c1db9d578b54372417133c5253fd8a93ce))
+* install on Unraid with a template and PUID/PGID support ([9ae896f](https://github.com/ashveebee/streamforge/commit/9ae896fd3778bc4ff4eec4190aa15bb10d51a3cd))
+
+
+### Bug Fixes
+
+* don't name a Stats user 'Someone' when a real name is known ([fc017f4](https://github.com/ashveebee/streamforge/commit/fc017f463ca818cea1b97f418afea45871c4303e))
+* keep new apps off the dashboard after an update until they're set up ([b9a674c](https://github.com/ashveebee/streamforge/commit/b9a674c1db9d578b54372417133c5253fd8a93ce))
+* show each Plex user once on the Stats and History pages and in stream policies ([fc017f4](https://github.com/ashveebee/streamforge/commit/fc017f463ca818cea1b97f418afea45871c4303e))
+
 ## [2.7.0](https://github.com/ashveebee/streamforge/compare/v2.6.0...v2.7.0) (2026-12-08)
 
 
