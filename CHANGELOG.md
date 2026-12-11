@@ -1,5 +1,50 @@
 # Changelog
 
+## [3.0.0](https://github.com/ashveebee/streamforge/compare/v2.7.0...v3.0.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* install on Unraid with a template and PUID/PGID support; the container now starts as root to switch to PUID:PGID, so containers run with cap_drop: [ALL] need user: "1000:1000"
+* install on Unraid with a template and PUID/PGID support; the container now starts as root to switch to PUID:PGID, so containers run with cap_drop: [ALL] need user: "1000:1000"
+* install on Unraid with a template and PUID/PGID support; the container now starts as root to switch to PUID:PGID, so containers run with cap_drop: [ALL] need user: "1000:1000"
+* install on Unraid with a template and PUID/PGID support; the container now starts as root to switch to PUID:PGID, so containers run with cap_drop: [ALL] need user: "1000:1000"
+* install on Unraid with a template and PUID/PGID support; the container now starts as root to switch to PUID:PGID, so containers run with cap_drop: [ALL] need user: "1000:1000"
+* install on Unraid with a template and PUID/PGID support; the container now starts as root to switch to PUID:PGID, so containers run with cap_drop: [ALL] need user: "1000:1000"
+
+### Features
+
+* add Shoko: anime library, missing episodes and unrecognised files ([0026311](https://github.com/ashveebee/streamforge/commit/0026311dd1b887a407b8f7c31622942eea2235c6))
+* add Shoko: anime library, missing episodes and unrecognised files ([9ced9d7](https://github.com/ashveebee/streamforge/commit/9ced9d745d13b6fbc60d214cf82efec349b8a52f))
+* add Spokarr: audiobook requests with approve and decline ([b9a674c](https://github.com/ashveebee/streamforge/commit/b9a674c1db9d578b54372417133c5253fd8a93ce))
+* add Spokarr: audiobook requests with approve and decline ([58e6ba7](https://github.com/ashveebee/streamforge/commit/58e6ba792397b597f3c523b578c4027b31a6d99b))
+* add Spokarr: audiobook requests with approve and decline ([5b6417f](https://github.com/ashveebee/streamforge/commit/5b6417f53586e49681592482d10cf96c843d7437))
+* add Spokarr: audiobook requests with approve and decline ([d177b55](https://github.com/ashveebee/streamforge/commit/d177b550c43eca7c05989728a0bd9f5b107b1776))
+* install on Unraid with a template and PUID/PGID support; the container now starts as root to switch to PUID:PGID, so containers run with cap_drop: [ALL] need user: "1000:1000" ([9ae896f](https://github.com/ashveebee/streamforge/commit/9ae896fd3778bc4ff4eec4190aa15bb10d51a3cd))
+* install on Unraid with a template and PUID/PGID support; the container now starts as root to switch to PUID:PGID, so containers run with cap_drop: [ALL] need user: "1000:1000" ([e77b804](https://github.com/ashveebee/streamforge/commit/e77b804c8950912b2f5beaa46d9c78c10d0ad031))
+* install on Unraid with a template and PUID/PGID support; the container now starts as root to switch to PUID:PGID, so containers run with cap_drop: [ALL] need user: "1000:1000" ([ee30a3f](https://github.com/ashveebee/streamforge/commit/ee30a3f009e9e701e6053f80ef0ac182302b2979))
+* install on Unraid with a template and PUID/PGID support; the container now starts as root to switch to PUID:PGID, so containers run with cap_drop: [ALL] need user: "1000:1000" ([568917b](https://github.com/ashveebee/streamforge/commit/568917be0bc3d7761cf11384072adfbb11edc9cb))
+* install on Unraid with a template and PUID/PGID support; the container now starts as root to switch to PUID:PGID, so containers run with cap_drop: [ALL] need user: "1000:1000" ([f7489aa](https://github.com/ashveebee/streamforge/commit/f7489aa5267e4aa760780f860baae18eaa791c9a))
+* install on Unraid with a template and PUID/PGID support; the container now starts as root to switch to PUID:PGID, so containers run with cap_drop: [ALL] need user: "1000:1000" ([b066b87](https://github.com/ashveebee/streamforge/commit/b066b87161e82cb2c5a352f3190198a04e3efd5a))
+
+
+### Bug Fixes
+
+* don't name a Stats user 'Someone' when a real name is known ([fc017f4](https://github.com/ashveebee/streamforge/commit/fc017f463ca818cea1b97f418afea45871c4303e))
+* don't name a Stats user 'Someone' when a real name is known ([32e0268](https://github.com/ashveebee/streamforge/commit/32e02683c72846e36da7212c6f3197291c6d3ace))
+* don't name a Stats user 'Someone' when a real name is known ([2ad4f27](https://github.com/ashveebee/streamforge/commit/2ad4f27a0463cd251299c977bb0f068b58050e28))
+* don't name a Stats user 'Someone' when a real name is known ([b2a9ea3](https://github.com/ashveebee/streamforge/commit/b2a9ea3aa636662282267ce4a098776d6cc660ac))
+* don't name a Stats user 'Someone' when a real name is known ([190f88c](https://github.com/ashveebee/streamforge/commit/190f88c95f0347d364393fbc2bc1ac099a453a4e))
+* keep new apps off the dashboard after an update until they're set up ([b9a674c](https://github.com/ashveebee/streamforge/commit/b9a674c1db9d578b54372417133c5253fd8a93ce))
+* keep new apps off the dashboard after an update until they're set up ([58e6ba7](https://github.com/ashveebee/streamforge/commit/58e6ba792397b597f3c523b578c4027b31a6d99b))
+* keep new apps off the dashboard after an update until they're set up ([5b6417f](https://github.com/ashveebee/streamforge/commit/5b6417f53586e49681592482d10cf96c843d7437))
+* keep new apps off the dashboard after an update until they're set up ([d177b55](https://github.com/ashveebee/streamforge/commit/d177b550c43eca7c05989728a0bd9f5b107b1776))
+* show each Plex user once on the Stats and History pages and in stream policies ([fc017f4](https://github.com/ashveebee/streamforge/commit/fc017f463ca818cea1b97f418afea45871c4303e))
+* show each Plex user once on the Stats and History pages and in stream policies ([32e0268](https://github.com/ashveebee/streamforge/commit/32e02683c72846e36da7212c6f3197291c6d3ace))
+* show each Plex user once on the Stats and History pages and in stream policies ([2ad4f27](https://github.com/ashveebee/streamforge/commit/2ad4f27a0463cd251299c977bb0f068b58050e28))
+* show each Plex user once on the Stats and History pages and in stream policies ([b2a9ea3](https://github.com/ashveebee/streamforge/commit/b2a9ea3aa636662282267ce4a098776d6cc660ac))
+* show each Plex user once on the Stats and History pages and in stream policies ([190f88c](https://github.com/ashveebee/streamforge/commit/190f88c95f0347d364393fbc2bc1ac099a453a4e))
+
 ## [2.7.0](https://github.com/ashveebee/streamforge/compare/v2.6.0...v2.7.0) (2026-12-08)
 
 
