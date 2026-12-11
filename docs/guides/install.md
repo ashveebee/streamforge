@@ -7,6 +7,9 @@ home. It takes about 15 minutes.
 **You need:** Docker (with Compose), and a Jellyfin, Plex, Emby or Silo server that
 the machine running StreamForge can reach.
 
+**On Unraid?** Install from the Docker tab with the Unraid template instead:
+see the [Unraid guide](unraid.md). Steps 2, 3, 5 and 6 here apply too.
+
 - [1. Start the container](#1-start-the-container)
 - [2. First run, step 1: choose your media server](#2-first-run-step-1-choose-your-media-server)
 - [3. First run, step 2: set up your apps](#3-first-run-step-2-set-up-your-apps)
@@ -294,6 +297,7 @@ options are environment only:
 | `ALLOW_NON_ADMIN` | Default for member sign-in under Settings → Access |
 | `UPDATE_CHECK` | `false` turns off the new-release check |
 | `TZ` | Time zone for schedules and the weekly digest |
+| `PUID`, `PGID` | User and group StreamForge runs as (default `1000`). The container starts as root only to give `/data` to them. Set them to the owner of a bind-mounted data folder, such as `99` and `100` on Unraid. Ignored when the container runs with `user:` |
 
 ## Troubleshooting
 
@@ -310,6 +314,9 @@ options are environment only:
 - **Lost your two-factor device:** another admin can reset it under Settings →
   Access. If you're the only admin, start the container once with
   `STREAMFORGE_RESET_2FA=<your user name>`, sign in, then remove the variable.
+- **"Can't switch to user" at startup:** the container starts as root to
+  switch to PUID:PGID, which needs the SETUID and SETGID capabilities. If you
+  drop all capabilities (`cap_drop: [ALL]`), add `user: "1000:1000"` instead.
 - **Logs:** `docker logs streamforge`.
 
 Next: [add more media servers](media-servers.md), [set up Kometa](kometa.md),

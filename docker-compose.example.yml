@@ -10,6 +10,12 @@ services:
         required: false
     ports:
       - "4000:4000"
+    # Optional: the user and group StreamForge runs as (default 1000:1000).
+    # Set them to the owner of a host folder used for /data instead of the
+    # named volume below.
+    # environment:
+    #   - PUID=1000
+    #   - PGID=1000
     volumes:
       # Settings saved from the UI (SQLite). Keep this so they survive upgrades.
       - streamforge-data:/data

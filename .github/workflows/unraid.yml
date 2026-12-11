@@ -1,0 +1,60 @@
+name: Unraid template
+
+# Community Applications reads ca_profile.xml and unraid/*.xml straight from
+# main, so a broken edit would break the Apps listing. Checks they parse and
+# keep the fields CA needs.
+on:
+  pull_request:
+    paths: ['unraid/**', 'ca_profile.xml', 'public/icons/**', '.github/workflows/unraid.yml']
+  push:
+    branches: [main]
+    paths: ['unraid/**', 'ca_profile.xml', 'public/icons/**', '.github/workflows/unraid.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Unraid XML
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install xmllint
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils
+
+      - name: Check ca_profile.xml and templates
+        run: |
+          set -eu
+          # The listing is always served from this repository's main branch,
+          # whichever fork runs the check.
+          raw="https://raw.githubusercontent.com/ashveebee/streamforge/main"
+          status=0
+          fail() { echo "::error file=$1::$2"; status=1; }
+          # value FILE XPATH: the trimmed text of the first match, or empty.
+          value() { xmllint --xpath "string($2)" "$1" 2>/dev/null | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+          # icon FILE URL: an icon in this repository must exist.
+          icon() {
+            case "$2" in
+              "$raw/"*) [ -f "${2#"$raw/"}" ] || fail "$1" "icon $2 is not in the repository" ;;
+            esac
+          }
+
+          xmllint --noout ca_profile.xml unraid/*.xml
+          [ -n "$(value ca_profile.xml '/CommunityApplications/Profile')" ] || fail ca_profile.xml "<Profile> must not be empty"
+          icon ca_profile.xml "$(value ca_profile.xml '/CommunityApplications/Icon')"
+
+          for f in unraid/*.xml; do
+            for tag in Name Repository Overview Category WebUI TemplateURL Icon Support Project; do
+              [ -n "$(value "$f" "/Container/$tag")" ] || fail "$f" "<$tag> is missing or empty"
+            done
+            url="$(value "$f" '/Container/TemplateURL')"
+            [ "$url" = "$raw/$f" ] || fail "$f" "<TemplateURL> is $url, expected $raw/$f"
+            icon "$f" "$(value "$f" '/Container/Icon')"
+            [ "$(value "$f" '/Container/Privileged')" != "true" ] || fail "$f" "the template must not be privileged"
+          done
+          exit "$status"
