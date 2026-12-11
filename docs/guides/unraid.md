@@ -164,7 +164,12 @@ Backup**.
   Remove `--cap-drop`, or replace PUID and PGID with `--user=99:100` in Extra
   Parameters.
 - **Settings don't save after moving appdata:** restart the container.
-  StreamForge gives the appdata folder to PUID:PGID each time it starts.
+  Each time it starts, StreamForge checks that PUID:PGID can write to the
+  appdata folder, and gives it to them if not.
+- **Using the Console on the database:** the Console opens as root, and files
+  it creates in `/data` belong to root. Run commands as StreamForge's user
+  instead, for example `setpriv --reuid=99 --regid=100 --clear-groups sqlite3 …`,
+  or restart the container afterwards so it takes the files back.
 - **The Storage card doesn't show your array:** the Media path's container
   path must match your media server's path for the same folder (step 2).
 - **A connection test fails:** see

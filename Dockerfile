@@ -29,7 +29,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean -
 # Debian rather than Alpine: the NVIDIA Container Toolkit mounts the host's
 # nvidia-smi, which needs glibc. GPU metrics read it, sysfs (AMD) and
 # intel_gpu_top (Intel), which gets CAP_PERFMON as a file capability so it can
-# run as the node user when the container is given that capability.
+# run as the unprivileged PUID user when the container is given that capability.
 FROM node:26-trixie-slim
 ARG VERSION=""
 ARG TARGETARCH

@@ -314,6 +314,9 @@ options are environment only:
 - **Lost your two-factor device:** another admin can reset it under Settings →
   Access. If you're the only admin, start the container once with
   `STREAMFORGE_RESET_2FA=<your user name>`, sign in, then remove the variable.
+- **"Can't switch to user" at startup:** the container starts as root to
+  switch to PUID:PGID, which needs the SETUID and SETGID capabilities. If you
+  drop all capabilities (`cap_drop: [ALL]`), add `user: "1000:1000"` instead.
 - **Logs:** `docker logs streamforge`.
 
 Next: [add more media servers](media-servers.md), [set up Kometa](kometa.md),
