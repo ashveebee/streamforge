@@ -1,0 +1,56 @@
+name: Unraid template
+
+# Community Applications reads ca_profile.xml and unraid/*.xml straight from
+# main, so a broken edit would break the Apps listing. Checks they parse and
+# keep the fields CA needs.
+on:
+  pull_request:
+    paths: ['unraid/**', 'ca_profile.xml', '.github/workflows/unraid.yml']
+  push:
+    branches: [main]
+    paths: ['unraid/**', 'ca_profile.xml', '.github/workflows/unraid.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Unraid XML
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install xmllint
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils
+
+      - name: Check ca_profile.xml and templates
+        run: |
+          set -eu
+          fail() { echo "::error file=$1::$2"; status=1; }
+          status=0
+          # value FILE XPATH: the trimmed text of the first match, or empty.
+          value() { xmllint --xpath "string($2)" "$1" 2>/dev/null | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+
+          xmllint --noout ca_profile.xml unraid/*.xml
+          [ -n "$(value ca_profile.xml '/CommunityApplications/Profile')" ] || fail ca_profile.xml "<Profile> must not be empty"
+
+          for f in unraid/*.xml; do
+            for tag in Name Repository Overview Category WebUI TemplateURL Icon Support Project; do
+              [ -n "$(value "$f" "/Container/$tag")" ] || fail "$f" "<$tag> is missing or empty"
+            done
+            url="$(value "$f" '/Container/TemplateURL')"
+            want="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/$f"
+            [ "$url" = "$want" ] || fail "$f" "<TemplateURL> is $url, expected $want"
+            for icon in "$(value "$f" '/Container/Icon')" "$(value ca_profile.xml '/CommunityApplications/Icon')"; do
+              case "$icon" in
+                "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/"*)
+                  [ -f "${icon#https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/}" ] || fail "$f" "icon $icon is not in the repository" ;;
+              esac
+            done
+            [ "$(value "$f" '/Container/Privileged')" != "true" ] || fail "$f" "the template must not be privileged"
+          done
+          exit "$status"

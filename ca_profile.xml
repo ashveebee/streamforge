@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Maintainer profile for Unraid Community Applications. The app's template is unraid/streamforge.xml. -->
+<CommunityApplications>
+  <Profile>StreamForge is a control centre for a Jellyfin, Plex, Emby or Silo media server and the apps around it: Sonarr, Radarr, Lidarr, Readarr, Bazarr, Prowlarr, Seerr, Tdarr, Audiobookshelf, Kometa and your download clients. It shows what's playing, queues and downloads, requests, watch history and stats, and explains why a stream buffered.
+
+Setup on Unraid: https://github.com/ashveebee/streamforge/blob/main/docs/guides/unraid.md
+
+Support and bug reports: https://github.com/ashveebee/streamforge/issues</Profile>
+  <Icon>https://raw.githubusercontent.com/ashveebee/streamforge/main/public/icons/icon-512.png</Icon>
+  <WebPage>https://github.com/ashveebee/streamforge</WebPage>
+</CommunityApplications>
