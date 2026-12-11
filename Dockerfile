@@ -54,14 +54,20 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/dist-server ./dist-server
 COPY --from=tmdbkey /out/ ./dist-server/
 COPY package.json LICENSE ./
+COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/streamforge-entrypoint
 LABEL org.opencontainers.image.title="StreamForge" \
       org.opencontainers.image.description="A unified control centre for your Jellyfin media server ecosystem" \
       org.opencontainers.image.licenses="GPL-2.0-only" \
       org.opencontainers.image.version="${VERSION}"
-USER node
+# Starts as root only to hand /data to PUID:PGID (default 1000:1000, the node
+# user; 99:100 on Unraid), then runs StreamForge as that user. A container
+# started with --user skips that and runs as the given user.
+ENV PUID=1000 \
+    PGID=1000
 VOLUME /data
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD wget -qO- "http://127.0.0.1:${PORT}/healthz" >/dev/null || exit 1
+ENTRYPOINT ["streamforge-entrypoint"]
 # Silences node:sqlite's ExperimentalWarning on Node versions that still emit it.
 CMD ["node", "--disable-warning=ExperimentalWarning", "dist-server/index.js"]

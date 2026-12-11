@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>StreamForge</Name>
+  <Repository>ghcr.io/ashveebee/streamforge:latest</Repository>
+  <Registry>https://github.com/ashveebee/streamforge/pkgs/container/streamforge</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/ashveebee/streamforge/issues</Support>
+  <Project>https://github.com/ashveebee/streamforge</Project>
+  <ReadMe>https://github.com/ashveebee/streamforge/blob/main/docs/guides/unraid.md</ReadMe>
+  <Overview>A control centre for a Jellyfin, Plex, Emby or Silo media server and the apps around it: Sonarr, Radarr, Lidarr, Readarr, Bazarr, Prowlarr, Seerr, Tdarr, Audiobookshelf, Kometa and your download clients (qBittorrent, SABnzbd, NZBGet, Transmission, Deluge, rTorrent).&#xD;
+&#xD;
+See what's playing and stop or message streams, watch queues and downloads, approve requests, track watch history and stats, find out why a stream buffered, and get notified on Discord, ntfy, Pushover and more. People sign in with their media server account.&#xD;
+&#xD;
+After install, open the WebUI and choose your media server. StreamForge then looks for your other apps on the Unraid server so you only paste their API keys.&#xD;
+&#xD;
+Optional: for GPU load in System resources, pass /dev/dri (Intel or AMD) and add --cap-add=PERFMON to Extra Parameters for Intel, or add --runtime=nvidia to Extra Parameters and set NVIDIA_VISIBLE_DEVICES for NVIDIA. See the Unraid guide.</Overview>
+  <Category>MediaApp:Video Tools:Utilities Status:Stable</Category>
+  <WebUI>http://[IP]:[PORT:4000]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/ashveebee/streamforge/main/unraid/streamforge.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/ashveebee/streamforge/main/public/icons/icon-512.png</Icon>
+  <ExtraParams/>
+  <PostArgs/>
+  <CPUset/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires>A Jellyfin, Plex, Emby or Silo server that this Unraid server can reach.</Requires>
+  <Config Name="WebUI port" Target="4000" Default="4000" Mode="tcp" Description="Port the StreamForge web interface listens on." Type="Port" Display="always" Required="true" Mask="false">4000</Config>
+  <Config Name="Appdata" Target="/data" Default="/mnt/user/appdata/streamforge" Mode="rw" Description="Settings database. Keep it to keep your settings through updates." Type="Path" Display="advanced" Required="true" Mask="false">/mnt/user/appdata/streamforge</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User StreamForge runs as. 99 is Unraid's nobody, which owns appdata." Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group StreamForge runs as. 100 is Unraid's users group." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+  <Config Name="Media" Target="/media" Default="" Mode="ro" Description="Optional, read-only: your media share, so the Storage card can measure its disks. Set the container path to the one your media server uses for it (for example /data or /media)." Type="Path" Display="always" Required="false" Mask="false"/>
+  <Config Name="Kometa config" Target="/kometa" Default="" Mode="rw" Description="Optional: Kometa's config folder (for example /mnt/user/appdata/kometa/config), to make Kometa collections from StreamForge." Type="Path" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Trust proxy" Target="TRUST_PROXY" Default="" Mode="" Description="Set to 1 when StreamForge is behind a reverse proxy such as Nginx Proxy Manager or SWAG (2 with Cloudflare in front of it). Leave empty otherwise." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="GPU (Intel or AMD)" Target="/dev/dri" Default="" Mode="" Description="Optional: /dev/dri, to show GPU load while transcoding. Intel also needs --cap-add=PERFMON in Extra Parameters." Type="Device" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="NVIDIA GPU" Target="NVIDIA_VISIBLE_DEVICES" Default="" Mode="" Description="Optional: your GPU's UUID from the Nvidia Driver plugin, or all, to show GPU load while transcoding. Also add --runtime=nvidia to Extra Parameters." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+</Container>

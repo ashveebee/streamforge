@@ -427,7 +427,7 @@ All you need is Docker and a Jellyfin, Plex, Emby or Silo server it can reach.
 
 > **Guides:** the [install and configure guide](docs/guides/install.md) walks
 > through everything below in more detail, including reverse proxies and
-> Tailscale. There are also guides for
+> Tailscale. There are also guides for [Unraid](docs/guides/unraid.md),
 > [media servers](docs/guides/media-servers.md), [Kometa](docs/guides/kometa.md),
 > [Sonarr and Radarr](docs/guides/sonarr-radarr.md),
 > [watch history and stats](docs/guides/watch-history-and-stats.md) and
@@ -470,6 +470,14 @@ docker run -d --name streamforge \
 
 The `/data` volume holds the settings database. Keep it, or you'll need to set
 everything up again after an upgrade.
+
+StreamForge runs as user `1000:1000`. Using a host folder for `/data` that
+belongs to someone else? Set `PUID` and `PGID` to its owner; the container
+hands `/data` to them when it starts and never runs StreamForge as root.
+
+**On Unraid:** install it from the Docker tab with the
+[Unraid template](unraid/streamforge.xml). The [Unraid guide](docs/guides/unraid.md)
+walks through it, including GPU stats and the media path for the Storage card.
 
 ### 2. Choose your media server
 

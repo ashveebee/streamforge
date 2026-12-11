@@ -6,6 +6,7 @@ Step-by-step guides for setting up and using StreamForge. The
 | Guide | What it covers |
 | --- | --- |
 | [Install and configure](install.md) | Docker Compose, first-run setup, connecting each service, Docker networking, reverse proxies and Tailscale, updating and backups |
+| [Unraid](unraid.md) | Installing from the Unraid template: appdata, PUID and PGID, the media path for the Storage card, addresses for your other containers, GPU stats, reverse proxies and updates |
 | [Media servers: Jellyfin, Plex, Emby and Silo](media-servers.md) | Choosing Jellyfin, Plex, Emby or Silo, running more than one, finding a Plex token, what works on each |
 | [Kometa](kometa.md) | Run reports through webhooks, and making collections from StreamForge: mounting the config folder, wiring up `collection_files`, every collection option, troubleshooting |
 | [Sonarr and Radarr](sonarr-radarr.md) | Connecting instances (including 4K and anime instances), adding titles one at a time or in bulk, every add option, freeing up space |
