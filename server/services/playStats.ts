@@ -177,7 +177,14 @@ async function fromActivity(ctx: JfCtx, since: number): Promise<Play[]> {
   const p = mainPlex();
   const emby = mainEmby();
   const si = mainSilo();
-  if (p) sources.push(plex.playsSince(p, since).then((xs) => xs.map((x) => ({ server: p.id, user: x.user, userId: x.userId, title: x.title, group: x.group, at: x.at }))));
+  if (p) {
+    sources.push(
+      Promise.all([plex.playsSince(p, since), plex.ownerAccountId(p).catch(() => null)]).then(([xs, owner]) =>
+        // Plex's history calls the owner account 1; recorded plays use their plex.tv id.
+        xs.map((x) => ({ server: p.id, user: x.user, userId: owner && x.userId === '1' ? owner : x.userId, title: x.title, group: x.group, at: x.at })),
+      ),
+    );
+  }
   // Silo's history has watch time and how each play was delivered, like StreamForge's own recorder.
   else if (si) sources.push(silo.playsSince(si, since).then((xs) => xs.map((x) => ({ server: si.id, user: x.user, title: x.title, group: x.group, at: x.at, watchedMs: x.watchedMs, method: x.method, client: x.client }))));
   else if (emby) sources.push(jellyfin.remotePlaybackEntries(emby, new Date(since)).then((es) => fromLog(emby.id, es)));

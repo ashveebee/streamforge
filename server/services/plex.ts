@@ -1,6 +1,7 @@
 import { buildUrl, requestJson, requestRaw, UpstreamError } from '../lib/http.js';
 import { cache } from '../lib/cache.js';
 import { VERSION } from '../version.js';
+import * as plexAuth from './plexAuth.js';
 import type { ArtworkRef, JfServerTarget, NowPlaying } from './jellyfin.js';
 import type { HealthProbe } from './types.js';
 
@@ -614,6 +615,21 @@ export async function playsSince(srv: JfServerTarget, since: number) {
         at: h.viewedAt! * 1000,
       };
     });
+}
+
+/**
+ * The server owner's plex.tv account id. The server's own watch history calls
+ * the owner account 1, but live sessions (and Tautulli) use this id. Like
+ * Tautulli, we ask plex.tv whose the server token is. If that account is in
+ * the server's account list, it's someone the server is shared with, not the
+ * owner (shared accounts are listed by their plex.tv id), so there's no answer.
+ */
+export function ownerAccountId(srv: JfServerTarget) {
+  return cache.get(`plex:${srv.id}:owner`, 24 * 3_600_000, async () => {
+    const [me, list] = await Promise.all([plexAuth.account(srv.apiKey), accounts(srv)]);
+    const id = String(me.id);
+    return list.some((a) => String(a.id) === id) ? null : id;
+  });
 }
 
 /** Plays per day, like `jellyfin.playbackHistory`. */
