@@ -215,9 +215,12 @@ async function check() {
   }
 }
 
-/** People StreamForge has seen play, most recent first: who a policy can name. */
+/**
+ * People StreamForge has seen play, most recent first: who a policy can name.
+ * One entry per account (by id where there is one), under its latest name.
+ */
 export function knownViewers(): PolicyUser[] {
-  const rows = db.prepare('SELECT user_id AS id, user_name AS name, MAX(started_at) AS at FROM plays WHERE user_name IS NOT NULL GROUP BY lower(user_name) ORDER BY at DESC LIMIT 200').all() as { id: string | null; name: string }[];
+  const rows = db.prepare('SELECT user_id AS id, user_name AS name, MAX(started_at) AS at FROM plays WHERE user_name IS NOT NULL GROUP BY COALESCE(user_id, lower(user_name)) ORDER BY at DESC LIMIT 200').all() as { id: string | null; name: string }[];
   return rows.map((r) => ({ id: r.id ?? undefined, name: r.name }));
 }
 

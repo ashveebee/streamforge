@@ -6,6 +6,7 @@ import { allLibraryItems, canWatchInBackground, mainEmby, mainExtra, mainNowPlay
 import { titleLinks } from './history.js';
 import { mediaServers } from './mediaServers.js';
 import * as plex from './plex.js';
+import { plexHistoryPlays } from './plexUsers.js';
 import * as silo from './silo.js';
 
 /*
@@ -105,6 +106,8 @@ interface Play {
   /** The media server it was played on. */
   server: string;
   user: string;
+  /** The user's id on that server, when the source has one. */
+  userId?: string;
   title: string;
   group: string;
   client?: string;
@@ -154,14 +157,14 @@ async function allServers() {
 
 function fromRecorder(since: number): Play[] {
   const rows = db
-    .prepare('SELECT user_name, title, series, client, method, started_at, watched_ms, server FROM plays WHERE started_at >= ? ORDER BY started_at')
-    .all(since) as { user_name: string; title: string; series: string | null; client: string | null; method: string; started_at: number; watched_ms: number; server: string | null }[];
+    .prepare('SELECT user_id, user_name, title, series, client, method, started_at, watched_ms, server FROM plays WHERE started_at >= ? ORDER BY started_at')
+    .all(since) as { user_id: string | null; user_name: string; title: string; series: string | null; client: string | null; method: string; started_at: number; watched_ms: number; server: string | null }[];
   const main = mainId();
   // Very short plays are usually someone browsing or a false start.
   return rows
     .filter((r) => r.watched_ms >= 60_000)
     // Plays on the main server carry no server id.
-    .map((r) => ({ server: r.server ?? main, user: r.user_name, title: r.title, group: r.series ?? r.title, client: r.client ?? undefined, method: r.method, at: r.started_at, watchedMs: r.watched_ms }));
+    .map((r) => ({ server: r.server ?? main, user: r.user_name, userId: r.user_id ?? undefined, title: r.title, group: r.series ?? r.title, client: r.client ?? undefined, method: r.method, at: r.started_at, watchedMs: r.watched_ms }));
 }
 
 /** Plays from the media server's own history: Plex's watch history, Jellyfin's or Emby's activity log. */
@@ -175,7 +178,11 @@ async function fromActivity(ctx: JfCtx, since: number): Promise<Play[]> {
   const p = mainPlex();
   const emby = mainEmby();
   const si = mainSilo();
-  if (p) sources.push(plex.playsSince(p, since).then((xs) => xs.map((x) => ({ server: p.id, user: x.user, title: x.title, group: x.group, at: x.at }))));
+  if (p) {
+    sources.push(
+      plexHistoryPlays(p, since).then((xs) => xs.map((x) => ({ server: p.id, user: x.user, userId: x.userId, title: x.title, group: x.group, at: x.at }))),
+    );
+  }
   // Silo's history has watch time and how each play was delivered, like StreamForge's own recorder.
   else if (si) sources.push(silo.playsSince(si, since).then((xs) => xs.map((x) => ({ server: si.id, user: x.user, title: x.title, group: x.group, at: x.at, watchedMs: x.watchedMs, method: x.method, client: x.client }))));
   else if (emby) sources.push(jellyfin.remotePlaybackEntries(emby, new Date(since)).then((es) => fromLog(emby.id, es)));
@@ -189,6 +196,32 @@ async function fromActivity(ctx: JfCtx, since: number): Promise<Play[]> {
     for (const x of plays) if (x.group === x.title) x.group = splitSeries(x.title, (n) => shows.has(n.toLowerCase()))?.series ?? x.group;
   }
   return plays;
+}
+
+/**
+ * One name per person. The same account can be named differently by each
+ * source (Plex's live sessions give the display name, e.g. "Bob Smith", while
+ * its watch history gives the username, "bobsmith"), so plays that carry a
+ * user id are grouped by server and id and all take the latest name seen.
+ * A real name always beats Plex's placeholder for a removed account.
+ * Only for the servers given: on Silo one account can hold several profiles,
+ * which are counted as different people.
+ */
+export function unifyUserNames<T extends { server: string; user: string; userId?: string; at: number }>(plays: T[], servers: Set<string>): T[] {
+  const latest = new Map<string, { name: string; at: number; placeholder: boolean }>();
+  const key = (p: T) => (p.userId && servers.has(p.server) ? `${p.server}\n${p.userId}` : undefined);
+  for (const p of plays) {
+    const k = key(p);
+    if (!k) continue;
+    const cur = latest.get(k);
+    const placeholder = p.user === plex.UNKNOWN_USER;
+    if (!cur || (cur.placeholder && !placeholder) || (p.at >= cur.at && (!placeholder || cur.placeholder))) latest.set(k, { name: p.user, at: p.at, placeholder });
+  }
+  return plays.map((p) => {
+    const k = key(p);
+    const name = k ? latest.get(k)?.name : undefined;
+    return name && name !== p.user ? { ...p, user: name } : p;
+  });
 }
 
 function top<K extends string>(plays: Play[], key: (p: Play) => K | undefined, n = 10) {
@@ -227,6 +260,7 @@ export async function playbackStats(ctx: JfCtx, days: number, server?: string) {
 
   // With more than one server, the page can show one at a time.
   const known = await allServers();
+  plays = unifyUserNames(plays, new Set(known.filter((x) => x.type === 'plex').map((x) => x.id)));
   const servers = known.map((x) => ({ ...x, plays: plays.filter((p) => p.server === x.id).length }));
   const selected = server && known.some((x) => x.id === server) ? server : undefined;
   if (selected) plays = plays.filter((p) => p.server === selected);
