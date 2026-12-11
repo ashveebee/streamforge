@@ -590,6 +590,9 @@ async function lastWatchedByAnyone(srv: JfServerTarget) {
 }
 
 /** Plays from Plex's watch history since a time, for stats (no watch time or transcode data). */
+/** The name of a play whose account the server no longer lists (it was removed). */
+export const UNKNOWN_USER = 'Someone';
+
 export async function playsSince(srv: JfServerTarget, since: number) {
   const [items, users] = await Promise.all([
     cache.get(`plex:${srv.id}:history:big`, 5 * 60_000, async () => {
@@ -608,7 +611,7 @@ export async function playsSince(srv: JfServerTarget, since: number) {
     .map((h) => {
       const title = h.type === 'episode' && h.grandparentTitle ? `${h.grandparentTitle} - S${String(h.parentIndex ?? 0).padStart(2, '0')}E${String(h.index ?? 0).padStart(2, '0')} - ${h.title}` : (h.title ?? 'Unknown');
       return {
-        user: (h.accountID && names.get(h.accountID)) || 'Someone',
+        user: (h.accountID && names.get(h.accountID)) || UNKNOWN_USER,
         userId: h.accountID ? String(h.accountID) : undefined,
         title,
         group: h.type === 'episode' ? (h.grandparentTitle ?? title) : title,

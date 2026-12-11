@@ -28,3 +28,15 @@ test('the same id on another server, or a play without an id, is left alone', ()
   );
   assert.deepEqual(plays.map((p) => p.user), ['Bob Smith', 'bob · Kids', 'bobsmith']);
 });
+
+test("Plex's placeholder for a removed account never replaces a real name", () => {
+  const plays = unifyUserNames(
+    [
+      { server: 'plex1', user: 'Bob Smith', userId: '7', at: 1 },
+      { server: 'plex1', user: 'Someone', userId: '7', at: 2 },
+      { server: 'plex1', user: 'Someone', userId: '9', at: 3 },
+    ],
+    plex,
+  );
+  assert.deepEqual(plays.map((p) => p.user), ['Bob Smith', 'Bob Smith', 'Someone']);
+});

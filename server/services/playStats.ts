@@ -205,17 +205,19 @@ async function fromActivity(ctx: JfCtx, since: number): Promise<Play[]> {
  * source (Plex's live sessions give the display name, e.g. "Bob Smith", while
  * its watch history gives the username, "bobsmith"), so plays that carry a
  * user id are grouped by server and id and all take the latest name seen.
+ * A real name always beats Plex's placeholder for a removed account.
  * Only for the servers given: on Silo one account can hold several profiles,
  * which are counted as different people.
  */
 export function unifyUserNames<T extends { server: string; user: string; userId?: string; at: number }>(plays: T[], servers: Set<string>): T[] {
-  const latest = new Map<string, { name: string; at: number }>();
+  const latest = new Map<string, { name: string; at: number; placeholder: boolean }>();
   const key = (p: T) => (p.userId && servers.has(p.server) ? `${p.server}\n${p.userId}` : undefined);
   for (const p of plays) {
     const k = key(p);
     if (!k) continue;
     const cur = latest.get(k);
-    if (!cur || p.at >= cur.at) latest.set(k, { name: p.user, at: p.at });
+    const placeholder = p.user === plex.UNKNOWN_USER;
+    if (!cur || (cur.placeholder && !placeholder) || (p.at >= cur.at && (!placeholder || cur.placeholder))) latest.set(k, { name: p.user, at: p.at, placeholder });
   }
   return plays.map((p) => {
     const k = key(p);
