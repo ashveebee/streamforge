@@ -12,7 +12,7 @@ import { readPref, writePref } from './lib/db.js';
  * is admin-only regardless.
  */
 
-export const AREAS = ['now-playing', 'stats', 'library', 'system', 'jellyfin', 'sonarr', 'radarr', 'prowlarr', 'seerr', 'infinidisk', 'bazarr', 'lidarr', 'readarr', 'whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr', 'downloads', 'requests'] as const;
+export const AREAS = ['now-playing', 'stats', 'library', 'system', 'jellyfin', 'sonarr', 'radarr', 'prowlarr', 'seerr', 'infinidisk', 'bazarr', 'lidarr', 'readarr', 'whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr', 'shoko', 'downloads', 'requests'] as const;
 export type Area = (typeof AREAS)[number];
 
 interface MemberAccess {
@@ -75,7 +75,7 @@ function areasFor(path: string): Area[] | undefined {
   if (path.startsWith('/library/')) return ['library'];
   if (path.startsWith('/system/') || path.startsWith('/downloads') || path.startsWith('/storage/') || path.startsWith('/kometa/')) return ['system'];
   if (path.startsWith('/clients')) return ['downloads'];
-  for (const a of ['sonarr', 'radarr', 'prowlarr', 'seerr', 'infinidisk', 'bazarr', 'lidarr', 'readarr', 'whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr'] as const) if (path.startsWith(`/${a}/`)) return [a];
+  for (const a of ['sonarr', 'radarr', 'prowlarr', 'seerr', 'infinidisk', 'bazarr', 'lidarr', 'readarr', 'whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr', 'shoko'] as const) if (path.startsWith(`/${a}/`)) return [a];
   return undefined;
 }
 

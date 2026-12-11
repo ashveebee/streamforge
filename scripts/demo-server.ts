@@ -503,8 +503,9 @@ const VERSIONS: Record<ServiceId, string> = {
   audiobookshelf: '2.30.0',
   autobrr: '1.68.0',
   spokarr: '1.4.0',
+  shoko: '6.0.1',
 };
-const BASE_MS: Record<ServiceId, number> = { jellyfin: 38, sonarr: 64, radarr: 71, prowlarr: 112, seerr: 55, infinidisk: 22, bazarr: 48, lidarr: 69, readarr: 83, whisparr: 77, tdarr: 41, unmanic: 36, audiobookshelf: 29, autobrr: 18, spokarr: 24 };
+const BASE_MS: Record<ServiceId, number> = { jellyfin: 38, sonarr: 64, radarr: 71, prowlarr: 112, seerr: 55, infinidisk: 22, bazarr: 48, lidarr: 69, readarr: 83, whisparr: 77, tdarr: 41, unmanic: 36, audiobookshelf: 29, autobrr: 18, spokarr: 24, shoko: 33 };
 
 function health(): HealthSnapshot {
   const now = Date.now();
@@ -936,7 +937,7 @@ const autoImport: AutoImportStatus = {
 };
 
 function settings(): ServiceSettingsView[] {
-  const hints: Record<ServiceId, string | undefined> = { jellyfin: '••••7f3a', sonarr: '••••b21c', radarr: '••••9e04', prowlarr: '••••4d18', seerr: '••••0aa9', infinidisk: undefined, bazarr: '••••c55e', lidarr: '••••12fd', readarr: '••••e771', whisparr: '••••5b07', tdarr: undefined, unmanic: undefined, audiobookshelf: '••••a3c9', autobrr: '••••77de', spokarr: '••••' };
+  const hints: Record<ServiceId, string | undefined> = { jellyfin: '••••7f3a', sonarr: '••••b21c', radarr: '••••9e04', prowlarr: '••••4d18', seerr: '••••0aa9', infinidisk: undefined, bazarr: '••••c55e', lidarr: '••••12fd', readarr: '••••e771', whisparr: '••••5b07', tdarr: undefined, unmanic: undefined, audiobookshelf: '••••a3c9', autobrr: '••••77de', spokarr: '••••', shoko: undefined };
   return (Object.keys(VERSIONS) as ServiceId[]).map((id) => ({
     id,
     name: id === 'autobrr' ? 'autobrr' : id[0]!.toUpperCase() + id.slice(1),
@@ -952,7 +953,7 @@ function settings(): ServiceSettingsView[] {
     apiKeySet: !!hints[id],
     apiKeyHint: hints[id],
     ...(id === 'infinidisk' ? { authHeader: 'X-Api-Key', statusPath: '/api/v1/status', healthPath: '', mounts: [] } : {}),
-    ...(id === 'spokarr' ? { username: 'alex' } : {}),
+    ...(id === 'spokarr' ? { username: 'alex' } : id === 'shoko' ? { username: 'Default' } : {}),
   }));
 }
 
@@ -1771,6 +1772,44 @@ app.get('/api/spokarr/overview', json(() => ({
   ],
 })));
 app.post('/api/spokarr/requests/:id/:decision', json(() => ({ ok: true })));
+
+const shokoEp = (n: number, series: string, title: string, number: number, airDate: string, type = 'Episode') => ({ key: `e${n}-${number}-${type}`, seriesId: n, series, title, number, type, airDate });
+app.get('/api/shoko/overview', json(() => ({
+  canManage: true,
+  stats: { series: 214, groups: 171, files: 6342, size: 4.1e12, watchedHours: 1873, missingEpisodes: 96, missingCollecting: 14, unrecognised: 3, missingLinks: 7, multipleFiles: 22, duplicates: 4 },
+  queue: { waiting: 2, blocked: 0, total: 2, running: ['Getting AniDB file info'] },
+  recent: [
+    shokoEp(1, 'Starfall Academy', 'The Seventh Bell', 7, '2026-12-06'),
+    shokoEp(1, 'Starfall Academy', 'Lanterns at Dusk', 6, '2026-11-29'),
+    shokoEp(2, 'Iron Garden', 'Rootbound', 12, '2026-12-05'),
+    shokoEp(3, 'Paper Moon Courier', 'Special Delivery', 1, '2026-12-01', 'Special'),
+    shokoEp(4, 'Tidewater Saga', 'What the River Kept', 24, '2026-11-30'),
+  ],
+  missing: {
+    total: 3,
+    items: [
+      { id: 2, anidbId: 90001, title: 'Iron Garden', count: 4 },
+      { id: 4, anidbId: 90002, title: 'Tidewater Saga', count: 2 },
+      { id: 5, anidbId: 90003, title: 'Kitsune Street Diaries', count: 1 },
+    ],
+  },
+  unrecognised: {
+    total: 3,
+    items: [
+      { id: 501, name: '[Group] Starfall Academy - 08 [1080p].mkv', path: 'Anime/Starfall Academy/[Group] Starfall Academy - 08 [1080p].mkv', size: 1.4e9, at: iso(2 * HOUR) },
+      { id: 502, name: 'Iron Garden OVA.mkv', path: 'Anime/Iron Garden/Iron Garden OVA.mkv', size: 9.2e8, at: iso(30 * HOUR) },
+      { id: 503, name: 'tidewater_ncop.mp4', path: 'Downloads/tidewater_ncop.mp4', size: 1.1e8, at: iso(80 * HOUR) },
+    ],
+  },
+})));
+app.get('/api/shoko/series/search', json(() => [
+  { id: 1, anidbId: 90004, title: 'Starfall Academy', local: 7, total: 12 },
+  { id: 2, anidbId: 90001, title: 'Iron Garden', local: 8, total: 12 },
+]));
+app.get('/api/shoko/series/:id/episodes', json(() => Array.from({ length: 12 }, (_, i) => ({ id: 1000 + i, type: 'Episode', number: i + 1, title: `Episode ${i + 1}`, hasFile: i < 7 }))));
+app.post('/api/shoko/files/:id/rescan', json(() => ({ ok: true })));
+app.post('/api/shoko/files/:id/link', json(() => ({ ok: true })));
+app.post('/api/shoko/import', json(() => ({ ok: true })));
 app.get('/api/autobrr/overview', json(() => ({
   kind: 'autobrr',
   stats: { total: 48210, filtered: 912, rejected: 47298, approved: 701, pushRejected: 198, errors: 13 },

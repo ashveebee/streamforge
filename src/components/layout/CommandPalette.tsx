@@ -61,7 +61,7 @@ function usePages(): PageCmd[] {
       for (const [path, keywords] of [
         ['library', 'sonarr radarr lidarr readarr whisparr prowlarr autobrr indexers irc arr instances'],
         ['requests', 'requests seerr overseerr jellyseerr tmdb discover approve quota'],
-        ['metadata', 'metadata bazarr subtitles kometa collections overlays'],
+        ['metadata', 'metadata bazarr subtitles kometa collections overlays shoko anime anidb'],
         ['storage', 'storage infinidisk drives disks'],
         ['apps', 'tdarr unmanic transcode audiobookshelf spokarr audiobooks audible podcasts'],
       ] as const)

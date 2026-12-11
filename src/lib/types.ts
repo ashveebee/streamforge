@@ -2,7 +2,7 @@ import type { ArtworkRef } from './api';
 
 /* Client-side view of the StreamForge API. Mirrors server/ responses. */
 
-export type ServiceId = 'jellyfin' | 'sonarr' | 'radarr' | 'prowlarr' | 'seerr' | 'infinidisk' | 'bazarr' | 'lidarr' | 'readarr' | 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'autobrr' | 'spokarr';
+export type ServiceId = 'jellyfin' | 'sonarr' | 'radarr' | 'prowlarr' | 'seerr' | 'infinidisk' | 'bazarr' | 'lidarr' | 'readarr' | 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'autobrr' | 'spokarr' | 'shoko';
 export type ServiceStatus = 'healthy' | 'degraded' | 'offline' | 'unconfigured';
 
 export interface User {
@@ -455,7 +455,7 @@ export interface ServiceSettingsView {
   publicUrl: string;
   apiKeySet: boolean;
   apiKeyHint?: string;
-  /** Spokarr only: the account it signs in with (the API key field holds its password). */
+  /** Spokarr and Shoko only: the account they sign in with (the API key field holds its password). */
   username?: string;
   /** Infinidisk only. */
   authHeader?: string;
@@ -535,7 +535,7 @@ export interface ServiceSettingsInput {
   publicUrl?: string;
   /** Omit to keep the saved key; empty string removes it. */
   apiKey?: string;
-  /** Spokarr only. */
+  /** Spokarr and Shoko only. */
   username?: string;
   authHeader?: string;
   statusPath?: string;

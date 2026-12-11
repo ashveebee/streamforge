@@ -30,6 +30,7 @@ const AudiobookshelfPage = lazyPage(() => import('@/pages/Apps').then((m) => ({ 
 const SpokarrPage = lazyPage(() => import('@/pages/Apps').then((m) => ({ default: m.SpokarrPage })));
 const AutobrrPage = lazyPage(() => import('@/pages/Apps').then((m) => ({ default: m.AutobrrPage })));
 const Bazarr = lazyPage(() => import('@/pages/Bazarr'));
+const Shoko = lazyPage(() => import('@/pages/Shoko'));
 const Lidarr = lazyPage(() => import('@/pages/Music').then((m) => ({ default: m.LidarrPage })));
 const Readarr = lazyPage(() => import('@/pages/Music').then((m) => ({ default: m.ReadarrPage })));
 const Infinidisk = lazyPage(() => import('@/pages/Infinidisk'));
@@ -199,6 +200,7 @@ const router = createBrowserRouter([
       { path: '/requests', element: page(<Seerr />, 'seerr') },
       { path: '/infinidisk', element: page(<Infinidisk />, 'infinidisk') },
       { path: '/bazarr', element: page(<Bazarr />, 'bazarr') },
+      { path: '/shoko', element: page(<Shoko />, 'shoko') },
       { path: '/lidarr', element: page(<Lidarr />, 'lidarr') },
       { path: '/readarr', element: page(<Readarr />, 'readarr') },
       { path: '/whisparr', element: page(<WhisparrPage />, 'whisparr') },

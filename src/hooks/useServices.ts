@@ -215,3 +215,77 @@ export function useSendDigest() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: () => api<DigestSettings>('/digest/send', { method: 'POST' }), onSuccess: (d) => qc.setQueryData(['digest', 'settings'], d) });
 }
+
+/* ---------------------------------- Shoko ---------------------------------- */
+
+export interface ShokoOverview {
+  canManage: boolean;
+  stats: {
+    series: number;
+    groups: number;
+    files: number;
+    size: number;
+    watchedHours: number;
+    missingEpisodes: number;
+    missingCollecting: number;
+    unrecognised: number;
+    missingLinks: number;
+    multipleFiles: number;
+    duplicates: number;
+  };
+  queue?: { waiting: number; blocked: number; total: number; running: string[] };
+  recent: { key: string; seriesId?: number; series: string; title: string; number?: number; type?: string; airDate?: string }[];
+  missing: { total: number; items: { id: number; anidbId?: number; title: string; count: number }[] };
+  unrecognised: { total: number; items: { id: number; name: string; path: string; size: number; at?: string }[] };
+}
+export interface ShokoSeriesHit {
+  id: number;
+  anidbId?: number;
+  title: string;
+  local: number;
+  total: number;
+}
+export interface ShokoEpisodeOption {
+  id: number;
+  /** AniDB's episode type: Episode, Special, Credits, Trailer, Parody, Other… */
+  type: string;
+  number?: number;
+  title: string;
+  hasFile: boolean;
+}
+
+export const useShoko = () => {
+  const on = useConfigured('shoko');
+  return useQuery({ queryKey: ['shoko'], queryFn: ({ signal }) => api<ShokoOverview>('/shoko/overview', { signal }), refetchInterval: 30_000, enabled: on });
+};
+
+export const useShokoSeriesSearch = (q: string) =>
+  useQuery({
+    queryKey: ['shoko', 'search', q],
+    queryFn: ({ signal }) => api<ShokoSeriesHit[]>(`/shoko/series/search?q=${encodeURIComponent(q)}`, { signal }),
+    enabled: q.trim().length >= 2,
+    staleTime: 60_000,
+  });
+
+export const useShokoEpisodes = (seriesId?: number) =>
+  useQuery({
+    queryKey: ['shoko', 'episodes', seriesId],
+    queryFn: ({ signal }) => api<ShokoEpisodeOption[]>(`/shoko/series/${seriesId}/episodes`, { signal }),
+    enabled: !!seriesId,
+    staleTime: 60_000,
+  });
+
+/** Rescans or links an unrecognised file, or runs Shoko's import. */
+export function useShokoAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (a: { kind: 'rescan'; fileId: number } | { kind: 'link'; fileId: number; episodeIds: number[] } | { kind: 'import' }) =>
+      a.kind === 'import'
+        ? api<{ ok: boolean }>('/shoko/import', { method: 'POST' })
+        : a.kind === 'rescan'
+          ? api<{ ok: boolean }>(`/shoko/files/${a.fileId}/rescan`, { method: 'POST' })
+          : api<{ ok: boolean }>(`/shoko/files/${a.fileId}/link`, { method: 'POST', body: { episodeIds: a.episodeIds } }),
+    // Shoko links and rescans in its queue, so look again shortly after.
+    onSuccess: () => setTimeout(() => void qc.invalidateQueries({ queryKey: ['shoko'], exact: true }), 5000),
+  });
+}

@@ -265,7 +265,7 @@ const de: Core = {
       media: { label: 'Medienserver', description: 'Der Server, den diese Installation überwacht und mit dem sich alle anmelden.' },
       library: { label: 'Bibliotheks-Apps', description: 'Sonarr, Radarr, Lidarr, Readarr und Prowlarr: Suchen, Herunterladen und Ordnen deiner Bibliothek.' },
       requests: { label: 'Anfragen', description: 'Wie Leute neue Filme und Serien anfragen: StreamForges eigene Anfragen, Seerr, Entdecken und die Anfragen-API für Apps.' },
-      metadata: { label: 'Metadaten', description: 'Untertitel von Bazarr sowie Kometas Sammlungen, Overlays und Playlists.' },
+      metadata: { label: 'Metadaten', description: 'Untertitel von Bazarr, Anime von Shoko sowie Kometas Sammlungen, Overlays und Playlists.' },
       storage: { label: 'Speicher', description: 'Zustand und Kapazität der Laufwerke.' },
       apps: { label: 'Weitere Apps', description: 'Tdarr und Unmanic zum Transkodieren, Audiobookshelf für Hörbücher und Podcasts, und Spokarr für Hörbuch-Anfragen.' },
       downloads: {
@@ -283,7 +283,7 @@ const de: Core = {
       library: { title: 'Bibliotheksverwaltung', description: 'Serien, Filme, Musik und Bücher finden, herunterladen und organisieren.' },
       indexers: { title: 'Indexer und Downloads', description: 'Wo Releases gefunden werden, und die Clients, die sie herunterladen.' },
       requests: { title: 'Anfragen', description: 'Lass andere neue Filme und Serien anfragen.' },
-      metadata: { title: 'Metadaten und Untertitel', description: 'Untertitel, Sammlungen, Overlays und Playlists.' },
+      metadata: { title: 'Metadaten und Untertitel', description: 'Untertitel, Anime, Sammlungen, Overlays und Playlists.' },
       storage: { title: 'Speicher', description: 'Zustand und Kapazität der Laufwerke.' },
       apps: { title: 'Weitere Apps', description: 'Tdarr und Unmanic zum Transkodieren, Audiobookshelf für Hörbücher und Podcasts, und Spokarr für Hörbuch-Anfragen.' },
     },
