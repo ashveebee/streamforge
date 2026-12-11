@@ -6,6 +6,7 @@ import { allLibraryItems, canWatchInBackground, mainEmby, mainExtra, mainNowPlay
 import { titleLinks } from './history.js';
 import { mediaServers } from './mediaServers.js';
 import * as plex from './plex.js';
+import { plexHistoryPlays } from './plexUsers.js';
 import * as silo from './silo.js';
 
 /*
@@ -179,10 +180,7 @@ async function fromActivity(ctx: JfCtx, since: number): Promise<Play[]> {
   const si = mainSilo();
   if (p) {
     sources.push(
-      Promise.all([plex.playsSince(p, since), plex.ownerAccountId(p).catch(() => null)]).then(([xs, owner]) =>
-        // Plex's history calls the owner account 1; recorded plays use their plex.tv id.
-        xs.map((x) => ({ server: p.id, user: x.user, userId: owner && x.userId === '1' ? owner : x.userId, title: x.title, group: x.group, at: x.at })),
-      ),
+      plexHistoryPlays(p, since).then((xs) => xs.map((x) => ({ server: p.id, user: x.user, userId: x.userId, title: x.title, group: x.group, at: x.at }))),
     );
   }
   // Silo's history has watch time and how each play was delivered, like StreamForge's own recorder.

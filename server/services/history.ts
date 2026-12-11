@@ -2,9 +2,9 @@ import { cache } from '../lib/cache.js';
 import { db } from '../lib/db.js';
 import { jf, remotePlaybackEntries, serverToken, type JfCtx, type JfServerTarget } from './jellyfin.js';
 import { allLibraryItems, mainEmby, mainExtra, mainPlex, mainSilo, type LibraryEntry, type LibraryServer } from './mainServer.js';
-import * as plex from './plex.js';
 import * as silo from './silo.js';
 import { parsePlaybackName, splitSeries } from './playStats.js';
+import { plexHistoryPlays } from './plexUsers.js';
 
 /*
  * Watch history for every user, for admins.
@@ -137,7 +137,7 @@ async function jellyfinHistory(ctx: JfCtx) {
 
 /** A Plex server's own watch history. */
 async function plexHistory(srv: JfServerTarget, since: number) {
-  const plays = await plex.playsSince(srv, since).catch(() => []);
+  const plays = await plexHistoryPlays(srv, since).catch(() => []);
   return plays.map((x, n): HistoryRow => {
     const ep = x.group !== x.title ? x.title.slice(x.group.length).replace(/^\s*-\s*/, '').replace(/\s-\s/, ' · ') : undefined;
     return { id: `plex:${srv.id}:${x.userId ?? x.user}:${x.at}:${n}`, user: x.user, at: new Date(x.at).toISOString(), title: x.group, subtitle: ep || undefined, type: ep ? 'episode' : 'movie', serverId: srv.id, source: 'server' };
