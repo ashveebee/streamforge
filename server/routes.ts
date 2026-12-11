@@ -62,6 +62,7 @@ import { infinidiskOverview } from './services/infinidisk.js';
 import { apiTokenBlocker, createToken, removeToken, removeTokensOf, TokenError, tokensOf } from './services/tokens.js';
 import { canSeeAll } from './services/calendar.js';
 import { bazarrOverview, bazarrSearch } from './services/bazarr.js';
+import { shokoLinkFile, shokoOverview, shokoRescanFile, shokoRunImport, shokoSearchSeries, shokoSeriesEpisodes } from './services/shoko.js';
 import { musicMissing, musicOverview, musicQueueRemove, musicSearch, type BookOrMusic } from './services/music.js';
 
 export const api = Router();
@@ -612,6 +613,53 @@ api.post(
     if (!b.success) throw new HttpError(400, b.error.issues[0]?.message ?? 'Invalid request');
     audit(req, `[bazarr] subtitle search: ${b.data.all ? `all missing ${b.data.all}` : b.data.seriesId ? `series ${b.data.seriesId}` : `movie ${b.data.movieId}`}`);
     return bazarrSearch(b.data);
+  }),
+);
+
+/* ----------------------------------- shoko ---------------------------------- */
+
+const shokoId = (v: unknown) => {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1 || n > 2 ** 31 - 1) throw new HttpError(400, 'Invalid id');
+  return n;
+};
+api.get('/shoko/overview', handle('shoko', () => shokoOverview()));
+api.get(
+  '/shoko/series/search',
+  requireAdmin,
+  handle('shoko', (req) => {
+    const q = String(req.query.q ?? '').trim();
+    if (!q || q.length > 200) throw new HttpError(400, 'Enter a title to search for');
+    return shokoSearchSeries(q);
+  }),
+);
+api.get('/shoko/series/:id/episodes', requireAdmin, handle('shoko', (req) => shokoSeriesEpisodes(shokoId(req.params.id))));
+api.post(
+  '/shoko/files/:id/rescan',
+  requireAdmin,
+  handle('shoko', async (req) => {
+    const id = shokoId(req.params.id);
+    audit(req, `[shoko] rescan file ${id}`);
+    return shokoRescanFile(id);
+  }),
+);
+api.post(
+  '/shoko/files/:id/link',
+  requireAdmin,
+  handle('shoko', async (req) => {
+    const id = shokoId(req.params.id);
+    const b = z.object({ episodeIds: z.array(z.number().int().positive()).min(1).max(50) }).strict().safeParse(req.body ?? {});
+    if (!b.success) throw new HttpError(400, 'Pick at least one episode');
+    audit(req, `[shoko] link file ${id} to episode${b.data.episodeIds.length === 1 ? '' : 's'} ${b.data.episodeIds.join(', ')}`);
+    return shokoLinkFile(id, b.data.episodeIds);
+  }),
+);
+api.post(
+  '/shoko/import',
+  requireAdmin,
+  handle('shoko', async (req) => {
+    audit(req, '[shoko] run import');
+    return shokoRunImport();
   }),
 );
 

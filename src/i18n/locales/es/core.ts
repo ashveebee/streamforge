@@ -265,7 +265,7 @@ const es: Core = {
       media: { label: 'Servidor multimedia', description: 'El servidor que vigila esta instalación y con el que todos inician sesión.' },
       library: { label: 'Apps de biblioteca', description: 'Sonarr, Radarr, Lidarr, Readarr y Prowlarr: buscar, descargar y organizar tu biblioteca.' },
       requests: { label: 'Solicitudes', description: 'Cómo se piden películas y series nuevas: las solicitudes propias de StreamForge, Seerr, Descubrir y la API de solicitudes para apps.' },
-      metadata: { label: 'Metadatos', description: 'Subtítulos de Bazarr y las colecciones, superposiciones y listas de Kometa.' },
+      metadata: { label: 'Metadatos', description: 'Subtítulos de Bazarr, anime de Shoko y las colecciones, superposiciones y listas de Kometa.' },
       storage: { label: 'Almacenamiento', description: 'Estado y capacidad de los discos.' },
       apps: { label: 'Más apps', description: 'Tdarr y Unmanic para transcodificar, Audiobookshelf para audiolibros y pódcasts, y Spokarr para solicitudes de audiolibros.' },
       downloads: {
@@ -283,7 +283,7 @@ const es: Core = {
       library: { title: 'Gestores de biblioteca', description: 'Encuentra, descarga y organiza series, películas, música y libros.' },
       indexers: { title: 'Indexadores y descargas', description: 'Dónde se encuentran las publicaciones y los clientes que las descargan.' },
       requests: { title: 'Solicitudes', description: 'Permite que las personas pidan nuevas películas y series.' },
-      metadata: { title: 'Metadatos y subtítulos', description: 'Subtítulos, colecciones, superposiciones y listas de reproducción.' },
+      metadata: { title: 'Metadatos y subtítulos', description: 'Subtítulos, anime, colecciones, superposiciones y listas de reproducción.' },
       storage: { title: 'Almacenamiento', description: 'Estado y capacidad de los discos.' },
       apps: { title: 'Más apps', description: 'Tdarr y Unmanic para transcodificar, Audiobookshelf para audiolibros y pódcasts, y Spokarr para solicitudes de audiolibros.' },
     },

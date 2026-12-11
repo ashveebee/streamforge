@@ -18,6 +18,7 @@ const ui: Messages['ui'] = {
     audiobookshelf: 'Hörbücher',
     autobrr: 'IRC-Releases',
     spokarr: 'Hörbuch-Anfragen',
+    shoko: 'Anime-Bibliothek',
   },
   method: { directPlay: 'Direkte Wiedergabe', directStream: 'Direkter Stream', transcode: 'Transkodierung' },
   kind: {

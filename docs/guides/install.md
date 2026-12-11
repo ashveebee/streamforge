@@ -149,6 +149,7 @@ you don't use and they disappear from the sidebar.
 | --- | --- |
 | Sonarr, Radarr, Lidarr, Readarr, Whisparr, Prowlarr | Settings → General → Security → API Key |
 | Bazarr | Settings → General → Security → API Key |
+| Shoko | The address, usually port 8111. Shoko has no API key to paste, so enter a Shoko username and its password (the built-in "Default" user often has none). StreamForge signs in as the device "StreamForge". Use an admin so you can rescan and link unrecognised files. Under **Settings → Metadata**, next to Bazarr. |
 | Seerr (Overseerr / Jellyseerr) | Settings → General → API Key |
 | qBittorrent | Your web UI username and password, or an API key on qBittorrent 5.2+ (**Settings → Download clients**). If qBittorrent's authentication bypass covers StreamForge's address, you can leave all three blank. |
 | Transmission, NZBGet | Your web UI username and password (**Settings → Download clients**) |

@@ -77,6 +77,10 @@ const schema = z.object({
   SPOKARR_PUBLIC_URL: optionalUrl,
   SPOKARR_USERNAME: optionalString,
   SPOKARR_PASSWORD: optionalString,
+  SHOKO_URL: optionalUrl,
+  SHOKO_PUBLIC_URL: optionalUrl,
+  SHOKO_USERNAME: optionalString,
+  SHOKO_PASSWORD: optionalString,
 
   INFINIDISK_URL: optionalUrl,
   INFINIDISK_PUBLIC_URL: optionalUrl,
@@ -148,6 +152,8 @@ export const config = {
     autobrr: { url: env.AUTOBRR_URL, publicUrl: env.AUTOBRR_PUBLIC_URL, apiKey: env.AUTOBRR_API_KEY },
     // Spokarr has no API key: it signs in with an account, and the password sits where a key would.
     spokarr: { url: env.SPOKARR_URL, publicUrl: env.SPOKARR_PUBLIC_URL, username: env.SPOKARR_USERNAME, apiKey: env.SPOKARR_PASSWORD },
+    // Shoko signs in with a Shoko user too; the password (often blank for "Default") sits where a key would.
+    shoko: { url: env.SHOKO_URL, publicUrl: env.SHOKO_PUBLIC_URL, username: env.SHOKO_USERNAME, apiKey: env.SHOKO_PASSWORD },
     infinidisk: {
       url: env.INFINIDISK_URL,
       publicUrl: env.INFINIDISK_PUBLIC_URL,

@@ -22,6 +22,7 @@ export default {
     audiobookshelf: 'Audiobooks',
     autobrr: 'IRC releases',
     spokarr: 'Audiobook requests',
+    shoko: 'Anime library',
   },
   method: {
     directPlay: 'Direct Play',

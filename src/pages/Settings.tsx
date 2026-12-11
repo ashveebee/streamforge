@@ -86,6 +86,7 @@ const HELP: Record<ServiceId, { placeholder: string; keyHelp: MessageKey; keyOpt
   audiobookshelf: { placeholder: 'https://audiobookshelf.example.com', keyHelp: 'ext.apps.keyHelp.audiobookshelf' },
   autobrr: { placeholder: 'https://autobrr.example.com', keyHelp: 'ext.apps.keyHelp.autobrr' },
   spokarr: { placeholder: 'http://spokarr.local:5057', keyHelp: 'ext.apps.spokarr.passwordHelp' },
+  shoko: { placeholder: 'http://shoko.local:8111', keyHelp: 'svc.shoko.passwordHelp', keyOptional: true },
 };
 
 /* -------------------------------- inputs -------------------------------- */
@@ -184,7 +185,7 @@ function toInput(id: ServiceId, f: FormState): ServiceSettingsInput {
   const input: ServiceSettingsInput = { url: f.url.trim(), publicUrl: f.publicUrl.trim() };
   if (f.apiKey.trim()) input.apiKey = f.apiKey.trim();
   else if (f.clearKey) input.apiKey = '';
-  if (id === 'spokarr') input.username = f.username.trim();
+  if (id === 'spokarr' || id === 'shoko') input.username = f.username.trim();
   if (id === 'infinidisk') {
     input.authHeader = f.authHeader.trim();
     input.statusPath = f.statusPath.trim();
@@ -245,8 +246,8 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
     if (r?.signedOut) await logout();
   }
 
-  // Spokarr signs in with an account, so its key field holds a password.
-  const isPassword = s.id === 'spokarr';
+  // Spokarr and Shoko sign in with an account, so their key field holds a password.
+  const isPassword = s.id === 'spokarr' || s.id === 'shoko';
   const keyPlaceholder = form.clearKey
     ? isPassword
       ? t('ext.apps.spokarr.passwordRemoved')
@@ -254,7 +255,7 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
     : s.apiKeySet
       ? t('settings.service.keySaved', { hint: s.apiKeyHint ?? '••••' })
       : help.keyOptional
-        ? t('common.optional')
+        ? t(isPassword ? 'svc.shoko.noPassword' : 'common.optional')
         : isPassword
           ? t('ext.apps.spokarr.enterPassword')
           : t('settings.service.pasteKey');
@@ -355,7 +356,7 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
             </Field>
 
             {isPassword && (
-              <Field label={t('ext.apps.spokarr.username')} htmlFor={`${s.id}-username`} error={fieldError('username')} help={t('ext.apps.spokarr.usernameHelp')}>
+              <Field label={t('ext.apps.spokarr.username')} htmlFor={`${s.id}-username`} error={fieldError('username')} help={t(s.id === 'shoko' ? 'svc.shoko.usernameHelp' : 'ext.apps.spokarr.usernameHelp')}>
                 <input
                   id={`${s.id}-username`}
                   className={inputCls}
@@ -368,7 +369,7 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
               </Field>
             )}
 
-            <Field label={isPassword ? t('ext.apps.spokarr.password') : help.keyOptional ? t('settings.service.apiKeyOptional') : t('settings.service.apiKey')} htmlFor={`${s.id}-key`} error={fieldError('apiKey')} help={t(help.keyHelp)}>
+            <Field label={isPassword ? t(help.keyOptional ? 'svc.shoko.password' : 'ext.apps.spokarr.password') : help.keyOptional ? t('settings.service.apiKeyOptional') : t('settings.service.apiKey')} htmlFor={`${s.id}-key`} error={fieldError('apiKey')} help={t(help.keyHelp)}>
               <div className="relative">
                 <KeyRound className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink-4" />
                 <input
@@ -515,7 +516,7 @@ const GROUPS = [
   { id: 'library', services: ['sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr'] },
   { id: 'indexers', services: ['prowlarr', 'autobrr'] },
   { id: 'requests', services: ['seerr'] },
-  { id: 'metadata', services: ['bazarr'] },
+  { id: 'metadata', services: ['bazarr', 'shoko'] },
   { id: 'storage', services: ['infinidisk'] },
   { id: 'apps', services: ['tdarr', 'unmanic', 'audiobookshelf', 'spokarr'] },
 ] as const satisfies readonly { id: string; services: readonly ServiceId[] }[];

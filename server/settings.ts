@@ -12,7 +12,7 @@ import type { ServiceId } from './services/types.js';
  * Changes apply immediately — clients are rebuilt on the next call.
  */
 
-export const SERVICE_IDS: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr'];
+export const SERVICE_IDS: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr', 'shoko'];
 
 export const SERVICE_NAMES: Record<ServiceId, string> = {
   jellyfin: 'Jellyfin',
@@ -30,6 +30,7 @@ export const SERVICE_NAMES: Record<ServiceId, string> = {
   audiobookshelf: 'Audiobookshelf',
   autobrr: 'autobrr',
   spokarr: 'Spokarr',
+  shoko: 'Shoko',
 };
 
 export interface ServiceSettings {
@@ -37,7 +38,7 @@ export interface ServiceSettings {
   /** The address people open in their browser, when it differs from `url`. */
   publicUrl?: string;
   apiKey?: string;
-  /** Spokarr only: it has no API key, so it signs in with an account; `apiKey` holds the password. */
+  /** Spokarr and Shoko only: they sign in with an account; `apiKey` holds the password. */
   username?: string;
   /** Infinidisk only. */
   authHeader?: string;
@@ -67,6 +68,7 @@ const CACHE_PREFIX: Record<ServiceId, string> = {
   audiobookshelf: 'audiobookshelf:',
   autobrr: 'autobrr:',
   spokarr: 'spokarr:',
+  shoko: 'shoko:',
 };
 
 interface Row {
@@ -130,6 +132,9 @@ export function isComplete(id: ServiceId, s: ServiceSettings) {
       return !!s.url;
     case 'spokarr':
       return !!(s.url && s.username && s.apiKey);
+    // Shoko's default user often has no password.
+    case 'shoko':
+      return !!(s.url && s.username);
     default:
       return !!(s.url && s.apiKey);
   }
@@ -315,9 +320,9 @@ export function describe(id: ServiceId) {
     url: s.url ?? '',
     publicUrl: s.publicUrl ?? '',
     apiKeySet: !!s.apiKey,
-    // Spokarr's "key" is an account password: show no part of it.
-    apiKeyHint: id === 'spokarr' ? (s.apiKey ? '••••' : undefined) : keyHint(s.apiKey),
-    ...(id === 'spokarr' ? { username: s.username ?? '' } : {}),
+    // Spokarr's and Shoko's "key" is an account password: show no part of it.
+    apiKeyHint: id === 'spokarr' || id === 'shoko' ? (s.apiKey ? '••••' : undefined) : keyHint(s.apiKey),
+    ...(id === 'spokarr' || id === 'shoko' ? { username: s.username ?? '' } : {}),
     ...(id === 'infinidisk'
       ? {
           authHeader: s.authHeader ?? INFINIDISK_DEFAULTS.authHeader,

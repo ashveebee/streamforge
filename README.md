@@ -15,7 +15,7 @@
 </div>
 
 A modern control centre for a **Jellyfin, Plex, Emby or Silo** media server and the
-services around it: **Sonarr, Radarr, Lidarr, Readarr, Whisparr, Bazarr, Prowlarr, Seerr,
+services around it: **Sonarr, Radarr, Lidarr, Readarr, Whisparr, Bazarr, Shoko, Prowlarr, Seerr,
 autobrr, Tdarr, Unmanic, Audiobookshelf, Spokarr, Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
 rTorrent, Deluge, SABnzbd, NZBGet). Each install watches one media server, chosen on first run; then
 StreamForge finds your apps on the network so you only paste their keys.
@@ -152,6 +152,10 @@ server.
     buttons.
   - *Bazarr:* episodes and movies missing subtitles, with per-title and bulk
     searches, plus recent subtitle activity.
+  - *Shoko:* your anime library: series and file counts, recently added
+    episodes, series missing episodes, and files AniDB didn't recognise.
+    Admins can rescan an unrecognised file, link it to the right episodes by
+    hand, or run Shoko's import.
   - *Whisparr:* library counts, what's missing and the download queue.
   - *Tdarr and Unmanic:* what each worker is transcoding right now, with
     progress, plus the queue, errors and (Tdarr) space saved.
@@ -587,6 +591,7 @@ immediately; no restart is needed. Skip any service you don't run.
 | Unmanic | Only when it's behind authentication |
 | Audiobookshelf | Settings → API Keys (an admin key also shows who's listening) |
 | autobrr | Settings → API keys |
+| Shoko | No API key: the username and password of a Shoko user (the built-in "Default" user often has no password; use an admin to rescan and link files) |
 | Spokarr | No API key: the username and password of an Audiobookshelf account that can sign in to Spokarr (an admin sees and approves every request) |
 | qBittorrent | Your web UI username and password, or an API key on qBittorrent 5.2+ (Settings → Download clients) |
 | Transmission / NZBGet | Your web UI username and password (Settings → Download clients) |

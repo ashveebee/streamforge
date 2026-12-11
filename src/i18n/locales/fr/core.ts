@@ -265,7 +265,7 @@ const fr: Core = {
       media: { label: 'Serveur multimédia', description: 'Le serveur que cette installation surveille et avec lequel chacun se connecte.' },
       library: { label: 'Apps de bibliothèque', description: 'Sonarr, Radarr, Lidarr, Readarr et Prowlarr : trouver, télécharger et organiser votre bibliothèque.' },
       requests: { label: 'Demandes', description: 'Comment demander de nouveaux films et séries : les demandes de StreamForge, Seerr, Découvrir et l’API de demandes pour les apps.' },
-      metadata: { label: 'Métadonnées', description: 'Les sous-titres de Bazarr, et les collections, overlays et playlists de Kometa.' },
+      metadata: { label: 'Métadonnées', description: 'Les sous-titres de Bazarr, les anime de Shoko, et les collections, overlays et playlists de Kometa.' },
       storage: { label: 'Stockage', description: 'Santé et capacité des disques.' },
       apps: { label: 'Autres apps', description: 'Tdarr et Unmanic pour le transcodage, Audiobookshelf pour les livres audio et les podcasts, et Spokarr pour les demandes de livres audio.' },
       downloads: {
@@ -283,7 +283,7 @@ const fr: Core = {
       library: { title: 'Gestionnaires de bibliothèque', description: 'Trouver, télécharger et organiser séries, films, musique et livres.' },
       indexers: { title: 'Indexeurs et téléchargements', description: 'Où trouver les sorties, et les clients qui les téléchargent.' },
       requests: { title: 'Demandes', description: 'Permettre de demander de nouveaux films et séries.' },
-      metadata: { title: 'Métadonnées et sous-titres', description: 'Sous-titres, collections, superpositions et listes de lecture.' },
+      metadata: { title: 'Métadonnées et sous-titres', description: 'Sous-titres, anime, collections, superpositions et listes de lecture.' },
       storage: { title: 'Stockage', description: 'État et capacité des disques.' },
       apps: { title: 'Autres apps', description: 'Tdarr et Unmanic pour le transcodage, Audiobookshelf pour les livres audio et les podcasts, et Spokarr pour les demandes de livres audio.' },
     },

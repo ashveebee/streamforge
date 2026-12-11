@@ -18,7 +18,7 @@ save('tdarr', { url: 'http://tdarr:8265' });
 const { isEnabled, newUnconfiguredServices, SERVICE_IDS, setEnabled } = await import('../server/settings.js');
 
 test('an upgrade switches off only the new apps that aren’t set up', () => {
-  for (const id of ['whisparr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr'] as const) assert.equal(isEnabled(id), false, id);
+  for (const id of ['whisparr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr', 'shoko'] as const) assert.equal(isEnabled(id), false, id);
   // Set up already, or there before: left alone, even when not configured (Radarr).
   for (const id of ['jellyfin', 'sonarr', 'radarr', 'tdarr'] as const) assert.equal(isEnabled(id), true, id);
   assert.deepEqual(new Set(readPref<string[]>('knownServices', [])), new Set(SERVICE_IDS));
