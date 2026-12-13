@@ -33,12 +33,14 @@ describe('download clients with self-signed HTTPS certificates', () => {
     server = https.createServer({ key: KEY, cert: CERT }, (req, res) => {
       req.resume();
       req.on('end', () => {
+        if (req.url === '/moved') return res.writeHead(307, { Location: '/RPC2' }).end();
+        if (req.url === '/away') return res.writeHead(302, { Location: 'https://example.invalid/RPC2' }).end();
         res.setHeader('Content-Type', 'text/xml');
         res.end(VERSION_REPLY);
       });
     });
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-    base = `https://localhost:${(server.address() as AddressInfo).port}`;
+    base = `https://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
   after(() => new Promise<void>((r) => server.close(() => r())));
 
@@ -62,5 +64,13 @@ describe('download clients with self-signed HTTPS certificates', () => {
   test('skipping verification for one client leaves the others checked', async () => {
     await rtorrent(client(true)).version();
     await assert.rejects(rtorrent(client(false)).version(), /TLS error/);
+  });
+
+  test('same-origin redirects are followed, others are not', async () => {
+    const moved = await requestRaw(`${base}/moved`, { method: 'POST', rawBody: 'x', insecureTls: true });
+    assert.equal(moved.status, 200);
+    assert.match(await moved.text(), /0\.9\.8/);
+    const away = await requestRaw(`${base}/away`, { insecureTls: true });
+    assert.equal(away.status, 302);
   });
 });

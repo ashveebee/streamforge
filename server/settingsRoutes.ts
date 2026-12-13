@@ -750,7 +750,7 @@ settingsRouter.post('/clients', (req, res) => {
   if (!url) return badRequest(res, 'Enter the server address', 'url');
   if (type === 'sabnzbd' && !apiKey) return badRequest(res, 'Enter the API key', 'apiKey');
   const c = addClient({ type, name, url, username: username || undefined, password: password || undefined, apiKey: apiKey || undefined, skipTlsVerify: skipTlsVerify || undefined });
-  audit(req, `[settings] download client "${name}" (${CLIENT_NAMES[type]}) added`);
+  audit(req, `[settings] download client "${name}" (${CLIENT_NAMES[type]}) added${skipTlsVerify ? ' (certificate checks off)' : ''}`);
   res.json({ client: describeClients().find((x) => x.id === c.id) });
 });
 
@@ -765,8 +765,11 @@ settingsRouter.put('/clients/:id', (req, res) => {
   if (b.url && origin(b.url) !== origin(cur.url) && !(b.password || b.apiKey) && (cur.password || cur.apiKey)) {
     return badRequest(res, 'Re-enter the password or API key when changing the server address.', cur.apiKey ? 'apiKey' : 'password');
   }
-  updateClient(id, { name: b.name, url: b.url, username: b.username, password: b.password || undefined, apiKey: b.apiKey || undefined, skipTlsVerify: b.skipTlsVerify, enabled: b.enabled });
-  audit(req, `[settings] download client "${b.name ?? cur.name}" updated`);
+  // Skipping certificate checks was agreed for one server: moving to another switches it off unless it's asked for again.
+  const skipTlsVerify = b.skipTlsVerify ?? (b.url && origin(b.url) !== origin(cur.url) ? false : undefined);
+  updateClient(id, { name: b.name, url: b.url, username: b.username, password: b.password || undefined, apiKey: b.apiKey || undefined, skipTlsVerify, enabled: b.enabled });
+  const tlsNote = skipTlsVerify !== undefined && skipTlsVerify !== !!cur.skipTlsVerify ? (skipTlsVerify ? ' (certificate checks off)' : ' (certificate checks on)') : '';
+  audit(req, `[settings] download client "${b.name ?? cur.name}" updated${tlsNote}`);
   res.json({ client: describeClients().find((x) => x.id === id) });
 });
 

@@ -73,6 +73,33 @@ function describeNetworkError(err: unknown): string {
   return String(err);
 }
 
+const MAX_REDIRECTS = 5;
+
+/**
+ * Fetch without certificate checks. Redirects are followed only within the
+ * same origin, so an unverified server can't send the request, and its
+ * headers, somewhere the admin never chose to trust.
+ */
+async function insecureFetch(url: string, init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal }): Promise<Response> {
+  let current = url;
+  let { method, body } = init;
+  for (let hop = 0; ; hop++) {
+    // undici's own fetch with its own Agent: the fetch built into Node may bundle a different undici, and mixing the two isn't supported.
+    const res = (await undiciFetch(current, { ...init, method, body, redirect: 'manual', dispatcher: insecureDispatcher() })) as unknown as Response;
+    const location = res.headers.get('location');
+    if (res.status < 300 || res.status > 399 || !location || hop >= MAX_REDIRECTS) return res;
+    const next = new URL(location, current);
+    if (next.origin !== new URL(current).origin) return res;
+    await res.body?.cancel().catch(() => undefined);
+    // As fetch does: 303, and 301/302 after a POST, become a GET without a body.
+    if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === 'POST')) {
+      method = 'GET';
+      body = undefined;
+    }
+    current = next.toString();
+  }
+}
+
 export async function requestRaw(url: string, opts: RequestOptions = {}): Promise<Response> {
   let res: Response;
   try {
@@ -85,10 +112,8 @@ export async function requestRaw(url: string, opts: RequestOptions = {}): Promis
       },
       body: opts.rawBody ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
       signal: AbortSignal.timeout(opts.timeoutMs ?? config.requestTimeoutMs),
-      redirect: 'follow' as const,
     };
-    // undici's own fetch with its own Agent: the fetch built into Node may bundle a different undici, and mixing the two isn't supported.
-    res = opts.insecureTls ? ((await undiciFetch(url, { ...init, dispatcher: insecureDispatcher() })) as unknown as Response) : await fetch(url, init);
+    res = opts.insecureTls ? await insecureFetch(url, init) : await fetch(url, init);
   } catch (err) {
     throw new UpstreamError(describeNetworkError(err), undefined, opts.service);
   }
