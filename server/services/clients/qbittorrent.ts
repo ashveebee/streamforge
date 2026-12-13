@@ -140,6 +140,7 @@ export function qbittorrent(c: ClientConfig): ClientAdapter {
     const res = await requestRaw(buildUrl(c.url, '/api/v2/auth/login'), {
       method: 'POST',
       service: 'qbittorrent',
+      insecureTls: c.skipTlsVerify,
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: origin, Origin: origin },
       rawBody: new URLSearchParams({ username: c.username ?? '', password: c.password ?? '' }).toString(),
     });
@@ -161,6 +162,7 @@ export function qbittorrent(c: ClientConfig): ClientAdapter {
     const res = await requestRaw(buildUrl(c.url, path), {
       method: form ? 'POST' : 'GET',
       service: 'qbittorrent',
+      insecureTls: c.skipTlsVerify,
       headers: {
         Referer: origin,
         Origin: origin,

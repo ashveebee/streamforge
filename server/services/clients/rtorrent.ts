@@ -130,6 +130,7 @@ export function rtorrent(c: ClientConfig): ClientAdapter {
     const res = await requestRaw(url, {
       method: 'POST',
       service: 'rtorrent',
+      insecureTls: c.skipTlsVerify,
       headers: { ...auth, 'Content-Type': 'text/xml', Accept: 'text/xml' },
       rawBody: encodeCall(method, params),
     });

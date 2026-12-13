@@ -135,6 +135,13 @@ downloads, labels and speed limits are on the Downloads page.
 To change a speed limit just for now, use the Downloads page; this page is
 for the client’s saved settings.
 
+A client reached over HTTPS with a self-signed certificate fails with “TLS
+error: self-signed certificate”. Tick **Accept self-signed certificates** under
+the client’s address (it appears once the address starts with `https://`) and
+StreamForge stops checking that client’s certificate. Only do this for a
+client on a network you trust: the connection is still encrypted, but
+StreamForge can no longer tell it’s talking to the right server.
+
 ## Media server
 
 ### Jellyfin and Emby

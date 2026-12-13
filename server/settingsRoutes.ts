@@ -700,6 +700,7 @@ const clientBody = z
     /** Omitted or empty = keep the saved one. */
     password: z.string().max(1024).optional(),
     apiKey: z.string().trim().max(1024).optional(),
+    skipTlsVerify: z.boolean().optional(),
     enabled: z.boolean().optional(),
   })
   .strict();
@@ -730,6 +731,7 @@ settingsRouter.post('/clients/test', async (req, res) => {
       username: b.username ?? saved?.username,
       password: b.password || saved?.password,
       apiKey: b.apiKey || saved?.apiKey,
+      skipTlsVerify: b.skipTlsVerify ?? saved?.skipTlsVerify,
       enabled: true,
       createdAt: '',
     }).version();
@@ -742,12 +744,12 @@ settingsRouter.post('/clients/test', async (req, res) => {
 settingsRouter.post('/clients', (req, res) => {
   const parsed = clientBody.safeParse(req.body ?? {});
   if (!parsed.success) return badRequest(res, parsed.error.issues[0]?.message ?? 'Invalid', parsed.error.issues[0]?.path.join('.'));
-  const { type, name, url, username, password, apiKey } = parsed.data;
+  const { type, name, url, username, password, apiKey, skipTlsVerify } = parsed.data;
   if (!type) return badRequest(res, 'Pick a client type', 'type');
   if (!name) return badRequest(res, 'Give the client a name', 'name');
   if (!url) return badRequest(res, 'Enter the server address', 'url');
   if (type === 'sabnzbd' && !apiKey) return badRequest(res, 'Enter the API key', 'apiKey');
-  const c = addClient({ type, name, url, username: username || undefined, password: password || undefined, apiKey: apiKey || undefined });
+  const c = addClient({ type, name, url, username: username || undefined, password: password || undefined, apiKey: apiKey || undefined, skipTlsVerify: skipTlsVerify || undefined });
   audit(req, `[settings] download client "${name}" (${CLIENT_NAMES[type]}) added`);
   res.json({ client: describeClients().find((x) => x.id === c.id) });
 });
@@ -763,7 +765,7 @@ settingsRouter.put('/clients/:id', (req, res) => {
   if (b.url && origin(b.url) !== origin(cur.url) && !(b.password || b.apiKey) && (cur.password || cur.apiKey)) {
     return badRequest(res, 'Re-enter the password or API key when changing the server address.', cur.apiKey ? 'apiKey' : 'password');
   }
-  updateClient(id, { name: b.name, url: b.url, username: b.username, password: b.password || undefined, apiKey: b.apiKey || undefined, enabled: b.enabled });
+  updateClient(id, { name: b.name, url: b.url, username: b.username, password: b.password || undefined, apiKey: b.apiKey || undefined, skipTlsVerify: b.skipTlsVerify, enabled: b.enabled });
   audit(req, `[settings] download client "${b.name ?? cur.name}" updated`);
   res.json({ client: describeClients().find((x) => x.id === id) });
 });

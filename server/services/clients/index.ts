@@ -38,7 +38,7 @@ let stored: ClientConfig[] = readPref<ClientConfig[]>(PREF, []).filter((c) => CL
 const adapters = new Map<string, { key: string; adapter: ClientAdapter }>();
 
 export function adapterFor(c: ClientConfig) {
-  const key = JSON.stringify([c.type, c.url, c.username, c.password, c.apiKey]);
+  const key = JSON.stringify([c.type, c.url, c.username, c.password, c.apiKey, !!c.skipTlsVerify]);
   const hit = adapters.get(c.id);
   if (hit?.key === key) return hit.adapter;
   const adapter = FACTORIES[c.type](c);
@@ -244,6 +244,7 @@ export function describeClients() {
     url: c.url,
     username: c.username ?? '',
     enabled: c.enabled,
+    skipTlsVerify: !!c.skipTlsVerify,
     passwordSet: !!c.password,
     apiKeySet: !!c.apiKey,
     apiKeyHint: keyHint(c.apiKey),
@@ -263,7 +264,7 @@ export function addClient(input: Omit<ClientConfig, 'id' | 'createdAt' | 'enable
   return c;
 }
 
-export function updateClient(id: string, patch: Partial<Pick<ClientConfig, 'name' | 'url' | 'username' | 'password' | 'apiKey' | 'enabled'>>) {
+export function updateClient(id: string, patch: Partial<Pick<ClientConfig, 'name' | 'url' | 'username' | 'password' | 'apiKey' | 'skipTlsVerify' | 'enabled'>>) {
   const cur = getClient(id);
   if (!cur) return undefined;
   const next = { ...cur, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) };

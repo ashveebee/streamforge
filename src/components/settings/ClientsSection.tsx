@@ -13,17 +13,17 @@ import { t } from '@/i18n';
 const PORT: Record<ClientType, string> = { qbittorrent: '8080', transmission: '9091', biglybt: '9091', rtorrent: '8080', deluge: '8112', sabnzbd: '8080', nzbget: '6789' };
 
 function ClientRow({ c, types, onDone }: { c?: ClientSettingsView; types: { id: ClientType; name: string; fields: ('username' | 'password' | 'apiKey')[] }[]; onDone?: () => void }) {
-  const blank = { type: c?.type ?? ('qbittorrent' as ClientType), name: c?.name ?? '', url: c?.url ?? '', username: c?.username ?? '', password: '', apiKey: '' };
+  const blank = { type: c?.type ?? ('qbittorrent' as ClientType), name: c?.name ?? '', url: c?.url ?? '', username: c?.username ?? '', password: '', apiKey: '', skipTlsVerify: c?.skipTlsVerify ?? false };
   const [form, setForm] = useState(blank);
   const test = useTestClient();
   const save = useSaveClient();
   const remove = useRemoveClient();
-  useEffect(() => setForm((f) => ({ ...f, name: c?.name ?? '', url: c?.url ?? '', username: c?.username ?? '' })), [c?.name, c?.url, c?.username]);
+  useEffect(() => setForm((f) => ({ ...f, name: c?.name ?? '', url: c?.url ?? '', username: c?.username ?? '', skipTlsVerify: c?.skipTlsVerify ?? false })), [c?.name, c?.url, c?.username, c?.skipTlsVerify]);
   const fields = types.find((x) => x.id === form.type)?.fields ?? [];
   const err = save.error instanceof ApiError ? save.error : undefined;
   const busy = test.isPending || save.isPending || remove.isPending;
   const dirty = (Object.keys(blank) as (keyof typeof blank)[]).some((k) => form[k] !== blank[k]);
-  const set = (k: keyof typeof form, v: string) => {
+  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
     test.reset();
     save.reset();
@@ -36,6 +36,7 @@ function ClientRow({ c, types, onDone }: { c?: ClientSettingsView; types: { id: 
     username: fields.includes('username') ? form.username.trim() : undefined,
     password: form.password || undefined,
     apiKey: form.apiKey.trim() || undefined,
+    skipTlsVerify: form.skipTlsVerify,
   });
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -46,7 +47,7 @@ function ClientRow({ c, types, onDone }: { c?: ClientSettingsView; types: { id: 
   return (
     <form onSubmit={onSubmit} noValidate className={cn('space-y-3 px-5 py-4', c && !c.enabled && 'opacity-70')}>
       <div className="grid gap-3 md:grid-cols-[150px_minmax(120px,0.7fr)_minmax(180px,1.3fr)]">
-        <Select aria-label={t('sec.clients.type')} className="h-9" value={form.type} disabled={!!c} onChange={(e) => set('type', e.target.value)}>
+        <Select aria-label={t('sec.clients.type')} className="h-9" value={form.type} disabled={!!c} onChange={(e) => set('type', e.target.value as ClientType)}>
           {types.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </Select>
         <Input className="h-9" aria-label={t('kometa.form.name')} placeholder={t('sec.clients.namePh')} value={form.name} aria-invalid={err?.field === 'name'} onChange={(e) => set('name', e.target.value)} />
@@ -61,6 +62,11 @@ function ClientRow({ c, types, onDone }: { c?: ClientSettingsView; types: { id: 
           <Input className="h-9 font-mono text-[13px]" aria-label={t('settings.service.apiKey')} type="password" autoComplete="new-password" placeholder={c?.apiKeySet ? t('sec.savedHint', { hint: c.apiKeyHint ?? '••••' }) : t(form.type === 'qbittorrent' ? 'sec.clients.keyPhQbt' : 'sec.clients.keyPh')} value={form.apiKey} aria-invalid={err?.field === 'apiKey'} onChange={(e) => set('apiKey', e.target.value)} />
         )}
       </div>
+      {(/^https:/i.test(form.url.trim()) || form.skipTlsVerify) && (
+        <label className="flex items-center gap-2 text-xs text-ink-3">
+          <input type="checkbox" className="accent-violet-500" checked={form.skipTlsVerify} onChange={(e) => set('skipTlsVerify', e.target.checked)} /> {t('sec.clients.skipTls')}
+        </label>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto min-w-0 text-xs">
           {err ? (

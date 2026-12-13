@@ -68,6 +68,7 @@ export interface ClientSettingsView {
   name: string;
   url: string;
   username: string;
+  skipTlsVerify: boolean;
   enabled: boolean;
   passwordSet: boolean;
   apiKeySet: boolean;
@@ -83,6 +84,7 @@ export interface ClientInput {
   username?: string;
   password?: string;
   apiKey?: string;
+  skipTlsVerify?: boolean;
   enabled?: boolean;
 }
 

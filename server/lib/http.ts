@@ -1,3 +1,4 @@
+import { Agent, fetch as undiciFetch } from 'undici';
 import { config } from '../config.js';
 
 export class UpstreamError extends Error {
@@ -25,7 +26,16 @@ export interface RequestOptions {
    * Retry-After delay first. Only for idempotent requests. Default 0.
    */
   retryOn429?: number;
+  /**
+   * Accept any TLS certificate (self-signed, expired, wrong host). Only for
+   * services an admin has explicitly marked as such.
+   */
+  insecureTls?: boolean;
 }
+
+/* One shared connection pool for services whose certificates aren't checked. */
+let insecureAgent: Agent | undefined;
+const insecureDispatcher = () => (insecureAgent ??= new Agent({ connect: { rejectUnauthorized: false } }));
 
 /** The longest Retry-After we wait out before giving up and passing the 429 on. */
 const MAX_RETRY_WAIT_MS = 15_000;
@@ -66,7 +76,7 @@ function describeNetworkError(err: unknown): string {
 export async function requestRaw(url: string, opts: RequestOptions = {}): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(url, {
+    const init = {
       method: opts.method ?? 'GET',
       headers: {
         Accept: 'application/json',
@@ -75,8 +85,10 @@ export async function requestRaw(url: string, opts: RequestOptions = {}): Promis
       },
       body: opts.rawBody ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
       signal: AbortSignal.timeout(opts.timeoutMs ?? config.requestTimeoutMs),
-      redirect: 'follow',
-    });
+      redirect: 'follow' as const,
+    };
+    // undici's own fetch with its own Agent: the fetch built into Node may bundle a different undici, and mixing the two isn't supported.
+    res = opts.insecureTls ? ((await undiciFetch(url, { ...init, dispatcher: insecureDispatcher() })) as unknown as Response) : await fetch(url, init);
   } catch (err) {
     throw new UpstreamError(describeNetworkError(err), undefined, opts.service);
   }

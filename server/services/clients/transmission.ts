@@ -88,6 +88,7 @@ function transmissionRpc(c: ClientConfig, opts: RpcOptions): ClientAdapter {
     const res = await requestRaw(url, {
       method: 'POST',
       service,
+      insecureTls: c.skipTlsVerify,
       headers: { ...auth, 'X-Transmission-Session-Id': session, 'Content-Type': 'application/json' },
       rawBody: JSON.stringify({ method, arguments: args }),
     });
