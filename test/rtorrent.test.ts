@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -155,6 +156,8 @@ function exec(method: string, params: XmlRpcValue[]): XmlRpcValue {
   }
 }
 
+let digest: { algorithm: string; hash: string; nonce: string } | undefined;
+let seen: string[] = [];
 let server: http.Server;
 let base: string;
 before(async () => {
@@ -163,6 +166,16 @@ before(async () => {
     req.on('data', (c) => (body += c));
     req.on('end', () => {
       if (req.url !== '/RPC2') return res.writeHead(404).end('not found');
+      if (digest) {
+        const given = req.headers.authorization ?? '';
+        seen.push(given.split(' ')[0]!);
+        const p = Object.fromEntries([...given.matchAll(/(\w+)=(?:"([^"]*)"|([^\s,]+))/g)].map((m) => [m[1], m[2] ?? m[3]]));
+        const h = (s: string) => createHash(digest!.hash).update(s).digest('hex');
+        const expected = h(`${h('alex:rt:pw')}:${digest.nonce}:${p.nc}:${p.cnonce}:auth:${h(`POST:${req.url}`)}`);
+        if (!given.startsWith('Digest ') || p.nonce !== digest.nonce || p.response !== expected) {
+          return res.writeHead(401, { 'WWW-Authenticate': `Digest realm="rt", nonce="${digest.nonce}", algorithm=${digest.algorithm}, qop="auth"` }).end();
+        }
+      }
       if (auth && req.headers.authorization !== auth) return res.writeHead(401).end();
       const { method, params } = parseCall(body);
       res.setHeader('Content-Type', 'text/xml');
@@ -180,6 +193,8 @@ after(() => new Promise<void>((r) => server.close(() => r())));
 
 beforeEach(() => {
   auth = undefined;
+  digest = undefined;
+  seen = [];
   calls = [];
   limits = { down: 0, up: 1024 * 1024 };
   torrents = [
@@ -282,6 +297,27 @@ describe('rtorrent', () => {
     assert.equal(b!.category, undefined);
     assert.equal(c!.state, 'error');
     assert.equal(c!.error, 'Storage error: [File not found]');
+  });
+
+  for (const [algorithm, hash] of [['MD5', 'md5'], ['SHA-256', 'sha256']] as const) {
+    test(`signs in with ${algorithm} digest auth when asked, then keeps using it`, async () => {
+      digest = { algorithm, hash, nonce: 'n1' };
+      const rt = client({ username: 'alex', password: 'pw' });
+      assert.equal(await rt.version(), '0.9.8');
+      assert.equal(await rt.version(), '0.9.8');
+      assert.deepEqual(seen, ['Basic', 'Digest', 'Digest']);
+      // An expired nonce is answered with the new one, without going back to basic.
+      digest.nonce = 'n2';
+      seen = [];
+      assert.equal(await rt.version(), '0.9.8');
+      assert.deepEqual(seen, ['Digest', 'Digest']);
+    });
+  }
+
+  test('explains a refused digest sign-in', async () => {
+    digest = { algorithm: 'MD5', hash: 'md5', nonce: 'n1' };
+    await assert.rejects(client({ username: 'alex', password: 'wrong' }).version(), /check the username and password/);
+    assert.deepEqual(seen, ['Basic', 'Digest']);
   });
 
   test('sends basic auth and explains a refusal', async () => {

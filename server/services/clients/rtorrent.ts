@@ -1,3 +1,4 @@
+import { digestSigner } from '../../lib/digestAuth.js';
 import { requestRaw, UpstreamError } from '../../lib/http.js';
 import { decodeResponse, encodeCall, XmlRpcFault, type XmlRpcValue } from '../../lib/xmlrpc.js';
 import type { ClientAdapter, ClientConfig, ClientItem, ItemState } from './types.js';
@@ -6,7 +7,8 @@ import type { ClientAdapter, ClientConfig, ClientItem, ItemState } from './types
  * rTorrent over XML-RPC (rTorrent 0.9.6 or later). Reached either through the
  * web server that fronts rTorrent's SCGI socket (usually at /RPC2) or through
  * ruTorrent's RPC plugin (…/rutorrent/plugins/rpc/rpc.php, which ruTorrent's own
- * address also leads to). An address with no path gets /RPC2. Signs in with HTTP basic auth when a username is given.
+ * address also leads to). An address with no path gets /RPC2. Signs in when a username is given:
+ * with HTTP basic auth, or digest auth if the server asks for it.
  *
  * rTorrent has no global pause, so pausing the client stops every torrent.
  * Categories are ruTorrent labels (d.custom1).
@@ -124,16 +126,33 @@ export function deletionPlan(t: { dir: string; name: string; multi: boolean; fil
 
 export function rtorrent(c: ClientConfig): ClientAdapter {
   const url = rpcUrl(c.url);
-  const auth: Record<string, string> = c.username ? { Authorization: `Basic ${Buffer.from(`${c.username}:${c.password ?? ''}`).toString('base64')}` } : {};
+  const basic = c.username ? `Basic ${Buffer.from(`${c.username}:${c.password ?? ''}`).toString('base64')}` : undefined;
+  /* Set once the server asks for digest; from then on the password is never sent as basic auth again. */
+  let digest: ReturnType<typeof digestSigner>;
+
+  async function post(body: string) {
+    const send = () => {
+      const authorization = digest ? digest('POST', url) : basic;
+      return requestRaw(url, {
+        method: 'POST',
+        service: 'rtorrent',
+        insecureTls: c.skipTlsVerify,
+        headers: { ...(authorization ? { Authorization: authorization } : {}), 'Content-Type': 'text/xml', Accept: 'text/xml' },
+        rawBody: body,
+      });
+    };
+    const res = await send();
+    if (res.status !== 401 || !c.username) return res;
+    // A first challenge, or the nonce we were using has expired: answer the new one, once.
+    const next = digestSigner(res.headers.get('www-authenticate'), c.username, c.password ?? '');
+    if (!next) return res;
+    await res.body?.cancel().catch(() => undefined);
+    digest = next;
+    return send();
+  }
 
   async function call<T extends XmlRpcValue>(method: string, ...params: XmlRpcValue[]): Promise<T> {
-    const res = await requestRaw(url, {
-      method: 'POST',
-      service: 'rtorrent',
-      insecureTls: c.skipTlsVerify,
-      headers: { ...auth, 'Content-Type': 'text/xml', Accept: 'text/xml' },
-      rawBody: encodeCall(method, params),
-    });
+    const res = await post(encodeCall(method, params));
     if (res.status === 401 || res.status === 403) throw new UpstreamError('Unauthorised — check the username and password', res.status, 'rtorrent');
     if (res.status === 404) throw new UpstreamError('No XML-RPC endpoint at this address — use the /RPC2 address, or ruTorrent’s plugins/rpc/rpc.php', 404, 'rtorrent');
     if (!res.ok) throw new UpstreamError(`HTTP ${res.status}`, res.status, 'rtorrent');
