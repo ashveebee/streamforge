@@ -9,6 +9,8 @@ export interface ClientConfig {
   username?: string;
   password?: string;
   apiKey?: string;
+  /** Accept self-signed or otherwise unverifiable HTTPS certificates. */
+  skipTlsVerify?: boolean;
   enabled: boolean;
   createdAt: string;
 }

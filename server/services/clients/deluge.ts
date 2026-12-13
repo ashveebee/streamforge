@@ -94,6 +94,7 @@ export function deluge(c: ClientConfig): ClientAdapter {
     const res = await requestRaw(url, {
       method: 'POST',
       service,
+      insecureTls: c.skipTlsVerify,
       headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
       rawBody: JSON.stringify({ method, params, id: ++seq }),
     });

@@ -27,7 +27,7 @@ const state = (s: string): ItemState =>
 export function nzbget(c: ClientConfig): ClientAdapter {
   const headers = { Authorization: `Basic ${Buffer.from(`${c.username ?? ''}:${c.password ?? ''}`).toString('base64')}` };
   const rpc = async <T>(method: string, params: unknown[] = []) =>
-    (await requestJson<{ result: T; error?: { message: string } }>(buildUrl(c.url, '/jsonrpc'), { method: 'POST', body: { method, params }, headers, service: 'nzbget' })).result;
+    (await requestJson<{ result: T; error?: { message: string } }>(buildUrl(c.url, '/jsonrpc'), { method: 'POST', body: { method, params }, headers, service: 'nzbget', insecureTls: c.skipTlsVerify })).result;
   const edit = (command: string, id: string) => rpc<boolean>('editqueue', [command, '', [Number(id)]]);
 
   return {

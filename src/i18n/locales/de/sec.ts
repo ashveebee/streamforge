@@ -70,6 +70,7 @@ const sec: Messages['sec'] = {
     namePh: 'Name, z. B. Seedbox',
     keyPh: 'API-Schlüssel (Config → General)',
     keyPhQbt: 'API-Schlüssel (optional, v5.2+)',
+    skipTls: 'Selbstsignierte Zertifikate akzeptieren (HTTPS-Zertifikatsprüfung überspringen)',
     confirmRemove: 'Den Download-Client „{name}“ entfernen?',
     intro: 'Verbinde deine Torrent- und Usenet-Clients für echte Geschwindigkeiten, Pausieren, Entfernen und Geschwindigkeitslimits.',
     stay: 'Passwörter und API-Schlüssel bleiben auf dem StreamForge-Server.',

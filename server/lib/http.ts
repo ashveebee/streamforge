@@ -1,3 +1,4 @@
+import { Agent, fetch as undiciFetch } from 'undici';
 import { config } from '../config.js';
 
 export class UpstreamError extends Error {
@@ -25,7 +26,16 @@ export interface RequestOptions {
    * Retry-After delay first. Only for idempotent requests. Default 0.
    */
   retryOn429?: number;
+  /**
+   * Accept any TLS certificate (self-signed, expired, wrong host). Only for
+   * services an admin has explicitly marked as such.
+   */
+  insecureTls?: boolean;
 }
+
+/* One shared connection pool for services whose certificates aren't checked. */
+let insecureAgent: Agent | undefined;
+const insecureDispatcher = () => (insecureAgent ??= new Agent({ connect: { rejectUnauthorized: false } }));
 
 /** The longest Retry-After we wait out before giving up and passing the 429 on. */
 const MAX_RETRY_WAIT_MS = 15_000;
@@ -63,10 +73,37 @@ function describeNetworkError(err: unknown): string {
   return String(err);
 }
 
+const MAX_REDIRECTS = 5;
+
+/**
+ * Fetch without certificate checks. Redirects are followed only within the
+ * same origin, so an unverified server can't send the request, and its
+ * headers, somewhere the admin never chose to trust.
+ */
+async function insecureFetch(url: string, init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal }): Promise<Response> {
+  let current = url;
+  let { method, body } = init;
+  for (let hop = 0; ; hop++) {
+    // undici's own fetch with its own Agent: the fetch built into Node may bundle a different undici, and mixing the two isn't supported.
+    const res = (await undiciFetch(current, { ...init, method, body, redirect: 'manual', dispatcher: insecureDispatcher() })) as unknown as Response;
+    const location = res.headers.get('location');
+    if (res.status < 300 || res.status > 399 || !location || hop >= MAX_REDIRECTS) return res;
+    const next = new URL(location, current);
+    if (next.origin !== new URL(current).origin) return res;
+    await res.body?.cancel().catch(() => undefined);
+    // As fetch does: 303, and 301/302 after a POST, become a GET without a body.
+    if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === 'POST')) {
+      method = 'GET';
+      body = undefined;
+    }
+    current = next.toString();
+  }
+}
+
 export async function requestRaw(url: string, opts: RequestOptions = {}): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(url, {
+    const init = {
       method: opts.method ?? 'GET',
       headers: {
         Accept: 'application/json',
@@ -75,8 +112,8 @@ export async function requestRaw(url: string, opts: RequestOptions = {}): Promis
       },
       body: opts.rawBody ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
       signal: AbortSignal.timeout(opts.timeoutMs ?? config.requestTimeoutMs),
-      redirect: 'follow',
-    });
+    };
+    res = opts.insecureTls ? await insecureFetch(url, init) : await fetch(url, init);
   } catch (err) {
     throw new UpstreamError(describeNetworkError(err), undefined, opts.service);
   }

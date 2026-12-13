@@ -35,7 +35,7 @@ const seconds = (t?: string) => {
 
 export function sabnzbd(c: ClientConfig): ClientAdapter {
   const api = <T>(query: Record<string, string>) =>
-    requestJson<T>(buildUrl(c.url, '/api', { ...query, output: 'json', apikey: c.apiKey ?? '' }), { service: 'sabnzbd' }).then((r) => {
+    requestJson<T>(buildUrl(c.url, '/api', { ...query, output: 'json', apikey: c.apiKey ?? '' }), { service: 'sabnzbd', insecureTls: c.skipTlsVerify }).then((r) => {
       const err = (r as { error?: string; status?: boolean }).error;
       if (err) throw new Error(err);
       return r;
