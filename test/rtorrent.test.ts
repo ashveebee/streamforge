@@ -57,11 +57,12 @@ let authHeaders: (string | undefined)[];
 function checkDigest(header: string | undefined, method: string): 'ok' | 'stale' | 'no' {
   const d = digestUser!;
   if (!header?.startsWith('Digest ')) return 'no';
-  const p = Object.fromEntries([...header.slice(7).matchAll(/(\w+)=("(?:[^"\\]|\\.)*"|[^,\s]*)/g)].map((m) => [m[1], m[2]!.replace(/^"|"$/g, '')]));
+  const p = Object.fromEntries([...header.slice(7).matchAll(/([\w*]+)=("(?:[^"\\]|\\.)*"|[^,\s]*)/g)].map((m) => [m[1], m[2]!.replace(/^"|"$/g, '')]));
   const h = (s: string) => createHash(d.algorithm === 'MD5' ? 'md5' : 'sha256').update(s).digest('hex');
-  const ha1 = h(`${p.username}:${p.realm}:${d.password}`);
+  const ha1 = h(`${d.username}:${p.realm}:${d.password}`);
   const expected = h(`${ha1}:${p.nonce}:${p.nc}:${p.cnonce}:${p.qop}:${h(`${method}:${p.uri}`)}`);
-  if (p.username !== d.username || p.realm !== 'rt' || p.uri !== '/RPC2' || p.response !== expected || p.qop !== 'auth' || p.algorithm !== d.algorithm || p.opaque !== 'op') return 'no';
+  const username = p.username ?? (p['username*'] && decodeURIComponent(p['username*'].replace(/^UTF-8''/i, '')));
+  if (username !== d.username || p.realm !== 'rt' || p.uri !== '/RPC2' || p.response !== expected || p.qop !== 'auth' || p.algorithm !== d.algorithm || p.opaque !== 'op') return 'no';
   if (d.staleNonces.has(p.nonce!)) return 'stale';
   return p.nonce === d.nonce ? 'ok' : 'no';
 }
@@ -314,7 +315,15 @@ describe('rtorrent', () => {
   test('sends basic auth and explains a refusal', async () => {
     auth = `Basic ${Buffer.from('alex:pw').toString('base64')}`;
     await assert.rejects(client().version(), /check the username and password/);
-    assert.equal(await client({ username: 'alex', password: 'pw' }).version(), '0.9.8');
+    const c = client({ username: 'alex', password: 'pw' });
+    assert.equal(await c.version(), '0.9.8');
+    // Once the server is known to want basic, it goes up front.
+    authHeaders = [];
+    assert.equal(await c.version(), '0.9.8');
+    assert.deepEqual(authHeaders, [auth]);
+    authHeaders = [];
+    await assert.rejects(client({ username: 'alex', password: 'no' }).version(), /check the username and password/);
+    assert.equal(authHeaders.length, 2);
   });
 
   for (const algorithm of ['MD5', 'SHA-256'] as const)
@@ -322,7 +331,8 @@ describe('rtorrent', () => {
       digestUser = { username: 'alex', password: 'pw', algorithm, nonce: 'n1', staleNonces: new Set() };
       const c = client({ username: 'alex', password: 'pw' });
       assert.equal(await c.version(), '0.9.8');
-      assert.match(authHeaders[0]!, /^Basic /);
+      // Over plain HTTP the password isn't sent as basic before the server says what it wants.
+      assert.equal(authHeaders[0], undefined);
       assert.match(authHeaders[1]!, /^Digest .*nc=00000001/);
       authHeaders = [];
       assert.equal(await c.version(), '0.9.8');
@@ -345,6 +355,28 @@ describe('rtorrent', () => {
     digestUser.staleNonces.clear();
     digestUser.nonce = 'n3';
     assert.equal(await c.version(), '0.9.8');
+  });
+
+  test('requests made at the same time share one count on the nonce', async () => {
+    digestUser = { username: 'alex', password: 'pw', algorithm: 'MD5', nonce: 'n1', staleNonces: new Set() };
+    const c = client({ username: 'alex', password: 'pw' });
+    await Promise.all([c.version(), c.version(), c.version()]);
+    const counts = authHeaders.filter(Boolean).map((h) => /nc=(\w+)/.exec(h!)![1]);
+    assert.deepEqual([...counts].sort(), ['00000001', '00000002', '00000003']);
+  });
+
+  test('goes back to basic when the server stops asking for digest', async () => {
+    digestUser = { username: 'alex', password: 'pw', algorithm: 'MD5', nonce: 'n1', staleNonces: new Set() };
+    const c = client({ username: 'alex', password: 'pw' });
+    await c.version();
+    digestUser = undefined;
+    auth = `Basic ${Buffer.from('alex:pw').toString('base64')}`;
+    assert.equal(await c.version(), '0.9.8');
+  });
+
+  test('signs in with a username outside Latin-1', async () => {
+    digestUser = { username: 'админ', password: 'pw', algorithm: 'SHA-256', nonce: 'n1', staleNonces: new Set() };
+    assert.equal(await client({ username: 'админ', password: 'pw' }).version(), '0.9.8');
   });
 
   test('explains a digest refusal without retrying forever', async () => {

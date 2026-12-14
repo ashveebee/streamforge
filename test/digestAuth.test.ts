@@ -5,12 +5,33 @@ import { digestAuthorization, digestChallenge, parseChallenges } from '../server
 const params = (h: string) => Object.fromEntries([...h.replace(/^Digest /, '').matchAll(/(\w+)=("(?:[^"\\]|\\.)*"|[^,\s]*)/g)].map((m) => [m[1], m[2]!.replace(/^"|"$/g, '')]));
 
 describe('digest auth', () => {
+  const req = { method: 'GET', uri: '/dir/index.html', username: 'Mufasa', password: 'Circle of Life', nc: 1, cnonce: 'f2/wE4q74E6zIJEtWaHKaf5wv/H5QzzpXusqGemxURZJ' };
   test('parses several challenges, quoted commas and escapes', () => {
     assert.deepEqual(parseChallenges('Basic realm="a, b", Digest realm="r\\"q", nonce=abc, qop="auth,auth-int", Negotiate xyz=='), [
       { scheme: 'basic', params: { realm: 'a, b' } },
       { scheme: 'digest', params: { realm: 'r"q', nonce: 'abc', qop: 'auth,auth-int' } },
       { scheme: 'negotiate', params: { xyz: '=' } },
     ]);
+  });
+
+  test('reads an unquoted qop list', () => {
+    const c = digestChallenge('Digest realm="r", qop=auth-int,auth, nonce="abc", Basic realm="r"');
+    assert.equal(c?.nonce, 'abc');
+    assert.equal(c?.qop, 'auth');
+  });
+
+  test('keeps the -sess session key for the life of a nonce', () => {
+    const c = digestChallenge('Digest realm="r", nonce="n", qop="auth", algorithm=MD5-sess')!;
+    const a = params(digestAuthorization(c, { ...req, nc: 1, cnonce: 'x' }));
+    const b = params(digestAuthorization(c, { ...req, nc: 2, cnonce: 'x' }));
+    assert.equal(a.cnonce, b.cnonce);
+    assert.notEqual(a.response, b.response);
+  });
+
+  test('sends a username outside Latin-1 in its extended form', () => {
+    const h = digestAuthorization(digestChallenge('Digest realm="r", nonce="n"')!, { ...req, username: 'админ' });
+    assert.match(h, /username\*=UTF-8''%D0%B0%D0%B4%D0%BC%D0%B8%D0%BD,/);
+    assert.doesNotMatch(h, /username="/);
   });
 
   test('picks SHA-256 over MD5 and skips what it cannot answer', () => {
@@ -27,7 +48,6 @@ describe('digest auth', () => {
 
   // The examples in RFC 7616 §3.9.1.
   const rfc = 'Digest realm="http-auth@example.org", qop="auth, auth-int", algorithm=%ALG%, nonce="7ypf/xlj9XXwfDPEoM4URrv/xwf94BcCAzFZH4GiTo0v", opaque="FQhe/qaU925kfnzjCev0ciny7QMkPqMAFRtzCUYo5tdS"';
-  const req = { method: 'GET', uri: '/dir/index.html', username: 'Mufasa', password: 'Circle of Life', nc: 1, cnonce: 'f2/wE4q74E6zIJEtWaHKaf5wv/H5QzzpXusqGemxURZJ' };
 
   test('answers the RFC 7616 MD5 example', () => {
     const h = digestAuthorization(digestChallenge(rfc.replace('%ALG%', 'MD5'))!, req);

@@ -1,5 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 
+/** A client nonce, to keep for as long as the server's nonce lasts. */
+export const newCnonce = () => randomBytes(16).toString('hex');
+
 /*
  * HTTP Digest authentication (RFC 7616, with RFC 2069 servers that send no
  * qop): reads a server's challenge and answers it. MD5 and SHA-256, plain and
@@ -26,6 +29,8 @@ const ALGORITHMS: Record<string, DigestChallenge['algorithm']> = { md5: 'MD5', '
 export function parseChallenges(header: string): { scheme: string; params: Record<string, string> }[] {
   const out: { scheme: string; params: Record<string, string> }[] = [];
   let i = 0;
+  /** The parameter just read, when its value wasn't quoted. */
+  let lastUnquoted: string | undefined;
   const token = () => {
     const m = /^[!#$%&'*+.^_`|~\w-]+/.exec(header.slice(i));
     i += m ? m[0].length : 0;
@@ -44,6 +49,12 @@ export function parseChallenges(header: string): { scheme: string; params: Recor
     }
     spaces();
     const current = out.at(-1);
+    // Some servers leave a qop list unquoted (qop=auth,auth-int): the later options belong to it, not to a new scheme.
+    if (current && lastUnquoted === 'qop' && header[i] !== '=' && /^auth(-int)?$/i.test(name)) {
+      current.params.qop += `,${name}`;
+      continue;
+    }
+    lastUnquoted = undefined;
     if (header[i] === '=' && current) {
       i++;
       spaces();
@@ -53,6 +64,7 @@ export function parseChallenges(header: string): { scheme: string; params: Recor
         i++;
       } else {
         while (i < header.length && !/[\s,]/.test(header[i]!)) value += header[i++];
+        lastUnquoted = name.toLowerCase();
       }
       current.params[name.toLowerCase()] = value;
     } else {
@@ -91,22 +103,25 @@ const quote = (s: string) => `"${s.replace(/["\\]/g, '\\$&')}"`;
 
 /**
  * The Authorization header answering `challenge` for a request. `nc` is how
- * many requests, this one included, have used this nonce.
+ * many requests, this one included, have used this nonce. Keep `cnonce` for
+ * the life of the nonce: the -sess algorithms tie the session key to the
+ * first one.
  */
 export function digestAuthorization(
   challenge: DigestChallenge,
   req: { method: string; uri: string; username: string; password: string; nc: number; cnonce?: string },
 ): string {
   const hash = (s: string) => createHash(challenge.algorithm.startsWith('SHA-256') ? 'sha256' : 'md5').update(s, 'utf8').digest('hex');
-  const cnonce = req.cnonce ?? randomBytes(16).toString('hex');
+  const cnonce = req.cnonce ?? newCnonce();
   const nc = req.nc.toString(16).padStart(8, '0');
   let ha1 = hash(`${req.username}:${challenge.realm}:${req.password}`);
   if (challenge.algorithm.endsWith('-sess')) ha1 = hash(`${ha1}:${challenge.nonce}:${cnonce}`);
   const ha2 = hash(`${req.method}:${req.uri}`);
   const response = challenge.qop ? hash(`${ha1}:${challenge.nonce}:${nc}:${cnonce}:${challenge.qop}:${ha2}`) : hash(`${ha1}:${challenge.nonce}:${ha2}`);
   const username = challenge.userhash ? hash(`${req.username}:${challenge.realm}`) : req.username;
+  // A header can only carry Latin-1; any other username goes in its RFC 7616 extended form.
   const parts = [
-    `username=${quote(username)}`,
+    /^[\x20-\x7e]*$/.test(username) ? `username=${quote(username)}` : `username*=UTF-8''${encodeURIComponent(username)}`,
     `realm=${quote(challenge.realm)}`,
     `nonce=${quote(challenge.nonce)}`,
     `uri=${quote(req.uri)}`,
