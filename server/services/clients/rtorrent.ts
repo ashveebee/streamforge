@@ -1,3 +1,4 @@
+import { digestAuthorization, digestChallenge, newCnonce, type DigestChallenge } from '../../lib/digestAuth.js';
 import { requestRaw, UpstreamError } from '../../lib/http.js';
 import { decodeResponse, encodeCall, XmlRpcFault, type XmlRpcValue } from '../../lib/xmlrpc.js';
 import type { ClientAdapter, ClientConfig, ClientItem, ItemState } from './types.js';
@@ -6,7 +7,9 @@ import type { ClientAdapter, ClientConfig, ClientItem, ItemState } from './types
  * rTorrent over XML-RPC (rTorrent 0.9.6 or later). Reached either through the
  * web server that fronts rTorrent's SCGI socket (usually at /RPC2) or through
  * ruTorrent's RPC plugin (…/rutorrent/plugins/rpc/rpc.php, which ruTorrent's own
- * address also leads to). An address with no path gets /RPC2. Signs in with HTTP basic auth when a username is given.
+ * address also leads to). An address with no path gets /RPC2. Signs in when a
+ * username is given: with HTTP basic auth, or digest auth once the web server
+ * asks for it.
  *
  * rTorrent has no global pause, so pausing the client stops every torrent.
  * Categories are ruTorrent labels (d.custom1).
@@ -124,16 +127,68 @@ export function deletionPlan(t: { dir: string; name: string; multi: boolean; fil
 
 export function rtorrent(c: ClientConfig): ClientAdapter {
   const url = rpcUrl(c.url);
-  const auth: Record<string, string> = c.username ? { Authorization: `Basic ${Buffer.from(`${c.username}:${c.password ?? ''}`).toString('base64')}` } : {};
+  const basic = c.username ? `Basic ${Buffer.from(`${c.username}:${c.password ?? ''}`).toString('base64')}` : undefined;
+  /*
+   * How to sign in. Basic goes up front over HTTPS, as it always has; over
+   * plain HTTP it waits until the server is known to want it, so a server
+   * that asks for digest never sees the password itself. Once the server sends
+   * a digest challenge every request answers it, counting up on its nonce.
+   */
+  let basicKnown = new URL(url).protocol === 'https:';
+  let digest: { challenge: DigestChallenge; nc: number; cnonce: string } | undefined;
+  const uri = (() => {
+    const u = new URL(url);
+    return u.pathname + u.search;
+  })();
 
-  async function call<T extends XmlRpcValue>(method: string, ...params: XmlRpcValue[]): Promise<T> {
+  async function post(body: string) {
+    let sent: { scheme: 'none' | 'basic' } | { scheme: 'digest'; nonce: string } = { scheme: 'none' };
+    let authorization: string | undefined;
+    if (c.username && digest) {
+      digest.nc += 1;
+      authorization = digestAuthorization(digest.challenge, { method: 'POST', uri, username: c.username, password: c.password ?? '', nc: digest.nc, cnonce: digest.cnonce });
+      sent = { scheme: 'digest', nonce: digest.challenge.nonce };
+    } else if (basic && basicKnown) {
+      authorization = basic;
+      sent = { scheme: 'basic' };
+    }
     const res = await requestRaw(url, {
       method: 'POST',
       service: 'rtorrent',
       insecureTls: c.skipTlsVerify,
-      headers: { ...auth, 'Content-Type': 'text/xml', Accept: 'text/xml' },
-      rawBody: encodeCall(method, params),
+      headers: { ...(authorization ? { Authorization: authorization } : {}), 'Content-Type': 'text/xml', Accept: 'text/xml' },
+      rawBody: body,
     });
+    return { res, sent };
+  }
+
+  async function call<T extends XmlRpcValue>(method: string, ...params: XmlRpcValue[]): Promise<T> {
+    const body = encodeCall(method, params);
+    let { res, sent } = await post(body);
+    /*
+     * Answer a 401 with what the server asks for: a digest challenge (its
+     * first, a new nonce after one expired and is marked stale, or after the
+     * server forgot ours in a restart), or else basic. After one retry only a
+     * stale nonce is worth another, so wrong credentials still fail.
+     */
+    for (let tries = 0; res.status === 401 && c.username && tries < 2; tries++) {
+      const challenge = digestChallenge(res.headers.get('www-authenticate'));
+      if (challenge) {
+        if (tries > 0 && !challenge.stale) break;
+        // The nonce just sent, refused and not stale: the credentials are wrong.
+        if (sent.scheme === 'digest' && sent.nonce === challenge.nonce && !challenge.stale) break;
+        // Requests made at the same time share one count on a nonce, so it isn't reset when another request already took it.
+        if (digest?.challenge.nonce !== challenge.nonce) digest = { challenge, nc: 0, cnonce: newCnonce() };
+      } else {
+        // No digest on offer (or no longer): basic, once.
+        if (sent.scheme === 'basic') break;
+        digest = undefined;
+        basicKnown = true;
+      }
+      await res.body?.cancel().catch(() => undefined);
+      ({ res, sent } = await post(body));
+    }
+    if (!res.ok) await res.body?.cancel().catch(() => undefined);
     if (res.status === 401 || res.status === 403) throw new UpstreamError('Unauthorised — check the username and password', res.status, 'rtorrent');
     if (res.status === 404) throw new UpstreamError('No XML-RPC endpoint at this address — use the /RPC2 address, or ruTorrent’s plugins/rpc/rpc.php', 404, 'rtorrent');
     if (!res.ok) throw new UpstreamError(`HTTP ${res.status}`, res.status, 'rtorrent');
