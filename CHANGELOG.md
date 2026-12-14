@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.1.0](https://github.com/ashveebee/streamforge/compare/v3.0.0...v3.1.0) (2026-12-14)
+
+
+### Features
+
+* **clients:** option to accept self-signed certificates ([#104](https://github.com/ashveebee/streamforge/issues/104)) ([04ced94](https://github.com/ashveebee/streamforge/commit/04ced94f089c0be4ce385203800c2148ad66c18b))
+
+
+### Bug Fixes
+
+* **clients:** answer HTTP Digest challenges for rTorrent ([#110](https://github.com/ashveebee/streamforge/issues/110)) ([393819e](https://github.com/ashveebee/streamforge/commit/393819ea8575b73d9011513376e132a4e8cd3cb7))
+
 ## [3.0.0](https://github.com/ashveebee/streamforge/compare/v2.7.0...v3.0.0) (2026-12-11)
 
 
