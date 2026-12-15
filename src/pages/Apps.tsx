@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, Antenna, BookHeadphones, Check, CircleCheck, CircleX, Clock, Cpu, Download, Eye, Filter, HardDrive, Headphones, Inbox, Library, ListTodo, LoaderCircle, Server, Send, Sparkles, Workflow, X } from 'lucide-react';
-import { useAppOverview, useSpokarrDecide, type AppOverview, type AudiobookshelfOverview, type AutobrrOverview, type ExtraAppId, type SpokarrOverview, type SpokarrRequest, type TdarrOverview, type UnmanicOverview, type WhisparrOverview } from '@/hooks/useApps';
+import { AlertTriangle, Antenna, BookHeadphones, BookMarked, Check, CircleCheck, CircleX, Clock, Cpu, Download, Eye, Filter, HardDrive, Headphones, Inbox, Layers, Library, ListTodo, LoaderCircle, Server, Send, Sparkles, Users, Workflow, X } from 'lucide-react';
+import { useAppOverview, useSpokarrDecide, type AppOverview, type AudiobookshelfOverview, type AutobrrOverview, type BookOrbitOverview, type ExtraAppId, type SpokarrOverview, type SpokarrRequest, type TdarrOverview, type UnmanicOverview, type WhisparrOverview } from '@/hooks/useApps';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
+
 import { bytes, compact, num, relative } from '@/lib/format';
 import { ServiceHeader } from '@/components/layout/ServiceHeader';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
@@ -183,6 +184,63 @@ function Audiobookshelf({ d, color }: { d: AudiobookshelfOverview; color: string
   );
 }
 
+/** A library's last scan: finished is news-free, running is not a problem, failed is. */
+function scanPill(status?: string) {
+  if (!status || status === 'completed') return undefined;
+  if (status === 'running') return <Pill tone="neutral">{t('ext.apps.scanStatus.running')}</Pill>;
+  if (status === 'failed') return <Pill tone="bad">{t('ext.apps.scanStatus.failed')}</Pill>;
+  return <Pill tone="neutral">{status}</Pill>;
+}
+
+function BookOrbit({ d, color }: { d: BookOrbitOverview; color: string }) {
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label={t('ext.apps.bookCount')} value={d.stats.books} format={compact} icon={Library} accent={color} />
+        <StatTile label={t('ext.apps.authorCount')} value={d.stats.authors} format={compact} icon={Users} accent={color} />
+        <StatTile label={t('ext.apps.seriesCount')} value={d.stats.series} format={compact} icon={Layers} accent={color} />
+        <StatTile label={t('ext.apps.storageUsed')} value={d.stats.storageBytes} format={(n) => bytes(n)} icon={HardDrive} accent={color} />
+      </div>
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        <Card>
+          <CardHeader icon={Library} accent={color} title={t('ext.apps.libraries')} subtitle={num(d.libraries.length)} />
+          <CardBody>
+            <ul className="divide-y divide-line">
+              {d.libraries.map((l) => (
+                <Row
+                  key={l.id}
+                  title={l.name}
+                  detail={[
+                    l.books !== undefined ? t('ext.apps.booksCount', { count: l.books }) : '',
+                    l.sizeBytes !== undefined ? bytes(l.sizeBytes) : '',
+                    [...l.formats, ...(l.moreFormats ? [`+${l.moreFormats}`] : [])].join(', '),
+                  ].filter(Boolean).join(' · ') || '—'}
+                  color={color}
+                  trailing={scanPill(l.lastScan?.status)}
+                />
+              ))}
+            </ul>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader icon={BookMarked} accent={color} title={t('ext.apps.reading')} subtitle={num(d.reading.length)} />
+          <CardBody>
+            {!d.reading.length ? (
+              <EmptyState icon={BookMarked} title={t('ext.apps.nobodyReading')} />
+            ) : (
+              <ul className="divide-y divide-line">
+                {d.reading.map((b) => (
+                  <Row key={b.id} title={b.title} detail={[b.author, b.series].filter(Boolean).join(' · ')} progress={b.progress} color={color} trailing={<span className="text-[11px] text-ink-3 tabular-nums">{pctLabel(b.progress)}</span>} />
+                ))}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
 const RELEASE_TONE = { approved: 'ok', rejected: 'neutral', error: 'bad', filtered: 'brand' } as const;
 
 function Autobrr({ d, color }: { d: AutobrrOverview; color: string }) {
@@ -349,6 +407,8 @@ function Body({ d, color }: { d: AppOverview; color: string }) {
       return <Unmanic d={d} color={color} />;
     case 'audiobookshelf':
       return <Audiobookshelf d={d} color={color} />;
+    case 'bookorbit':
+      return <BookOrbit d={d} color={color} />;
     case 'autobrr':
       return <Autobrr d={d} color={color} />;
     case 'spokarr':
@@ -356,7 +416,8 @@ function Body({ d, color }: { d: AppOverview; color: string }) {
   }
 }
 
-/** The overview page for Whisparr, Tdarr, Unmanic, Audiobookshelf, autobrr or Spokarr. */
+/** The overview page for Whisparr, Tdarr, Unmanic, Audiobookshelf, BookOrbit, autobrr or Spokarr. */
+
 export function AppPage({ id }: { id: ExtraAppId }) {
   const q = useAppOverview(id);
   const meta = SERVICES[id];
@@ -374,5 +435,6 @@ export const WhisparrPage = () => <AppPage id="whisparr" />;
 export const TdarrPage = () => <AppPage id="tdarr" />;
 export const UnmanicPage = () => <AppPage id="unmanic" />;
 export const AudiobookshelfPage = () => <AppPage id="audiobookshelf" />;
+export const BookOrbitPage = () => <AppPage id="bookorbit" />;
 export const AutobrrPage = () => <AppPage id="autobrr" />;
 export const SpokarrPage = () => <AppPage id="spokarr" />;

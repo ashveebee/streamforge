@@ -16,7 +16,8 @@
 
 A modern control centre for a **Jellyfin, Plex, Emby or Silo** media server and the
 services around it: **Sonarr, Radarr, Lidarr, Readarr, Whisparr, Bazarr, Shoko, Prowlarr, Seerr,
-autobrr, Tdarr, Unmanic, Audiobookshelf, Spokarr, Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
+autobrr, Tdarr, Unmanic, Audiobookshelf, BookOrbit, Spokarr, Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
+
 rTorrent, Deluge, SABnzbd, NZBGet). Each install watches one media server, chosen on first run; then
 StreamForge finds your apps on the network so you only paste their keys.
 Using Plex, Emby or Silo? See [Plex, Emby and Silo households](#plex-emby-and-silo-households).
@@ -163,6 +164,9 @@ server.
     right now.
   - *Spokarr:* audiobook requests awaiting approval (approve or decline them
     here), what's downloading, and recent requests.
+  - *BookOrbit:* ebook and audiobook libraries with their size and formats,
+    the whole-library totals, and what the connected account is reading.
+
   - *autobrr:* releases seen, sent to your clients and filtered out, recent
     releases, and whether each IRC network is healthy.
   - *Jellyfin maintenance:* admins can scan all libraries or one, refresh a
@@ -598,6 +602,7 @@ immediately; no restart is needed. Skip any service you don't run.
 | Tdarr | Only with authentication on: Tools → API keys |
 | Unmanic | Only when it's behind authentication |
 | Audiobookshelf | Settings → API Keys (an admin key also shows who's listening) |
+| BookOrbit | Settings → API keys (a read-only key works; per-library counts also need the manage-libraries permission) |
 | autobrr | Settings → API keys |
 | Shoko | No API key: the username and password of a Shoko user (the built-in "Default" user often has no password; use an admin to rescan and link files) |
 | Spokarr | No API key: the username and password of an Audiobookshelf account that can sign in to Spokarr (an admin sees and approves every request) |
