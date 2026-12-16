@@ -12,7 +12,7 @@ import type { ServiceId } from './services/types.js';
  * Changes apply immediately — clients are rebuilt on the next call.
  */
 
-export const SERVICE_IDS: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr', 'shoko'];
+export const SERVICE_IDS: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'prowlarr', 'seerr', 'infinidisk', 'tdarr', 'unmanic', 'audiobookshelf', 'opensubsonic', 'autobrr', 'spokarr', 'shoko'];
 
 export const SERVICE_NAMES: Record<ServiceId, string> = {
   jellyfin: 'Jellyfin',
@@ -28,6 +28,7 @@ export const SERVICE_NAMES: Record<ServiceId, string> = {
   tdarr: 'Tdarr',
   unmanic: 'Unmanic',
   audiobookshelf: 'Audiobookshelf',
+  opensubsonic: 'OpenSubsonic',
   autobrr: 'autobrr',
   spokarr: 'Spokarr',
   shoko: 'Shoko',
@@ -38,8 +39,12 @@ export interface ServiceSettings {
   /** The address people open in their browser, when it differs from `url`. */
   publicUrl?: string;
   apiKey?: string;
-  /** Spokarr and Shoko only: they sign in with an account; `apiKey` holds the password. */
+  /** Spokarr, Shoko and OpenSubsonic: they can sign in with an account; `apiKey` holds the password. */
   username?: string;
+  /** OpenSubsonic only: a label for the connected server, shown on its page. */
+  serverName?: string;
+  /** OpenSubsonic only: show extended info — Aurral's download queue and its states. On by default. */
+  extendedInfo?: boolean;
   /** Infinidisk only. */
   authHeader?: string;
   statusPath?: string;
@@ -66,6 +71,7 @@ const CACHE_PREFIX: Record<ServiceId, string> = {
   tdarr: 'tdarr:',
   unmanic: 'unmanic:',
   audiobookshelf: 'audiobookshelf:',
+  opensubsonic: 'opensubsonic:',
   autobrr: 'autobrr:',
   spokarr: 'spokarr:',
   shoko: 'shoko:',
@@ -101,10 +107,11 @@ for (const r of db.prepare('SELECT service, data, updated_at, updated_by FROM se
 /** Drops empty values so "blank" and "missing" mean the same thing. */
 function clean(s: ServiceSettings): ServiceSettings {
   const out: ServiceSettings = {};
-  for (const k of ['url', 'publicUrl', 'apiKey', 'username', 'authHeader', 'statusPath', 'healthPath'] as const) {
+  for (const k of ['url', 'publicUrl', 'apiKey', 'username', 'serverName', 'authHeader', 'statusPath', 'healthPath'] as const) {
     const v = s[k]?.trim();
     if (v) out[k] = v;
   }
+  if (typeof s.extendedInfo === 'boolean') out.extendedInfo = s.extendedInfo;
   if (s.mounts?.length) out.mounts = s.mounts.map((m) => m.trim()).filter(Boolean);
   if (!out.mounts?.length) delete out.mounts;
   return out;
@@ -304,12 +311,22 @@ export function keyHint(key?: string) {
   return key.length >= 12 ? `••••${key.slice(-4)}` : '••••';
 }
 
+/** The name to show for a service. OpenSubsonic wears the label you give your
+ *  server ("Navidrome", "Aurral", …) when you set one; everything else keeps its name. */
+export function serviceName(id: ServiceId): string {
+  if (id === 'opensubsonic') {
+    const named = resolve(id).settings.serverName?.trim();
+    if (named) return named;
+  }
+  return SERVICE_NAMES[id];
+}
+
 export function describe(id: ServiceId) {
   const r = resolve(id);
   const s = r.settings;
   return {
     id,
-    name: SERVICE_NAMES[id],
+    name: serviceName(id),
     source: r.source,
     configured: isComplete(id, s),
     enabled: isEnabled(id),
@@ -321,8 +338,10 @@ export function describe(id: ServiceId) {
     publicUrl: s.publicUrl ?? '',
     apiKeySet: !!s.apiKey,
     // Spokarr's and Shoko's "key" is an account password: show no part of it.
-    apiKeyHint: id === 'spokarr' || id === 'shoko' ? (s.apiKey ? '••••' : undefined) : keyHint(s.apiKey),
-    ...(id === 'spokarr' || id === 'shoko' ? { username: s.username ?? '' } : {}),
+    // OpenSubsonic signs in with a username the same way.
+    apiKeyHint: id === 'spokarr' || id === 'shoko' || (id === 'opensubsonic' && s.username) ? (s.apiKey ? '••••' : undefined) : keyHint(s.apiKey),
+    ...(id === 'spokarr' || id === 'shoko' || id === 'opensubsonic' ? { username: s.username ?? '' } : {}),
+    ...(id === 'opensubsonic' ? { serverName: s.serverName ?? '', extendedInfo: s.extendedInfo !== false } : {}),
     ...(id === 'infinidisk'
       ? {
           authHeader: s.authHeader ?? INFINIDISK_DEFAULTS.authHeader,

@@ -164,6 +164,7 @@ you don't use and they disappear from the sidebar.
 | Tdarr | The server's address, usually port 8265. A key is needed only with Tdarr's authentication on (Tools → API keys). Under **Settings → More apps**. |
 | Unmanic | The address, usually port 8888. A key is needed only if Unmanic is behind authentication. Under **Settings → More apps**. |
 | Audiobookshelf | Settings → API Keys. With an admin's key the page also shows who's listening. Under **Settings → More apps**. |
+| OpenSubsonic | The address and API key of any Subsonic-compatible music server (Navidrome, Airsonic, Gonic, …). Without the server's API-key extension, enter a username and its password instead. Under **Settings → More apps**. |
 | Spokarr | The address, usually port 5057. Spokarr has no API key, so enter the username and password of an Audiobookshelf account that can sign in to Spokarr. Use an admin to see and approve every request. Under **Settings → More apps**. |
 | autobrr | Settings → API keys. Under **Settings → Library apps**, next to Prowlarr. |
 

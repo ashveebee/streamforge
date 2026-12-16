@@ -7,11 +7,14 @@ import { cache } from '../server/lib/cache.js';
 import { saveSettings } from '../server/settings.js';
 import { appProbe, extraOverview, summariseTdarr, tdarrQueueFiles } from '../server/services/extraApps.js';
 
-/* One mock server answers for all five apps; each request records its auth header. */
+/* One mock server answers for all the apps; each request records its auth. */
 
-let seen: { path: string; headers: http.IncomingHttpHeaders; body?: unknown }[] = [];
+let seen: { path: string; query?: string; headers: http.IncomingHttpHeaders; body?: unknown }[] = [];
 let whisparrV3 = false;
 let absAdmin = true;
+let subsonicNowPlaying = true;
+let subsonicType = 'aurral';
+let aurralQueueOk = true;
 
 const routes: Record<string, (body: unknown) => unknown> = {
   // Whisparr
@@ -45,15 +48,36 @@ const routes: Record<string, (body: unknown) => unknown> = {
   'GET /autobrr/api/release/stats': () => ({ total_count: 100, filtered_count: 10, filter_rejected_count: 90, push_approved_count: 7, push_rejected_count: 2, push_error_count: 1 }),
   'GET /autobrr/api/release': () => ({ data: [{ id: 1, torrent_name: 'X', filter: 'TV', indexer: { name: 'Idx' }, timestamp: '2026-12-01T00:00:00Z', action_status: [{ status: 'PUSH_APPROVED' }] }] }),
   'GET /autobrr/api/filters': () => [{ id: 1, name: 'TV', enabled: true }, { id: 2, name: 'Old', enabled: false }],
+  // OpenSubsonic: the method is in the path, sign-in in the query
+  'GET /rest/ping.view': () => ({ 'subsonic-response': { status: 'ok', version: '1.16.1', type: subsonicType, serverVersion: '3.4.0' } }),
+  'GET /rest/getAlbumList2.view': () => ({ 'subsonic-response': { status: 'ok', version: '1.16.1', albumList2: { album: [{ id: 'a1', songCount: 12, duration: 3600 }, { id: 'a2', songCount: 8, duration: 1800 }] } } }),
+  'GET /rest/getIndexes.view': () => ({ 'subsonic-response': { status: 'ok', version: '1.16.1', indexes: { index: [{ name: 'A', artist: [{ id: 'ar1', name: 'Ada' }, { id: 'ar2', name: 'Bo' }] }, { name: 'C', artist: [{ id: 'ar3', name: 'Cy' }] }] } } }),
+  'GET /rest/getPlaylists.view': () => ({ 'subsonic-response': { status: 'ok', version: '1.16.1', playlists: { playlist: [{ id: 'p1', name: 'Road' }, { id: 'p2', name: 'Workout' }] } } }),
+  'GET /rest/getNowPlaying.view': () => (subsonicNowPlaying ? { 'subsonic-response': { status: 'ok', version: '1.16.1', nowPlaying: { entry: [{ id: 't1', title: 'Cardigan Weather', artist: 'Mara Ellis', album: 'Northbound', username: 'sam', minutesAgo: 2 }, { id: 't2', title: 'Slow Signal', artist: 'Pia Lund', username: 'robin', minutesAgo: 0 }] } } } : { 'subsonic-response': { status: 'failed', error: { code: 10, message: 'not implemented' } } }),
+  // Aurral's private queue surface (only an Aurral server, keyed, ever sees it).
+  'GET /api/requests/page': () => (aurralQueueOk ? {
+    view: 'queue',
+    total: 5,
+    items: [
+      { id: 'q1', title: 'Cardigan Weather', artistName: 'Mara Ellis', albumName: 'Northbound', status: 'processing', statusLabel: 'Downloading', progressLabel: '64%', cause: { kind: 'playlist', name: 'Road Trip' } },
+      { id: 'q4', title: 'Lanterns Over Kell', artistName: 'J. Okafor', status: 'blocked', statusLabel: 'Needs review', canReview: true, cause: { kind: 'playlist', name: 'Road Trip' } },
+      { id: 'q5', title: 'Signal Fire', artistName: 'K. Mensah', status: 'failed', statusLabel: 'Failed', error: 'No usable source found', cause: { kind: 'playlist', name: null } },
+    ],
+    filters: [
+      { id: 'downloading', label: 'Downloading', count: 1 },
+      { id: 'review', label: 'Review', count: 1 },
+      { id: 'failed', label: 'Failed', count: 1 },
+    ],
+  } : undefined),
 };
 
 const server = http.createServer((req, res) => {
   let raw = '';
   req.on('data', (d: Buffer) => (raw += d));
   req.on('end', () => {
-    const path = req.url!.split('?')[0]!;
+    const [path, query] = req.url!.split('?');
     const body = raw ? JSON.parse(raw) : undefined;
-    seen.push({ path, headers: req.headers, body });
+    seen.push({ path: path!, query, headers: req.headers, body });
     const fn = routes[`${req.method} ${path}`];
     const out = fn?.(body);
     if (!fn || out === undefined) return void res.writeHead(404).end();
@@ -71,6 +95,7 @@ before(async () => {
   saveSettings('unmanic', { url: `${base}/unmanic` });
   saveSettings('audiobookshelf', { url: `${base}/abs`, apiKey: 'ak' });
   saveSettings('autobrr', { url: `${base}/autobrr`, apiKey: 'bk' });
+  saveSettings('opensubsonic', { url: base, apiKey: 'ak', serverName: 'Homelab Music' });
 });
 after(() => server.close());
 
@@ -115,6 +140,16 @@ describe('health probes', () => {
   test('Unmanic reads its version', async () => {
     fresh();
     assert.equal((await appProbe('unmanic')!()).version, '0.3.0');
+  });
+
+  test('OpenSubsonic signs in with the API key alone', async () => {
+    fresh();
+    const r = await appProbe('opensubsonic')!();
+    assert.equal(r.version, '3.4.0');
+    assert.equal(seen[0]?.path, '/rest/ping.view');
+    const q = new URLSearchParams(seen[0]?.query);
+    assert.equal(q.get('apiKey'), 'ak');
+    for (const p of ['u', 'p', 't', 's']) assert.equal(q.get(p), null, p);
   });
 });
 
@@ -197,5 +232,96 @@ describe('overviews', () => {
     assert.deepEqual(d.filters, { total: 2, enabled: 1 });
     assert.equal(d.releases[0]?.status, 'approved');
     assert.equal(d.releases[0]?.indexer, 'Idx');
+  });
+
+  test('OpenSubsonic: library counts, the server label and what is playing', async () => {
+    fresh();
+    const d = await extraOverview('opensubsonic');
+    assert.ok(d.kind === 'opensubsonic');
+    assert.equal(d.serverName, 'Homelab Music');
+    assert.deepEqual(d.stats, { artists: 3, albums: 2, songs: 20, playlists: 2, hours: 2 });
+    assert.deepEqual(d.playing[0], { id: 'sam:t1', title: 'Cardigan Weather', artist: 'Mara Ellis', album: 'Northbound', user: 'sam', minutesAgo: 2 });
+    assert.equal(d.playing[1]?.minutesAgo, 0);
+  });
+
+  test('OpenSubsonic with a username signs in with u and p, not the key', async () => {
+    fresh();
+    saveSettings('opensubsonic', { url: base, apiKey: 'pw', username: 'sam' });
+    const r = await appProbe('opensubsonic')!();
+    assert.equal(r.version, '3.4.0');
+    const q = new URLSearchParams(seen[0]?.query);
+    assert.equal(q.get('u'), 'sam');
+    assert.equal(q.get('p'), 'pw');
+    assert.equal(q.get('apiKey'), null);
+    saveSettings('opensubsonic', { url: base, apiKey: 'ak', serverName: 'Homelab Music' });
+  });
+
+  test('OpenSubsonic degrades when the server refuses a call', async () => {
+    fresh();
+    subsonicNowPlaying = false;
+    const d = await extraOverview('opensubsonic');
+    subsonicNowPlaying = true;
+    assert.ok(d.kind === 'opensubsonic');
+    assert.deepEqual(d.playing, []);
+    assert.equal(d.stats.albums, 2);
+  });
+
+  test('OpenSubsonic shows the Aurral queue read-only when the server is Aurral', async () => {
+    fresh();
+    const d = await extraOverview('opensubsonic');
+    assert.ok(d.kind === 'opensubsonic');
+    assert.ok(d.activity);
+    assert.equal(d.activity.total, 5);
+    assert.deepEqual(d.activity.counts.map((c) => c.id), ['downloading', 'review', 'failed']);
+    assert.equal(d.activity.items[0]?.title, 'Cardigan Weather');
+    assert.equal(d.activity.items[1]?.status, 'blocked');
+    assert.equal(d.activity.items[2]?.error, 'No usable source found');
+    const call = seen.find((s) => s.path === '/api/requests/page');
+    assert.ok(call);
+    assert.equal(call.headers['x-api-key'], 'ak');
+    const q = new URLSearchParams(call.query);
+    assert.equal(q.get('view'), 'queue');
+    assert.equal(q.get('limit'), '50');
+  });
+
+  test('OpenSubsonic never reads the queue in username mode or from a non-Aurral server', async () => {
+    fresh();
+    saveSettings('opensubsonic', { url: base, apiKey: 'pw', username: 'sam' });
+    const a = await extraOverview('opensubsonic');
+    assert.ok(a.kind === 'opensubsonic');
+    assert.equal(a.activity, undefined);
+    assert.equal(seen.some((s) => s.path === '/api/requests/page'), false);
+    saveSettings('opensubsonic', { url: base, apiKey: 'ak', serverName: 'Homelab Music' });
+    subsonicType = 'navidrome';
+    fresh();
+    const b = await extraOverview('opensubsonic');
+    assert.ok(b.kind === 'opensubsonic');
+    assert.equal(b.activity, undefined);
+    assert.equal(seen.some((s) => s.path === '/api/requests/page'), false);
+    subsonicType = 'aurral';
+  });
+
+  test('OpenSubsonic hides the queue silently when the server refuses it', async () => {
+    fresh();
+    aurralQueueOk = false;
+    const d = await extraOverview('opensubsonic');
+    aurralQueueOk = true;
+    assert.ok(d.kind === 'opensubsonic');
+    assert.equal(d.activity, undefined);
+    assert.equal(d.stats.albums, 2);
+  });
+
+  test('OpenSubsonic honours the extended-info switch', async () => {
+    fresh();
+    saveSettings('opensubsonic', { url: base, apiKey: 'ak', extendedInfo: false });
+    const off = await extraOverview('opensubsonic');
+    assert.ok(off.kind === 'opensubsonic');
+    assert.equal(off.activity, undefined);
+    assert.equal(seen.some((s) => s.path === '/api/requests/page'), false);
+    saveSettings('opensubsonic', { url: base, apiKey: 'ak', extendedInfo: true });
+    fresh();
+    const on = await extraOverview('opensubsonic');
+    assert.ok(on.kind === 'opensubsonic');
+    assert.ok(on.activity);
   });
 });
