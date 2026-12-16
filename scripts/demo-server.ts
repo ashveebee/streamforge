@@ -52,6 +52,8 @@ const SINGLE = true;
 // DEMO_APPS=1 shows setup step 2 ("Set up your apps") partway through.
 const APPS_SETUP = process.env.DEMO_APPS === '1';
 const APPS_CONNECTED = new Set<ServiceId>(['jellyfin', 'sonarr', 'seerr']);
+/** The label the demo OpenSubsonic server goes by; it replaces the generic name in the GUI. */
+const SUBSONIC_NAME = 'Homelab Music';
 // DEMO_REQUESTS=own uses StreamForge's own requests instead of Seerr.
 const OWN_REQUESTS = process.env.DEMO_REQUESTS === 'own';
 const START = Date.now();
@@ -525,7 +527,7 @@ function health(): HealthSnapshot {
     return {
       id,
       kind: id,
-      name: id === 'autobrr' ? 'autobrr' : id === 'opensubsonic' ? 'OpenSubsonic' : id[0]!.toUpperCase() + id.slice(1),
+      name: id === 'autobrr' ? 'autobrr' : id === 'opensubsonic' ? SUBSONIC_NAME : id[0]!.toUpperCase() + id.slice(1),
       configured: true,
       status: id === 'prowlarr' ? 'degraded' : 'healthy',
       reason: id === 'prowlarr' ? issues[0]!.message : undefined,
@@ -941,7 +943,7 @@ function settings(): ServiceSettingsView[] {
   const hints: Record<ServiceId, string | undefined> = { jellyfin: '••••7f3a', sonarr: '••••b21c', radarr: '••••9e04', prowlarr: '••••4d18', seerr: '••••0aa9', infinidisk: undefined, bazarr: '••••c55e', lidarr: '••••12fd', readarr: '••••e771', whisparr: '••••5b07', tdarr: undefined, unmanic: undefined, audiobookshelf: '••••a3c9', opensubsonic: '••••9c2e', autobrr: '••••77de', spokarr: '••••', shoko: undefined };
   return (Object.keys(VERSIONS) as ServiceId[]).map((id) => ({
     id,
-    name: id === 'autobrr' ? 'autobrr' : id === 'opensubsonic' ? 'OpenSubsonic' : id[0]!.toUpperCase() + id.slice(1),
+    name: id === 'autobrr' ? 'autobrr' : id === 'opensubsonic' ? SUBSONIC_NAME : id[0]!.toUpperCase() + id.slice(1),
     source: id === 'infinidisk' ? 'environment' : 'database',
     configured: !APPS_SETUP || APPS_CONNECTED.has(id),
     enabled: !disabledServices.has(id),
@@ -954,7 +956,7 @@ function settings(): ServiceSettingsView[] {
     apiKeySet: !!hints[id],
     apiKeyHint: hints[id],
     ...(id === 'infinidisk' ? { authHeader: 'X-Api-Key', statusPath: '/api/v1/status', healthPath: '', mounts: [] } : {}),
-    ...(id === 'spokarr' ? { username: 'alex' } : id === 'shoko' ? { username: 'Default' } : id === 'opensubsonic' ? { username: '', serverName: 'Homelab Music' } : {}),
+    ...(id === 'spokarr' ? { username: 'alex' } : id === 'shoko' ? { username: 'Default' } : id === 'opensubsonic' ? { username: '', serverName: SUBSONIC_NAME } : {}),
   }));
 }
 
@@ -1074,6 +1076,8 @@ app.get('/api/auth/server', json(() => ({ name: 'Homelab', version: '10.11.2', o
 app.get('/api/config', json(() => ({
   services: Object.fromEntries((Object.keys(VERSIONS) as ServiceId[]).map((k) => [k, !disabledServices.has(k)])),
   enabled: Object.fromEntries((Object.keys(VERSIONS) as ServiceId[]).map((k) => [k, !disabledServices.has(k)])),
+  // Only the names that differ from the defaults — OpenSubsonic wears your server's label.
+  names: { opensubsonic: SUBSONIC_NAME },
   instances: [
     { id: 'sonarr', kind: 'sonarr', name: 'Sonarr', primary: true },
     { id: 'radarr', kind: 'radarr', name: 'Radarr', primary: true },
@@ -1758,7 +1762,7 @@ app.get('/api/audiobookshelf/overview', json(() => ({
 })));
 app.get('/api/opensubsonic/overview', json(() => ({
   kind: 'opensubsonic',
-  serverName: 'Homelab Music',
+  serverName: SUBSONIC_NAME,
   stats: { artists: 1284, albums: 3917, songs: 42630, playlists: 58, hours: 6120 },
   playing: [
     { id: 'p1', title: 'Cardigan Weather', artist: 'Mara Ellis', album: 'Northbound', user: 'Sam', minutesAgo: 2 },

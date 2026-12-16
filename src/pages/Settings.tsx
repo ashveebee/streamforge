@@ -202,6 +202,8 @@ function toInput(id: ServiceId, f: FormState): ServiceSettingsInput {
 function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
   const t = useT();
   const meta = SERVICES[s.id];
+  // The server may rename a service (OpenSubsonic wears your own server's label).
+  const name = s.name ?? meta.name;
   const help = HELP[s.id];
   const { logout } = useAuth();
   const health = useHealth();
@@ -278,7 +280,7 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
             >
               <ServiceIcon id={s.id} size={36} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold tracking-tight">{meta.name}</span>
+                <span className="block text-[15px] font-semibold tracking-tight">{name}</span>
                 <span className="block truncate text-xs text-ink-3">{!open && (s.publicUrl || s.url) ? s.publicUrl || s.url : meta.tagline}</span>
               </span>
             </button>
@@ -286,13 +288,13 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
               <SourceBadge s={s} />
               {!s.enabled ? <Pill>{t('settings.service.disabled')}</Pill> : status && <StatusBadge status={status} />}
             </div>
-            {s.enabled && <ConfigureLink id={s.id === 'jellyfin' ? 'media' : s.id} name={meta.name} />}
+            {s.enabled && <ConfigureLink id={s.id === 'jellyfin' ? 'media' : s.id} name={name} />}
             {s.canDisable && (
               <Switch
                 checked={s.enabled}
                 disabled={toggle.isPending}
                 onChange={(v) => toggle.mutate(v)}
-                label={s.enabled ? t('settings.service.disable', { name: meta.name }) : t('settings.service.enable', { name: meta.name })}
+                label={s.enabled ? t('settings.service.disable', { name }) : t('settings.service.enable', { name })}
                 className="ml-1"
               />
             )}
@@ -301,7 +303,7 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
               onClick={() => setOpen(!open)}
               aria-expanded={open}
               aria-controls={`${s.id}-settings`}
-              aria-label={open ? t('settings.service.closeSettings', { name: meta.name }) : t('settings.service.openSettings', { name: meta.name })}
+              aria-label={open ? t('settings.service.closeSettings', { name }) : t('settings.service.openSettings', { name })}
               className="grid size-8 place-items-center rounded-lg text-ink-3 transition hover:bg-white/[0.06] hover:text-ink"
             >
               <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
@@ -343,7 +345,7 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
               label={t('settings.service.publicAddress')}
               htmlFor={`${s.id}-public`}
               error={fieldError('publicUrl')}
-              help={t(s.id === 'jellyfin' ? 'settings.service.publicHelpJellyfin' : 'settings.service.publicHelp', { name: meta.name })}
+              help={t(s.id === 'jellyfin' ? 'settings.service.publicHelpJellyfin' : 'settings.service.publicHelp', { name })}
             >
               <input
                 id={`${s.id}-public`}

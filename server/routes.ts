@@ -10,7 +10,7 @@ import { clientRouter } from './clientRoutes.js';
 import { ctxOf, requireAdmin, requireAuth } from './auth.js';
 import { allowedAreas, canSee, requireArea } from './access.js';
 import { downloadSnapshot, healthSnapshot, recheck } from './health.js';
-import { isConfigured, isEnabled, SERVICE_IDS, serviceSettings, setEnabled } from './settings.js';
+import { isConfigured, isEnabled, serviceName, SERVICE_IDS, SERVICE_NAMES, serviceSettings, setEnabled } from './settings.js';
 import { hasClients } from './services/clients/index.js';
 import { settingsRouter } from './settingsRoutes.js';
 import { configureRouter } from './configureRoutes.js';
@@ -85,6 +85,8 @@ api.get('/config', async (req, res) => {
     // A service the user can't see counts as switched off for them.
     // With Silo's own requests, the Requests area is on even when Seerr itself is switched off.
     enabled: Object.fromEntries(SERVICE_IDS.map((id) => [id, (isEnabled(id) || (id === 'seerr' && (knownRequestSource() === 'silo' || knownRequestSource() === 'streamforge'))) && canSee(req, id)])),
+    /** Display names that differ from the defaults — OpenSubsonic wears your server's own label. */
+    names: Object.fromEntries(SERVICE_IDS.filter((id) => serviceName(id) !== SERVICE_NAMES[id]).map((id) => [id, serviceName(id)])),
     instances: arrInstances()
       .filter((i) => canSee(req, i.kind))
       .map((i) => ({ id: i.id, kind: i.kind, name: i.name, primary: i.primary })),

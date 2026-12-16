@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { AlertTriangle, Antenna, BookHeadphones, Check, CircleCheck, CircleX, Clock, Cpu, Disc3, Download, Eye, Filter, HardDrive, Headphones, Inbox, Library, ListTodo, LoaderCircle, Music, Radio, Server, Send, Sparkles, Users, Workflow, X } from 'lucide-react';
 import { useAppOverview, useSpokarrDecide, type AppOverview, type AudiobookshelfOverview, type AutobrrOverview, type ExtraAppId, type OpenSubsonicOverview, type SpokarrOverview, type SpokarrRequest, type TdarrOverview, type UnmanicOverview, type WhisparrOverview } from '@/hooks/useApps';
+import { useServiceConfig } from '@/hooks/queries';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
 import { bytes, compact, num, relative } from '@/lib/format';
@@ -401,10 +402,12 @@ function Body({ d, color }: { d: AppOverview; color: string }) {
 export function AppPage({ id }: { id: ExtraAppId }) {
   const q = useAppOverview(id);
   const meta = SERVICES[id];
+  // OpenSubsonic can wear the name you give your server; everything else keeps its own.
+  const name = useServiceConfig().data?.names?.[id] ?? meta.name;
   return (
     <>
       <ServiceHeader id={id} />
-      <QueryState query={q} skeleton={<PageLoader label={t('ext.apps.loading', { name: meta.name })} />}>
+      <QueryState query={q} skeleton={<PageLoader label={t('ext.apps.loading', { name })} />}>
         {(d) => <Body d={d} color={meta.color} />}
       </QueryState>
     </>

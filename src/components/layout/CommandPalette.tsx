@@ -76,7 +76,7 @@ function usePages(): PageCmd[] {
     }
     for (const id of Object.keys(SERVICES) as ServiceId[]) {
       if (cfg && !cfg.enabled[id]) continue;
-      out.push({ key: `p:${SERVICES[id].path}`, label: SERVICES[id].name, path: SERVICES[id].path, icon: SERVICES[id].icon, keywords: SERVICES[id].tagline });
+      out.push({ key: `p:${SERVICES[id].path}`, label: cfg?.names?.[id] ?? SERVICES[id].name, path: SERVICES[id].path, icon: SERVICES[id].icon, keywords: SERVICES[id].tagline });
     }
     // Emby and Plex pages, once a server of that kind is set up.
     for (const t of ['emby', 'plex'] as const) {

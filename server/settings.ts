@@ -308,12 +308,22 @@ export function keyHint(key?: string) {
   return key.length >= 12 ? `••••${key.slice(-4)}` : '••••';
 }
 
+/** The name to show for a service. OpenSubsonic wears the label you give your
+ *  server ("Navidrome", "Aurral", …) when you set one; everything else keeps its name. */
+export function serviceName(id: ServiceId): string {
+  if (id === 'opensubsonic') {
+    const named = resolve(id).settings.serverName?.trim();
+    if (named) return named;
+  }
+  return SERVICE_NAMES[id];
+}
+
 export function describe(id: ServiceId) {
   const r = resolve(id);
   const s = r.settings;
   return {
     id,
-    name: SERVICE_NAMES[id],
+    name: serviceName(id),
     source: r.source,
     configured: isComplete(id, s),
     enabled: isEnabled(id),

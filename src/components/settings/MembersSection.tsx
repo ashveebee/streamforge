@@ -1,7 +1,7 @@
 import { Users } from 'lucide-react';
-import { useMainServer, useMemberAccess, useSaveMemberAccess } from '@/hooks/queries';
+import { useMainServer, useMemberAccess, useSaveMemberAccess, useServiceConfig } from '@/hooks/queries';
 import { cn } from '@/lib/cn';
-import type { Area } from '@/lib/types';
+import type { Area, ServiceId } from '@/lib/types';
 import { Card } from '@/components/ui/Card';
 import { Switch } from '@/components/ui/Switch';
 import { t, type MessageKey } from '@/i18n';
@@ -16,13 +16,14 @@ const KEYS: Partial<Record<Area, MessageKey>> = {
   downloads: 'settings.tabs.downloads.label',
   requests: 'sec.members.requests',
 };
-const label = (a: Area) => NAMES[a] ?? (KEYS[a] ? t(KEYS[a]) : a);
+const label = (a: Area, names?: Partial<Record<ServiceId, string>>) => names?.[a as ServiceId] ?? NAMES[a] ?? (KEYS[a] ? t(KEYS[a]) : a);
 
 /** Whether non-admin Jellyfin users can sign in, and which pages they see. */
 export function MembersSection() {
   const main = useMainServer();
   const q = useMemberAccess();
   const save = useSaveMemberAccess();
+  const names = useServiceConfig().data?.names;
   const d = q.data;
   if (!d) return null;
   const toggle = (a: Area) => save.mutate({ areas: d.areas.includes(a) ? d.areas.filter((x) => x !== a) : [...d.areas, a] });
@@ -53,7 +54,7 @@ export function MembersSection() {
                     onClick={() => toggle(a)}
                     className={cn('rounded-lg border px-2.5 py-1 text-xs transition', on ? 'border-brand/40 bg-brand/10 text-ink' : 'border-line text-ink-4 hover:text-ink-2')}
                   >
-                    {label(a)}
+                    {label(a, names)}
                   </button>
                 );
               })}
