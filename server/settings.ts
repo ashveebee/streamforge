@@ -43,6 +43,8 @@ export interface ServiceSettings {
   username?: string;
   /** OpenSubsonic only: a label for the connected server, shown on its page. */
   serverName?: string;
+  /** OpenSubsonic only: show extended info — Aurral's download queue and its states. On by default. */
+  extendedInfo?: boolean;
   /** Infinidisk only. */
   authHeader?: string;
   statusPath?: string;
@@ -109,6 +111,7 @@ function clean(s: ServiceSettings): ServiceSettings {
     const v = s[k]?.trim();
     if (v) out[k] = v;
   }
+  if (typeof s.extendedInfo === 'boolean') out.extendedInfo = s.extendedInfo;
   if (s.mounts?.length) out.mounts = s.mounts.map((m) => m.trim()).filter(Boolean);
   if (!out.mounts?.length) delete out.mounts;
   return out;
@@ -338,7 +341,7 @@ export function describe(id: ServiceId) {
     // OpenSubsonic signs in with a username the same way.
     apiKeyHint: id === 'spokarr' || id === 'shoko' || (id === 'opensubsonic' && s.username) ? (s.apiKey ? '••••' : undefined) : keyHint(s.apiKey),
     ...(id === 'spokarr' || id === 'shoko' || id === 'opensubsonic' ? { username: s.username ?? '' } : {}),
-    ...(id === 'opensubsonic' ? { serverName: s.serverName ?? '' } : {}),
+    ...(id === 'opensubsonic' ? { serverName: s.serverName ?? '', extendedInfo: s.extendedInfo !== false } : {}),
     ...(id === 'infinidisk'
       ? {
           authHeader: s.authHeader ?? INFINIDISK_DEFAULTS.authHeader,

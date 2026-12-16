@@ -141,6 +141,8 @@ const ext: Messages['ext'] = {
         review: 'Prüfung nötig',
         failed: 'Fehlgeschlagen',
       },
+      extendedInfo: 'Erweiterte Infos',
+      extendedInfoHelp: 'Aurral hat einige Zusatzfunktionen: Mit erweiterten Infos zeigt ein Aurral-Server auf seiner Seite auch die Download-Warteschlange und ihre Zustände. Andere Server unterstützen die Zusatzfunktionen nicht — der Bereich verschwindet dort.',
     },
     seen: 'Gesehene Releases',
     approved: 'An Clients gesendet',

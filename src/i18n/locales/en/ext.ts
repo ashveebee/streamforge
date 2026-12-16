@@ -140,6 +140,8 @@ export default {
         review: 'Needs review',
         failed: 'Failed',
       },
+      extendedInfo: 'Extended info',
+      extendedInfoHelp: 'Aurral has some extra functionality: with extended info on, an Aurral server also shows its download queue and its states on the page. Other servers do not support the extras — the section disappears on them.',
     },
     seen: 'Releases seen',
     approved: 'Sent to clients',

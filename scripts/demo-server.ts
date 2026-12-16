@@ -892,6 +892,9 @@ function infinidisk(): InfinidiskOverview {
 }
 
 const disabledServices = new Set<ServiceId>();
+// What the settings card "saved" during this demo run — enough for the
+// Extended info switch to visibly do something without a real database.
+const demoSaved: Partial<Record<ServiceId, { extendedInfo?: boolean; [k: string]: unknown }>> = {};
 const autoImport: AutoImportStatus = {
   settings: { enabled: true, intervalMinutes: 15 },
   intervals: [5, 15, 30, 60, 180, 360],
@@ -956,7 +959,7 @@ function settings(): ServiceSettingsView[] {
     apiKeySet: !!hints[id],
     apiKeyHint: hints[id],
     ...(id === 'infinidisk' ? { authHeader: 'X-Api-Key', statusPath: '/api/v1/status', healthPath: '', mounts: [] } : {}),
-    ...(id === 'spokarr' ? { username: 'alex' } : id === 'shoko' ? { username: 'Default' } : id === 'opensubsonic' ? { username: '', serverName: SUBSONIC_NAME } : {}),
+    ...(id === 'spokarr' ? { username: 'alex' } : id === 'shoko' ? { username: 'Default' } : id === 'opensubsonic' ? { username: '', serverName: SUBSONIC_NAME, extendedInfo: demoSaved.opensubsonic?.extendedInfo !== false } : {}),
   }));
 }
 
@@ -1768,22 +1771,27 @@ app.get('/api/opensubsonic/overview', json(() => ({
     { id: 'p1', title: 'Cardigan Weather', artist: 'Mara Ellis', album: 'Northbound', user: 'Sam', minutesAgo: 2 },
     { id: 'p2', title: 'Slow Signal', artist: 'Pia Lund', album: 'Copper Valley', user: 'Robin', minutesAgo: 0 },
   ],
-  activity: {
-    total: 5,
-    counts: [
-      { id: 'downloading', label: 'Downloading', count: 2 },
-      { id: 'queued', label: 'Queued', count: 1 },
-      { id: 'review', label: 'Review', count: 1 },
-      { id: 'failed', label: 'Failed', count: 1 },
-    ],
-    items: [
-      { id: 'q1', title: 'Cardigan Weather', artist: 'Mara Ellis', album: 'Northbound', status: 'processing', statusLabel: 'Downloading', progressLabel: '64%', causeKind: 'playlist', causeName: 'Road Trip' },
-      { id: 'q2', title: 'Slow Signal', artist: 'Pia Lund', album: 'Copper Valley', status: 'processing', statusLabel: 'Downloading', progressLabel: '12%', causeKind: 'playlist', causeName: 'Night Drive' },
-      { id: 'q3', title: 'The Long Way Home', artist: 'Mara Ellis', status: 'pending', statusLabel: 'Queued', causeKind: 'manual' },
-      { id: 'q4', title: 'Lanterns Over Kell', artist: 'J. Okafor', status: 'blocked', statusLabel: 'Needs review', error: null, progressLabel: null, causeKind: 'playlist', causeName: 'Road Trip' },
-      { id: 'q5', title: 'Signal Fire', artist: 'K. Mensah', status: 'failed', statusLabel: 'Failed', error: 'No usable source found', progressLabel: null, causeKind: 'playlist', causeName: 'Night Drive' },
-    ],
-  },
+  // The Extended info switch in Settings decides whether this section exists.
+  ...(demoSaved.opensubsonic?.extendedInfo === false
+    ? {}
+    : {
+        activity: {
+          total: 5,
+          counts: [
+            { id: 'downloading', label: 'Downloading', count: 2 },
+            { id: 'queued', label: 'Queued', count: 1 },
+            { id: 'review', label: 'Review', count: 1 },
+            { id: 'failed', label: 'Failed', count: 1 },
+          ],
+          items: [
+            { id: 'q1', title: 'Cardigan Weather', artist: 'Mara Ellis', album: 'Northbound', status: 'processing', statusLabel: 'Downloading', progressLabel: '64%', causeKind: 'playlist', causeName: 'Road Trip' },
+            { id: 'q2', title: 'Slow Signal', artist: 'Pia Lund', album: 'Copper Valley', status: 'processing', statusLabel: 'Downloading', progressLabel: '12%', causeKind: 'playlist', causeName: 'Night Drive' },
+            { id: 'q3', title: 'The Long Way Home', artist: 'Mara Ellis', status: 'pending', statusLabel: 'Queued', causeKind: 'manual' },
+            { id: 'q4', title: 'Lanterns Over Kell', artist: 'J. Okafor', status: 'blocked', statusLabel: 'Needs review', error: null, progressLabel: null, causeKind: 'playlist', causeName: 'Road Trip' },
+            { id: 'q5', title: 'Signal Fire', artist: 'K. Mensah', status: 'failed', statusLabel: 'Failed', error: 'No usable source found', progressLabel: null, causeKind: 'playlist', causeName: 'Night Drive' },
+          ],
+        },
+      }),
 })));
 const spokarrBook = (id: string, title: string, author: string, status: string, user: string, ago: number, extra: Record<string, unknown> = {}) => ({ id, title, author, status, stalled: false, user, at: iso(ago * HOUR), updatedAt: iso(ago * HOUR * 0.5), ...extra });
 app.get('/api/spokarr/overview', json(() => ({
@@ -2657,7 +2665,9 @@ app.post('/api/settings/services/:id/test', (req, res) => {
   res.json({ ok: true, version: VERSIONS[id], latencyMs: BASE_MS[id] ?? 50, issues: [] });
 });
 app.put('/api/settings/services/:id', (req, res) => {
-  const s = settings().find((x) => x.id === req.params.id);
+  const id = req.params.id as ServiceId;
+  demoSaved[id] = { ...(demoSaved[id] ?? {}), ...(req.body ?? {}) };
+  const s = settings().find((x) => x.id === id);
   res.json({ service: s, signedOut: false });
 });
 app.put('/api/settings/services/:id/enabled', (req, res) => {

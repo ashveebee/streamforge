@@ -75,6 +75,7 @@ const schema = z.object({
   OPENSUBSONIC_API_KEY: optionalString,
   OPENSUBSONIC_USERNAME: optionalString,
   OPENSUBSONIC_SERVER_NAME: optionalString,
+  OPENSUBSONIC_EXTENDED_INFO: bool(true),
   AUTOBRR_URL: optionalUrl,
   AUTOBRR_PUBLIC_URL: optionalUrl,
   AUTOBRR_API_KEY: optionalString,
@@ -155,7 +156,7 @@ export const config = {
     unmanic: { url: env.UNMANIC_URL, publicUrl: env.UNMANIC_PUBLIC_URL, apiKey: env.UNMANIC_API_KEY },
     audiobookshelf: { url: env.AUDIOBOOKSHELF_URL, publicUrl: env.AUDIOBOOKSHELF_PUBLIC_URL, apiKey: env.AUDIOBOOKSHELF_API_KEY },
     // OpenSubsonic speaks the OpenSubsonic API. The API key is sent on its own; with a username set, the key field is the account password instead.
-    opensubsonic: { url: env.OPENSUBSONIC_URL, publicUrl: env.OPENSUBSONIC_PUBLIC_URL, apiKey: env.OPENSUBSONIC_API_KEY, username: env.OPENSUBSONIC_USERNAME, serverName: env.OPENSUBSONIC_SERVER_NAME },
+    opensubsonic: { url: env.OPENSUBSONIC_URL, publicUrl: env.OPENSUBSONIC_PUBLIC_URL, apiKey: env.OPENSUBSONIC_API_KEY, username: env.OPENSUBSONIC_USERNAME, serverName: env.OPENSUBSONIC_SERVER_NAME, extendedInfo: env.OPENSUBSONIC_EXTENDED_INFO },
     autobrr: { url: env.AUTOBRR_URL, publicUrl: env.AUTOBRR_PUBLIC_URL, apiKey: env.AUTOBRR_API_KEY },
     // Spokarr has no API key: it signs in with an account, and the password sits where a key would.
     spokarr: { url: env.SPOKARR_URL, publicUrl: env.SPOKARR_PUBLIC_URL, username: env.SPOKARR_USERNAME, apiKey: env.SPOKARR_PASSWORD },

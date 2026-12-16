@@ -103,6 +103,8 @@ const body = z
     username: z.string().trim().max(256).optional(),
     /** OpenSubsonic only: a label for the connected server. */
     serverName: z.string().trim().max(128).optional(),
+    /** OpenSubsonic only: show extended info (Aurral's extras). */
+    extendedInfo: z.boolean().optional(),
     authHeader: z
       .string()
       .trim()
@@ -127,6 +129,7 @@ function merge(id: ServiceId, b: Body): ServiceSettings {
   if (b.apiKey !== undefined) next.apiKey = b.apiKey;
   if (id === 'spokarr' || id === 'shoko' || id === 'opensubsonic') next.username = b.username ?? current.username;
   if (id === 'opensubsonic') next.serverName = b.serverName ?? current.serverName;
+  if (id === 'opensubsonic') next.extendedInfo = b.extendedInfo ?? current.extendedInfo;
   if (id === 'infinidisk') {
     next.authHeader = b.authHeader ?? current.authHeader;
     next.statusPath = b.statusPath ?? current.statusPath;

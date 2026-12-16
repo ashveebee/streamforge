@@ -141,6 +141,8 @@ const ext: Messages['ext'] = {
         review: 'Requiere revisión',
         failed: 'Fallido',
       },
+      extendedInfo: 'Información ampliada',
+      extendedInfoHelp: 'Aurral tiene funciones adicionales: con la información ampliada activada, un servidor Aurral también muestra en su página la cola de descargas y sus estados. Otros servidores no admiten las funciones adicionales: la sección desaparece en ellos.',
     },
     seen: 'Lanzamientos vistos',
     approved: 'Enviados a clientes',

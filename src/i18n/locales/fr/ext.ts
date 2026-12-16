@@ -141,6 +141,8 @@ const ext: Messages['ext'] = {
         review: 'À vérifier',
         failed: 'Échoué',
       },
+      extendedInfo: 'Infos étendues',
+      extendedInfoHelp: 'Aurral possède des fonctionnalités supplémentaires : avec les infos étendues activées, un serveur Aurral affiche aussi sur sa page la file de téléchargements et ses états. Les autres serveurs ne prennent pas en charge ces extras : la section disparaît chez eux.',
     },
     seen: 'Sorties vues',
     approved: 'Envoyés aux clients',

@@ -310,4 +310,18 @@ describe('overviews', () => {
     assert.equal(d.activity, undefined);
     assert.equal(d.stats.albums, 2);
   });
+
+  test('OpenSubsonic honours the extended-info switch', async () => {
+    fresh();
+    saveSettings('opensubsonic', { url: base, apiKey: 'ak', extendedInfo: false });
+    const off = await extraOverview('opensubsonic');
+    assert.ok(off.kind === 'opensubsonic');
+    assert.equal(off.activity, undefined);
+    assert.equal(seen.some((s) => s.path === '/api/requests/page'), false);
+    saveSettings('opensubsonic', { url: base, apiKey: 'ak', extendedInfo: true });
+    fresh();
+    const on = await extraOverview('opensubsonic');
+    assert.ok(on.kind === 'opensubsonic');
+    assert.ok(on.activity);
+  });
 });

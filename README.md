@@ -167,7 +167,8 @@ server.
     right now.
   - *OpenSubsonic:* any Subsonic-compatible music server — library counts,
     playtime and what's playing right now, under the name you give it. On
-    Aurral servers, also its download queue, read-only.
+    Aurral servers, also its download queue, read-only; the *Extended info*
+    switch in Settings controls it, and other servers never show it.
   - *Spokarr:* audiobook requests awaiting approval (approve or decline them
     here), what's downloading, and recent requests.
   - *autobrr:* releases seen, sent to your clients and filtered out, recent

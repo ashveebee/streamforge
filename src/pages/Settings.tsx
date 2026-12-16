@@ -165,6 +165,7 @@ interface FormState {
   clearKey: boolean;
   username: string;
   serverName: string;
+  extendedInfo: boolean;
   authHeader: string;
   statusPath: string;
   healthPath: string;
@@ -178,6 +179,7 @@ const initial = (s: ServiceSettingsView): FormState => ({
   clearKey: false,
   username: s.username ?? '',
   serverName: s.serverName ?? '',
+  extendedInfo: s.extendedInfo !== false,
   authHeader: s.authHeader ?? '',
   statusPath: s.statusPath ?? '',
   healthPath: s.healthPath ?? '',
@@ -190,6 +192,7 @@ function toInput(id: ServiceId, f: FormState): ServiceSettingsInput {
   else if (f.clearKey) input.apiKey = '';
   if (id === 'spokarr' || id === 'shoko' || id === 'opensubsonic') input.username = f.username.trim();
   if (id === 'opensubsonic') input.serverName = f.serverName.trim();
+  if (id === 'opensubsonic') input.extendedInfo = f.extendedInfo;
   if (id === 'infinidisk') {
     input.authHeader = f.authHeader.trim();
     input.statusPath = f.statusPath.trim();
@@ -374,6 +377,16 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
                   onChange={(e) => set('serverName', e.target.value)}
                 />
               </Field>
+            )}
+
+            {s.id === 'opensubsonic' && (
+              <div className="flex items-start justify-between gap-3 rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="block text-xs font-medium text-ink">{t('ext.apps.opensubsonic.extendedInfo')}</span>
+                  <span className="mt-0.5 block text-[11px] leading-relaxed text-ink-3">{t('ext.apps.opensubsonic.extendedInfoHelp')}</span>
+                </span>
+                <Switch checked={form.extendedInfo} onChange={(v) => set('extendedInfo', v)} label={t('ext.apps.opensubsonic.extendedInfo')} className="mt-0.5 shrink-0" />
+              </div>
             )}
 
             {(isPassword || s.id === 'opensubsonic') && (

@@ -496,6 +496,8 @@ async function opensubsonicOverview() {
     }),
     cache.get('opensubsonic:activity', 30_000, async () => {
       try {
+        // The Extended info switch in Settings can turn the section off.
+        if (settings.extendedInfo === false) return undefined;
         // Only a server that calls itself Aurral has the private queue surface.
         const ping = await api.call<SubsonicEnvelope>('ping');
         if (ping.type?.toLowerCase() !== 'aurral') return undefined;

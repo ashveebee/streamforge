@@ -459,6 +459,8 @@ export interface ServiceSettingsView {
   username?: string;
   /** OpenSubsonic only: a label for the connected server, shown on its page. */
   serverName?: string;
+  /** OpenSubsonic only: show extended info (Aurral's download queue). */
+  extendedInfo?: boolean;
   /** Infinidisk only. */
   authHeader?: string;
   statusPath?: string;
@@ -541,6 +543,8 @@ export interface ServiceSettingsInput {
   username?: string;
   /** OpenSubsonic only: a label for the connected server. */
   serverName?: string;
+  /** OpenSubsonic only: show extended info (Aurral's download queue). */
+  extendedInfo?: boolean;
   authHeader?: string;
   statusPath?: string;
   healthPath?: string;
