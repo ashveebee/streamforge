@@ -1,29 +1,34 @@
 import { createHash } from 'node:crypto';
 import { cache } from '../lib/cache.js';
 import { buildUrl, createClient, requestJson, requestRaw, UpstreamError, type ServiceClient } from '../lib/http.js';
-import { derived, serviceSettings, type ServiceSettings } from '../settings.js';
+import { derived, resolve, serviceSettings, type ServiceSettings } from '../settings.js';
 import { arrProbe } from './arr.js';
 import type { HealthIssue, HealthProbe } from './types.js';
 
 /*
- * Five more apps, each with a health check and an overview page:
+ * Seven more apps, each with a health check and an overview page:
  *
  *  - Whisparr: an *arr (v2 is built on Radarr, v3 on Sonarr); both are read.
  *  - Tdarr: transcoding nodes, workers, its queue and space saved.
  *  - Unmanic: workers, pending tasks and recently finished ones.
  *  - Audiobookshelf: libraries and who's listening now.
+ *  - OpenSubsonic: a music server on the OpenSubsonic API — what's playing
+ *    and library counts. Aurral, Navidrome and friends all speak it.
  *  - autobrr: IRC announce channels, filters and recent releases.
  *  - Spokarr: audiobook requests, with approve and decline.
  *
  * Tdarr and Unmanic work without a key unless their authentication is on.
  * Spokarr has no API key: it signs in with an account (see below).
+ * OpenSubsonic signs in with an API key sent on its own, or a username
+ * and password (see below).
  */
 
-export type ExtraAppId = 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'autobrr' | 'spokarr';
-export const EXTRA_APPS: ExtraAppId[] = ['whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr'];
+export type ExtraAppId = 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'opensubsonic' | 'autobrr' | 'spokarr';
+export const EXTRA_APPS: ExtraAppId[] = ['whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'opensubsonic', 'autobrr', 'spokarr'];
 
-type KeyedAppId = Exclude<ExtraAppId, 'spokarr'>;
-const KEYED_APPS = EXTRA_APPS.filter((id): id is KeyedAppId => id !== 'spokarr');
+// OpenSubsonic authenticates through query parameters, not headers.
+type KeyedAppId = Exclude<ExtraAppId, 'spokarr' | 'opensubsonic'>;
+const KEYED_APPS = EXTRA_APPS.filter((id): id is KeyedAppId => id !== 'spokarr' && id !== 'opensubsonic');
 
 const headersFor = (id: KeyedAppId, apiKey?: string): Record<string, string> => {
   if (!apiKey) return {};
@@ -282,6 +287,155 @@ async function absOverview() {
       device: s.deviceInfo?.clientName ?? s.deviceInfo?.deviceName ?? s.deviceInfo?.model,
       progress: s.duration ? Math.max(0, Math.min(1, (s.currentTime ?? 0) / s.duration)) : undefined,
     })),
+  };
+}
+
+/* ------------------------------- OpenSubsonic ------------------------------ */
+
+/*
+ * A music server on the OpenSubsonic API — Aurral, Navidrome and friends.
+ * This integration speaks the API itself, not any one server's extras.
+ *
+ * Sign-in is the OpenSubsonic way when possible: an API key sent alone as
+ * the `apiKey` parameter. With a username set, the key field instead holds
+ * the account password and calls sign in the classic u/p way — for servers
+ * without the apiKeyAuthentication extension.
+ */
+
+const SUBSONIC_PROTOCOL = '1.16.1';
+const SUBSONIC_CLIENT = 'streamforge';
+
+interface SubsonicEnvelope {
+  status?: string;
+  version?: string;
+  type?: string;
+  serverVersion?: string;
+  error?: { code?: number; message?: string };
+}
+interface SubsonicAlbumSummary {
+  songCount?: number;
+  duration?: number;
+}
+interface SubsonicPlayingEntry {
+  id?: string;
+  title?: string;
+  artist?: string;
+  album?: string;
+  username?: string;
+  minutesAgo?: number;
+}
+interface SubsonicIndexArtist {
+  id?: string;
+  name?: string;
+}
+
+type SubsonicSettings = Pick<ServiceSettings, 'url' | 'apiKey' | 'username'>;
+
+interface SubsonicApi {
+  call<T = SubsonicEnvelope>(method: string, params?: Record<string, string | number>): Promise<T & SubsonicEnvelope>;
+}
+
+function subsonicApi(s: SubsonicSettings | undefined): SubsonicApi | undefined {
+  if (!s?.url || !s.apiKey) return undefined;
+  const c = createClient('opensubsonic', s.url, {});
+  // The OpenSubsonic apiKey parameter must stand alone; with a username the
+  // key field holds the password and calls use classic u/p instead.
+  const auth: Record<string, string> = s.username ? { u: s.username, p: s.apiKey } : { apiKey: s.apiKey };
+  return {
+    async call<T>(method: string, params: Record<string, string | number> = {}): Promise<T & SubsonicEnvelope> {
+      const body = await c.get<{ 'subsonic-response'?: T & SubsonicEnvelope }>(`/rest/${method}.view`, { v: SUBSONIC_PROTOCOL, c: SUBSONIC_CLIENT, f: 'json', ...auth, ...params });
+      // Subsonic answers HTTP 200 even for refusals; the envelope says whether it worked.
+      const env = body['subsonic-response'];
+      if (!env || env.status !== 'ok') {
+        const code = env?.error?.code ?? 0;
+        throw new UpstreamError(`OpenSubsonic error ${code}: ${env?.error?.message ?? 'the server sent no subsonic-response'}`, 502, 'opensubsonic');
+      }
+      return env;
+    },
+  };
+}
+
+const savedSubsonicApi = () => subsonicApi(resolve('opensubsonic').settings);
+
+async function opensubsonicProbe(api: SubsonicApi): Promise<HealthProbe> {
+  // ping proves the sign-in; the envelope carries what the server calls itself.
+  const ping = await api.call<SubsonicEnvelope>('ping');
+  return { version: ping.serverVersion, issues: [] };
+}
+
+/*
+ * Library counts: no OpenSubsonic endpoint reports totals, and album listings
+ * cap at 500 a page, so the counts are walked a page at a time. A server that
+ * answers none of it degrades to nothing rather than a wrong number.
+ */
+const SUBSONIC_ALBUM_PAGE = 500;
+const SUBSONIC_MAX_ALBUM_PAGES = 24;
+
+async function opensubsonicAlbums(api: SubsonicApi) {
+  let albums = 0;
+  let songs = 0;
+  let seconds = 0;
+  for (let page = 0; page < SUBSONIC_MAX_ALBUM_PAGES; page++) {
+    const data = await api.call<{ albumList2?: { album?: SubsonicAlbumSummary[] } }>('getAlbumList2', { offset: page * SUBSONIC_ALBUM_PAGE, size: SUBSONIC_ALBUM_PAGE });
+    const list = data.albumList2?.album ?? [];
+    albums += list.length;
+    songs += list.reduce((n, a) => n + (a.songCount ?? 0), 0);
+    seconds += list.reduce((n, a) => n + (a.duration ?? 0), 0);
+    if (list.length < SUBSONIC_ALBUM_PAGE) return { albums, songs, hours: Math.round(seconds / 3600) };
+  }
+  // Hit the page cap: any count would be a lower bound, so report nothing.
+  return undefined;
+}
+
+async function opensubsonicOverview() {
+  const api = savedSubsonicApi();
+  if (!api) throw new UpstreamError('Not configured', 404, 'opensubsonic');
+  const serverName = resolve('opensubsonic').settings.serverName?.trim() || undefined;
+  const [artists, albums, playlists, playing] = await Promise.all([
+    cache.get('opensubsonic:artists', 10 * 60_000, async () => {
+      try {
+        const data = await api.call<{ indexes?: { index?: { artist?: SubsonicIndexArtist[] }[] } }>('getIndexes');
+        return (data.indexes?.index ?? []).reduce((n, g) => n + (g.artist?.length ?? 0), 0);
+      } catch {
+        return null;
+      }
+    }),
+    cache.get('opensubsonic:albums', 10 * 60_000, () => opensubsonicAlbums(api).catch(() => null)),
+    cache.get('opensubsonic:playlists', 5 * 60_000, async () => {
+      try {
+        const data = await api.call<{ playlists?: { playlist?: unknown[] } }>('getPlaylists');
+        return data.playlists?.playlist?.length ?? 0;
+      } catch {
+        return null;
+      }
+    }),
+    cache.get('opensubsonic:playing', 10_000, async () => {
+      try {
+        const data = await api.call<{ nowPlaying?: { entry?: SubsonicPlayingEntry[] } }>('getNowPlaying');
+        return (data.nowPlaying?.entry ?? []).map((e, i) => ({
+          id: `${e.username ?? ''}:${e.id ?? i}`,
+          title: e.title ?? '',
+          artist: e.artist,
+          album: e.album,
+          user: e.username,
+          minutesAgo: e.minutesAgo,
+        }));
+      } catch {
+        return [] as { id: string; title: string; artist?: string; album?: string; user?: string; minutesAgo?: number }[];
+      }
+    }),
+  ]);
+  return {
+    kind: 'opensubsonic' as const,
+    serverName,
+    stats: {
+      artists: artists ?? undefined,
+      albums: albums?.albums ?? undefined,
+      songs: albums?.songs ?? undefined,
+      playlists: playlists ?? undefined,
+      hours: albums?.hours ?? undefined,
+    },
+    playing,
   };
 }
 
@@ -604,6 +758,10 @@ export function appProbe(id: ExtraAppId, s?: Pick<ServiceSettings, 'url' | 'apiK
     sc.allowRetry();
     return () => spokarrProbe(sc);
   }
+  if (id === 'opensubsonic') {
+    const api = s ? subsonicApi(s) : savedSubsonicApi();
+    return api && (() => opensubsonicProbe(api));
+  }
   const c = s ? extraClient(id, s) : extraApp(id);
   if (!c) return undefined;
   switch (id) {
@@ -630,6 +788,8 @@ export function extraOverview(id: ExtraAppId) {
       return unmanicOverview();
     case 'audiobookshelf':
       return absOverview();
+    case 'opensubsonic':
+      return opensubsonicOverview();
     case 'autobrr':
       return autobrrOverview();
     case 'spokarr':

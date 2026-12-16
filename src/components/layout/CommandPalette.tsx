@@ -63,7 +63,7 @@ function usePages(): PageCmd[] {
         ['requests', 'requests seerr overseerr jellyseerr tmdb discover approve quota'],
         ['metadata', 'metadata bazarr subtitles kometa collections overlays shoko anime anidb'],
         ['storage', 'storage infinidisk drives disks'],
-        ['apps', 'tdarr unmanic transcode audiobookshelf spokarr audiobooks audible podcasts'],
+        ['apps', 'tdarr unmanic transcode audiobookshelf opensubsonic subsonic navidrome aurral music playing now spokarr audiobooks audible podcasts'],
       ] as const)
         out.push({ key: `p:/settings/${path}`, label: `${t('nav.settings')} · ${t(`settings.tabs.${path}.label`)}`, path: `/settings/${path}`, icon: Settings, keywords });
       out.push({ key: 'p:/settings/downloads', label: t('palette.pages.settingsDownloads'), path: '/settings/downloads', icon: Settings, keywords: 'download clients qbittorrent transmission biglybt rtorrent rutorrent deluge sabnzbd nzbget' });

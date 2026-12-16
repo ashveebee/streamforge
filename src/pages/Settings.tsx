@@ -84,6 +84,7 @@ const HELP: Record<ServiceId, { placeholder: string; keyHelp: MessageKey; keyOpt
   tdarr: { placeholder: 'http://tdarr.local:8265', keyHelp: 'ext.apps.keyHelp.tdarr', keyOptional: true },
   unmanic: { placeholder: 'http://unmanic.local:8888', keyHelp: 'ext.apps.keyHelp.unmanic', keyOptional: true },
   audiobookshelf: { placeholder: 'https://audiobookshelf.example.com', keyHelp: 'ext.apps.keyHelp.audiobookshelf' },
+  opensubsonic: { placeholder: 'https://music.example.com', keyHelp: 'ext.apps.keyHelp.opensubsonic' },
   autobrr: { placeholder: 'https://autobrr.example.com', keyHelp: 'ext.apps.keyHelp.autobrr' },
   spokarr: { placeholder: 'http://spokarr.local:5057', keyHelp: 'ext.apps.spokarr.passwordHelp' },
   shoko: { placeholder: 'http://shoko.local:8111', keyHelp: 'svc.shoko.passwordHelp', keyOptional: true },
@@ -163,6 +164,7 @@ interface FormState {
   apiKey: string;
   clearKey: boolean;
   username: string;
+  serverName: string;
   authHeader: string;
   statusPath: string;
   healthPath: string;
@@ -175,6 +177,7 @@ const initial = (s: ServiceSettingsView): FormState => ({
   apiKey: '',
   clearKey: false,
   username: s.username ?? '',
+  serverName: s.serverName ?? '',
   authHeader: s.authHeader ?? '',
   statusPath: s.statusPath ?? '',
   healthPath: s.healthPath ?? '',
@@ -185,7 +188,8 @@ function toInput(id: ServiceId, f: FormState): ServiceSettingsInput {
   const input: ServiceSettingsInput = { url: f.url.trim(), publicUrl: f.publicUrl.trim() };
   if (f.apiKey.trim()) input.apiKey = f.apiKey.trim();
   else if (f.clearKey) input.apiKey = '';
-  if (id === 'spokarr' || id === 'shoko') input.username = f.username.trim();
+  if (id === 'spokarr' || id === 'shoko' || id === 'opensubsonic') input.username = f.username.trim();
+  if (id === 'opensubsonic') input.serverName = f.serverName.trim();
   if (id === 'infinidisk') {
     input.authHeader = f.authHeader.trim();
     input.statusPath = f.statusPath.trim();
@@ -355,8 +359,23 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
               />
             </Field>
 
-            {isPassword && (
-              <Field label={t('ext.apps.spokarr.username')} htmlFor={`${s.id}-username`} error={fieldError('username')} help={t(s.id === 'shoko' ? 'svc.shoko.usernameHelp' : 'ext.apps.spokarr.usernameHelp')}>
+            {s.id === 'opensubsonic' && (
+              <Field label={t('ext.apps.opensubsonic.serverName')} htmlFor={`${s.id}-servername`} error={fieldError('serverName')} help={t('ext.apps.opensubsonic.serverNameHelp')}>
+                <input
+                  id={`${s.id}-servername`}
+                  className={inputCls}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={t('ext.apps.opensubsonic.serverNamePlaceholder')}
+                  value={form.serverName}
+                  aria-invalid={!!fieldError('serverName')}
+                  onChange={(e) => set('serverName', e.target.value)}
+                />
+              </Field>
+            )}
+
+            {(isPassword || s.id === 'opensubsonic') && (
+              <Field label={t(s.id === 'opensubsonic' ? 'ext.apps.opensubsonic.username' : 'ext.apps.spokarr.username')} htmlFor={`${s.id}-username`} error={fieldError('username')} help={t(s.id === 'shoko' ? 'svc.shoko.usernameHelp' : s.id === 'opensubsonic' ? 'ext.apps.opensubsonic.usernameHelp' : 'ext.apps.spokarr.usernameHelp')}>
                 <input
                   id={`${s.id}-username`}
                   className={inputCls}
@@ -518,7 +537,7 @@ const GROUPS = [
   { id: 'requests', services: ['seerr'] },
   { id: 'metadata', services: ['bazarr', 'shoko'] },
   { id: 'storage', services: ['infinidisk'] },
-  { id: 'apps', services: ['tdarr', 'unmanic', 'audiobookshelf', 'spokarr'] },
+  { id: 'apps', services: ['tdarr', 'unmanic', 'audiobookshelf', 'opensubsonic', 'spokarr'] },
 ] as const satisfies readonly { id: string; services: readonly ServiceId[] }[];
 
 type GroupId = (typeof GROUPS)[number]['id'];

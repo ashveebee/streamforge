@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, Antenna, BookHeadphones, Check, CircleCheck, CircleX, Clock, Cpu, Download, Eye, Filter, HardDrive, Headphones, Inbox, Library, ListTodo, LoaderCircle, Server, Send, Sparkles, Workflow, X } from 'lucide-react';
-import { useAppOverview, useSpokarrDecide, type AppOverview, type AudiobookshelfOverview, type AutobrrOverview, type ExtraAppId, type SpokarrOverview, type SpokarrRequest, type TdarrOverview, type UnmanicOverview, type WhisparrOverview } from '@/hooks/useApps';
+import { AlertTriangle, Antenna, BookHeadphones, Check, CircleCheck, CircleX, Clock, Cpu, Disc3, Download, Eye, Filter, HardDrive, Headphones, Inbox, Library, ListTodo, LoaderCircle, Music, Radio, Server, Send, Sparkles, Users, Workflow, X } from 'lucide-react';
+import { useAppOverview, useSpokarrDecide, type AppOverview, type AudiobookshelfOverview, type AutobrrOverview, type ExtraAppId, type OpenSubsonicOverview, type SpokarrOverview, type SpokarrRequest, type TdarrOverview, type UnmanicOverview, type WhisparrOverview } from '@/hooks/useApps';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
 import { bytes, compact, num, relative } from '@/lib/format';
@@ -183,6 +183,45 @@ function Audiobookshelf({ d, color }: { d: AudiobookshelfOverview; color: string
   );
 }
 
+function OpenSubsonic({ d, color }: { d: OpenSubsonicOverview; color: string }) {
+  return (
+    <div className="space-y-5">
+      {d.serverName && (
+        <p className="flex items-center gap-1.5 text-xs text-ink-4">
+          <Server className="size-3.5 shrink-0" /> {t('ext.apps.opensubsonic.connectedTo', { name: d.serverName })}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <StatTile label={t('ext.apps.artists')} value={d.stats.artists} format={compact} icon={Users} accent={color} />
+        <StatTile label={t('ext.apps.albums')} value={d.stats.albums} format={compact} icon={Disc3} accent={color} />
+        <StatTile label={t('ext.apps.songs')} value={d.stats.songs} format={compact} icon={Music} accent={color} />
+        <StatTile label={t('ext.apps.playlists')} value={d.stats.playlists} icon={ListTodo} accent={color} />
+        <StatTile label={t('ext.apps.playtime')} value={d.stats.hours} hint={t('ext.apps.inHours')} icon={Clock} accent="var(--color-ok)" />
+      </div>
+      <Card>
+        <CardHeader icon={Radio} accent={color} title={t('ext.apps.playing')} subtitle={num(d.playing.length)} />
+        <CardBody>
+          {!d.playing.length ? (
+            <EmptyState icon={Radio} title={t('ext.apps.nobodyPlaying')} />
+          ) : (
+            <ul className="divide-y divide-line">
+              {d.playing.map((p) => (
+                <Row
+                  key={p.id}
+                  title={p.title}
+                  detail={[p.artist, p.album, p.user].filter(Boolean).join(' · ')}
+                  color={color}
+                  trailing={p.minutesAgo === undefined ? undefined : <span className="text-[11px] text-ink-3 tabular-nums">{p.minutesAgo <= 0 ? t('ext.apps.justNow') : t('ext.apps.minutesAgo', { minutes: p.minutesAgo })}</span>}
+                />
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+    </div>
+  );
+}
+
 const RELEASE_TONE = { approved: 'ok', rejected: 'neutral', error: 'bad', filtered: 'brand' } as const;
 
 function Autobrr({ d, color }: { d: AutobrrOverview; color: string }) {
@@ -349,6 +388,8 @@ function Body({ d, color }: { d: AppOverview; color: string }) {
       return <Unmanic d={d} color={color} />;
     case 'audiobookshelf':
       return <Audiobookshelf d={d} color={color} />;
+    case 'opensubsonic':
+      return <OpenSubsonic d={d} color={color} />;
     case 'autobrr':
       return <Autobrr d={d} color={color} />;
     case 'spokarr':
@@ -356,7 +397,7 @@ function Body({ d, color }: { d: AppOverview; color: string }) {
   }
 }
 
-/** The overview page for Whisparr, Tdarr, Unmanic, Audiobookshelf, autobrr or Spokarr. */
+/** The overview page for Whisparr, Tdarr, Unmanic, Audiobookshelf, OpenSubsonic, autobrr or Spokarr. */
 export function AppPage({ id }: { id: ExtraAppId }) {
   const q = useAppOverview(id);
   const meta = SERVICES[id];
@@ -374,5 +415,6 @@ export const WhisparrPage = () => <AppPage id="whisparr" />;
 export const TdarrPage = () => <AppPage id="tdarr" />;
 export const UnmanicPage = () => <AppPage id="unmanic" />;
 export const AudiobookshelfPage = () => <AppPage id="audiobookshelf" />;
+export const OpenSubsonicPage = () => <AppPage id="opensubsonic" />;
 export const AutobrrPage = () => <AppPage id="autobrr" />;
 export const SpokarrPage = () => <AppPage id="spokarr" />;
