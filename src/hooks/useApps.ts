@@ -36,6 +36,16 @@ export interface OpenSubsonicOverview {
   /** Library counts; missing where the server wouldn't answer (shown as "—"). */
   stats: { artists?: number; albums?: number; songs?: number; playlists?: number; hours?: number };
   playing: { id: string; title: string; artist?: string; album?: string; user?: string; minutesAgo?: number }[];
+  /**
+   * The download queue of an Aurral server, read-only. Only servers that
+   * call themselves Aurral and answer their private /api surface ever send
+   * it; every other server (or a refusal) leaves it absent, silently.
+   */
+  activity?: {
+    total: number;
+    counts: { id: string; label: string; count: number }[];
+    items: { id: string; title: string; artist?: string; album?: string; status: string; statusLabel?: string; error?: string | null; progressLabel?: string | null; causeKind?: string; causeName?: string | null }[];
+  };
 }
 export interface AutobrrOverview {
   kind: 'autobrr';

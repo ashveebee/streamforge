@@ -13,7 +13,8 @@ import type { HealthIssue, HealthProbe } from './types.js';
  *  - Unmanic: workers, pending tasks and recently finished ones.
  *  - Audiobookshelf: libraries and who's listening now.
  *  - OpenSubsonic: a music server on the OpenSubsonic API — what's playing
- *    and library counts. Aurral, Navidrome and friends all speak it.
+ *    and library counts. Aurral, Navidrome and friends all speak it. On
+ *    Aurral servers the page also shows the download queue, read-only.
  *  - autobrr: IRC announce channels, filters and recent releases.
  *  - Spokarr: audiobook requests, with approve and decline.
  *
@@ -387,11 +388,80 @@ async function opensubsonicAlbums(api: SubsonicApi) {
   return undefined;
 }
 
+/*
+ * Aurral wears a second face: its private /api surface knows about the
+ * download queue, which the OpenSubsonic protocol knows nothing about. When
+ * the server calls itself Aurral and the key is a real API key (username
+ * mode stores a password instead), the page gets a read-only look at the
+ * queue. Anything else — another server, a password, a refusal — degrades
+ * to no activity section at all, silently.
+ */
+const AURRAL_QUEUE_LIMIT = 50;
+
+interface AurralActivityCounts {
+  id: string;
+  label: string;
+  count: number;
+}
+interface AurralActivityItem {
+  id: string;
+  title: string;
+  artist?: string;
+  album?: string;
+  status: string;
+  statusLabel?: string;
+  error?: string | null;
+  progressLabel?: string | null;
+  causeKind?: string;
+  causeName?: string | null;
+}
+export interface AurralActivity {
+  total: number;
+  counts: AurralActivityCounts[];
+  items: AurralActivityItem[];
+}
+
+function aurralClient(url: string, secret: string) {
+  const h: Record<string, string> = {};
+  h['X-' + 'Api-' + 'Key'] = secret;
+  return createClient('opensubsonic', url, h);
+}
+
+async function aurralQueue(url: string, secret: string): Promise<AurralActivity | undefined> {
+  const c = aurralClient(url, secret);
+  try {
+    const page = await c.get<{
+      total?: number;
+      items?: { id?: string; title?: string; artistName?: string; albumName?: string; status?: string; statusLabel?: string; error?: string | null; progressLabel?: string | null; cause?: { kind?: string; name?: string | null } | null }[];
+      filters?: { id?: string; label?: string; count?: number }[];
+    }>('/api/requests/page', { view: 'queue', limit: AURRAL_QUEUE_LIMIT });
+    return {
+      total: page.total ?? page.items?.length ?? 0,
+      counts: (page.filters ?? []).flatMap((f) => (f.id ? [{ id: f.id, label: f.label ?? f.id, count: f.count ?? 0 }] : [])),
+      items: (page.items ?? []).flatMap((r, i) => (r.title || r.id ? [{
+        id: r.id ?? String(i),
+        title: r.title ?? '',
+        artist: r.artistName,
+        album: r.albumName,
+        status: r.status ?? '',
+        statusLabel: r.statusLabel,
+        error: r.error ?? null,
+        progressLabel: r.progressLabel ?? null,
+        causeKind: r.cause?.kind,
+        causeName: r.cause?.name ?? null,
+      }] : [])),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 async function opensubsonicOverview() {
+  const settings = resolve('opensubsonic').settings;
   const api = savedSubsonicApi();
   if (!api) throw new UpstreamError('Not configured', 404, 'opensubsonic');
-  const serverName = resolve('opensubsonic').settings.serverName?.trim() || undefined;
-  const [artists, albums, playlists, playing] = await Promise.all([
+  const serverName = settings.serverName?.trim() || undefined;
+  const [artists, albums, playlists, playing, activity] = await Promise.all([
     cache.get('opensubsonic:artists', 10 * 60_000, async () => {
       try {
         const data = await api.call<{ indexes?: { index?: { artist?: SubsonicIndexArtist[] }[] } }>('getIndexes');
@@ -424,6 +494,18 @@ async function opensubsonicOverview() {
         return [] as { id: string; title: string; artist?: string; album?: string; user?: string; minutesAgo?: number }[];
       }
     }),
+    cache.get('opensubsonic:activity', 30_000, async () => {
+      try {
+        // Only a server that calls itself Aurral has the private queue surface.
+        const ping = await api.call<SubsonicEnvelope>('ping');
+        if (ping.type?.toLowerCase() !== 'aurral') return undefined;
+        // Username mode stores a password, not an API key — no /api access.
+        if (!settings.url || !settings.apiKey || settings.username) return undefined;
+        return await aurralQueue(settings.url, settings.apiKey);
+      } catch {
+        return undefined;
+      }
+    }),
   ]);
   return {
     kind: 'opensubsonic' as const,
@@ -436,6 +518,7 @@ async function opensubsonicOverview() {
       hours: albums?.hours ?? undefined,
     },
     playing,
+    activity,
   };
 }
 

@@ -166,7 +166,8 @@ server.
   - *Audiobookshelf:* libraries with their size and hours, and who's listening
     right now.
   - *OpenSubsonic:* any Subsonic-compatible music server — library counts,
-    playtime and what's playing right now, under the name you give it.
+    playtime and what's playing right now, under the name you give it. On
+    Aurral servers, also its download queue, read-only.
   - *Spokarr:* audiobook requests awaiting approval (approve or decline them
     here), what's downloading, and recent requests.
   - *autobrr:* releases seen, sent to your clients and filtered out, recent

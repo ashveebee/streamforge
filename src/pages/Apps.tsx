@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, Antenna, BookHeadphones, Check, CircleCheck, CircleX, Clock, Cpu, Disc3, Download, Eye, Filter, HardDrive, Headphones, Inbox, Library, ListTodo, LoaderCircle, Music, Radio, Server, Send, Sparkles, Users, Workflow, X } from 'lucide-react';
+import { Activity, AlertTriangle, Antenna, BookHeadphones, Check, CircleCheck, CircleX, Clock, Cpu, Disc3, Download, Eye, Filter, HardDrive, Headphones, Inbox, Library, ListTodo, LoaderCircle, Music, Radio, Server, Send, Sparkles, Users, Workflow, X } from 'lucide-react';
 import { useAppOverview, useSpokarrDecide, type AppOverview, type AudiobookshelfOverview, type AutobrrOverview, type ExtraAppId, type OpenSubsonicOverview, type SpokarrOverview, type SpokarrRequest, type TdarrOverview, type UnmanicOverview, type WhisparrOverview } from '@/hooks/useApps';
 import { useServiceConfig } from '@/hooks/queries';
 import { useAuth } from '@/hooks/useAuth';
@@ -219,7 +219,60 @@ function OpenSubsonic({ d, color }: { d: OpenSubsonicOverview; color: string }) 
           )}
         </CardBody>
       </Card>
+      {d.activity && <AurralQueue activity={d.activity} color={color} />}
     </div>
+  );
+}
+
+/** Aurral's download queue, read-only — only Aurral servers ever send it. */
+function AurralQueue({ activity, color }: { activity: NonNullable<OpenSubsonicOverview['activity']>; color: string }) {
+  const attention = activity.items.filter((i) => i.status === 'blocked' || i.status === 'failed');
+  const rest = activity.items.filter((i) => i.status !== 'blocked' && i.status !== 'failed');
+  const countLabel = (id: string, fallback: string) => {
+    switch (id) {
+      case 'searching': return t('ext.apps.opensubsonic.status.searching');
+      case 'downloading': return t('ext.apps.opensubsonic.status.downloading');
+      case 'queued': return t('ext.apps.opensubsonic.status.queued');
+      case 'review': return t('ext.apps.opensubsonic.status.review');
+      case 'failed': return t('ext.apps.opensubsonic.status.failed');
+      default: return fallback;
+    }
+  };
+  return (
+    <Card>
+      <CardHeader icon={Activity} accent={color} title={t('ext.apps.opensubsonic.activityTitle')} subtitle={num(activity.total)} />
+      <CardBody className="space-y-4">
+        {activity.counts.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {activity.counts.map((c) => (
+              <Pill key={c.id} tone={c.id === 'failed' ? 'bad' : c.id === 'review' ? 'warn' : 'neutral'}>
+                {countLabel(c.id, c.label)} · {c.count}
+              </Pill>
+            ))}
+          </div>
+        )}
+        {attention.length > 0 && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-ink-3">{t('ext.apps.opensubsonic.needsAttention')}</p>
+            <ul className="divide-y divide-line">
+              {attention.map((a) => (
+                <Row key={a.id} title={a.title} detail={[a.artist, a.album, a.error ?? undefined].filter(Boolean).join(' · ')} color={color} trailing={<Pill tone={a.status === 'failed' ? 'bad' : 'warn'}>{a.statusLabel ?? a.status}</Pill>} />
+              ))}
+            </ul>
+          </div>
+        )}
+        {rest.length > 0 && (
+          <ul className="divide-y divide-line">
+            {rest.map((q) => (
+              <Row key={q.id} title={q.title} detail={[q.artist, q.album, q.progressLabel ?? undefined, q.causeName ? t('ext.apps.opensubsonic.causeFrom', { name: q.causeName }) : undefined].filter(Boolean).join(' · ')} color={color} trailing={q.statusLabel ? <span className="text-[11px] text-ink-3">{q.statusLabel}</span> : undefined} />
+            ))}
+          </ul>
+        )}
+        {activity.items.length === 0 && (
+          <EmptyState icon={Activity} title={t('ext.apps.queueEmpty')} />
+        )}
+      </CardBody>
+    </Card>
   );
 }
 

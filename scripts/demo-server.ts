@@ -1768,6 +1768,22 @@ app.get('/api/opensubsonic/overview', json(() => ({
     { id: 'p1', title: 'Cardigan Weather', artist: 'Mara Ellis', album: 'Northbound', user: 'Sam', minutesAgo: 2 },
     { id: 'p2', title: 'Slow Signal', artist: 'Pia Lund', album: 'Copper Valley', user: 'Robin', minutesAgo: 0 },
   ],
+  activity: {
+    total: 5,
+    counts: [
+      { id: 'downloading', label: 'Downloading', count: 2 },
+      { id: 'queued', label: 'Queued', count: 1 },
+      { id: 'review', label: 'Review', count: 1 },
+      { id: 'failed', label: 'Failed', count: 1 },
+    ],
+    items: [
+      { id: 'q1', title: 'Cardigan Weather', artist: 'Mara Ellis', album: 'Northbound', status: 'processing', statusLabel: 'Downloading', progressLabel: '64%', causeKind: 'playlist', causeName: 'Road Trip' },
+      { id: 'q2', title: 'Slow Signal', artist: 'Pia Lund', album: 'Copper Valley', status: 'processing', statusLabel: 'Downloading', progressLabel: '12%', causeKind: 'playlist', causeName: 'Night Drive' },
+      { id: 'q3', title: 'The Long Way Home', artist: 'Mara Ellis', status: 'pending', statusLabel: 'Queued', causeKind: 'manual' },
+      { id: 'q4', title: 'Lanterns Over Kell', artist: 'J. Okafor', status: 'blocked', statusLabel: 'Needs review', error: null, progressLabel: null, causeKind: 'playlist', causeName: 'Road Trip' },
+      { id: 'q5', title: 'Signal Fire', artist: 'K. Mensah', status: 'failed', statusLabel: 'Failed', error: 'No usable source found', progressLabel: null, causeKind: 'playlist', causeName: 'Night Drive' },
+    ],
+  },
 })));
 const spokarrBook = (id: string, title: string, author: string, status: string, user: string, ago: number, extra: Record<string, unknown> = {}) => ({ id, title, author, status, stalled: false, user, at: iso(ago * HOUR), updatedAt: iso(ago * HOUR * 0.5), ...extra });
 app.get('/api/spokarr/overview', json(() => ({
