@@ -16,7 +16,7 @@
 
 A modern control centre for a **Jellyfin, Plex, Emby or Silo** media server and the
 services around it: **Sonarr, Radarr, Lidarr, Readarr, Whisparr, Bazarr, Shoko, Prowlarr, Seerr,
-autobrr, Tdarr, Unmanic, Audiobookshelf, Spokarr, Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
+autobrr, Tdarr, Unmanic, Audiobookshelf, OpenSubsonic, Spokarr, Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
 rTorrent, Deluge, SABnzbd, NZBGet). Each install watches one media server, chosen on first run; then
 StreamForge finds your apps on the network so you only paste their keys.
 Using Plex, Emby or Silo? See [Plex, Emby and Silo households](#plex-emby-and-silo-households).
@@ -77,6 +77,10 @@ server.
   <tr>
     <td><a href="docs/screenshots/buffering.jpg"><img src="docs/screenshots/buffering.jpg" alt="Buffering diagnosis: a stream that stalled, the likely cause with evidence, and what to try"></a><br><b>Why did it buffer?</b> Spots streams that stalled and explains the likely cause, from the transcoder to your upload.</td>
     <td><a href="docs/screenshots/configure.jpg"><img src="docs/screenshots/configure.jpg" alt="Configure apps: Sonarr quality profiles, with every connected app listed on the left"></a><br><b>Configure apps.</b> Change your apps’ settings from their page in Settings, preview every change, and undo it later.</td>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/opensubsonic.jpg"><img src="docs/screenshots/opensubsonic.jpg" alt="OpenSubsonic: library counts, playtime and what is playing on your music server"></a><br><b>OpenSubsonic.</b> Your music server's library counts and what's playing, under the name you give it.</td>
+    <td><a href="docs/screenshots/opensubsonic-settings.jpg"><img src="docs/screenshots/opensubsonic-settings.jpg" alt="OpenSubsonic settings: server address, the name it wears, username and API key"></a><br><b>OpenSubsonic settings.</b> Address, API key and the name your server wears.</td>
   </tr>
 </table>
 
@@ -161,6 +165,8 @@ server.
     progress, plus the queue, errors and (Tdarr) space saved.
   - *Audiobookshelf:* libraries with their size and hours, and who's listening
     right now.
+  - *OpenSubsonic:* any Subsonic-compatible music server — library counts,
+    playtime and what's playing right now, under the name you give it.
   - *Spokarr:* audiobook requests awaiting approval (approve or decline them
     here), what's downloading, and recent requests.
   - *autobrr:* releases seen, sent to your clients and filtered out, recent
@@ -598,6 +604,7 @@ immediately; no restart is needed. Skip any service you don't run.
 | Tdarr | Only with authentication on: Tools → API keys |
 | Unmanic | Only when it's behind authentication |
 | Audiobookshelf | Settings → API Keys (an admin key also shows who's listening) |
+| OpenSubsonic | The API key of your Subsonic-compatible music server (Navidrome, Airsonic, Gonic, …); servers without the API-key extension take a username and its password |
 | autobrr | Settings → API keys |
 | Shoko | No API key: the username and password of a Shoko user (the built-in "Default" user often has no password; use an admin to rescan and link files) |
 | Spokarr | No API key: the username and password of an Audiobookshelf account that can sign in to Spokarr (an admin sees and approves every request) |
