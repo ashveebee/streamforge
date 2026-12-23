@@ -26,6 +26,8 @@ const plays = [{ type: 'movie', ratingKey: 'm2', title: 'Seen Lately', viewedAt:
 let historyWorks = true;
 let moviesFull = true;
 const deleted: string[] = [];
+let deleteWorks = true;
+let moreHistory: object[] = [];
 let onDelete: (() => void) | undefined;
 
 const plexMovies = () => movies.map((m) => ({ ratingKey: `m${m.id}`, type: 'movie', title: m.title, thumb: `/library/metadata/${m.id}/thumb/1700000000`, duration: m.id * 40 * 60_000, Genre: [{ tag: 'Drama' }], Guid: [{ id: `tmdb://${m.tmdbId}` }] }));
@@ -38,6 +40,10 @@ const fake = http.createServer((req, res) => {
   const box = (body: object) => json({ MediaContainer: body });
   const p = u.pathname;
   if (req.method === 'DELETE') {
+    if (!deleteWorks) {
+      onDelete?.();
+      return res.writeHead(500).end();
+    }
     deleted.push(p);
     movies = movies.filter((m) => p !== `/radarr/api/v3/movie/${m.id}`);
     onDelete?.();
@@ -58,7 +64,7 @@ const fake = http.createServer((req, res) => {
   if (p === '/sonarr/api/v3/series') return json(series);
   if (p === '/sonarr/api/v3/episodefile') return json(files[u.searchParams.get('seriesId')!]);
   if (p === '/sonarr/api/v3/episode') return json(episodes);
-  if (p === '/sonarr/api/v3/history/series') return json([{ eventType: 'grabbed', date: iso(2), episodeId: 1 }, { eventType: 'downloadFolderImported', date: iso(1), episodeId: 1 }]);
+  if (p === '/sonarr/api/v3/history/series') return json([...moreHistory, { eventType: 'grabbed', date: iso(2), episodeId: 1 }, { eventType: 'downloadFolderImported', date: iso(1), episodeId: 1 }]);
   if (p === '/sonarr/api/v3/queue') return json({ totalRecords: 1, records: [{ id: 1, seriesId: 2, title: 'r', status: 'downloading', size: 100, sizeleft: 40, seasonNumber: 2, episode: { seasonNumber: 2, episodeNumber: 3, title: 't' } }] });
   res.writeHead(500).end();
 });
@@ -148,6 +154,24 @@ test('kept means kept, until an admin takes it off the keep list', async () => {
   updateLeaving({ enabled: false });
 });
 
+test('switched off during a removal that fails: the title gets a new countdown later', async () => {
+  updateLeaving({ ...settings, kinds: 'movies' });
+  await idle();
+  const before = deleted.length;
+  due();
+  deleteWorks = false;
+  onDelete = () => void updateLeaving({ enabled: false });
+  await runLeaving();
+  onDelete = undefined;
+  deleteWorks = true;
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM leaving WHERE status IN ('leaving', 'removing')").get() as { n: number }).n, 0);
+  updateLeaving({ ...settings, kinds: 'movies' });
+  await idle();
+  assert.equal(deleted.length, before);
+  assert.ok(leavingShelf().items.length && leavingShelf().items.every((i) => Date.parse(i.leavesAt) > Date.now() + DAY));
+  updateLeaving({ enabled: false });
+});
+
 test('on Plex, unseen movies know the whole history, their length and their poster', async () => {
   cache.delete('plex:');
   const list = await unseenMovies({ id: '5', name: 'Ana' });
@@ -167,4 +191,8 @@ test('a season’s journey ignores other seasons’ downloads and what’s alrea
   // One episode of two is in, and nothing was found for the other.
   assert.equal(one?.stuck?.code, 'no_release');
   assert.equal(one?.steps.find((s) => s.id === 'imported')?.state, 'waiting');
+  // An episode that came in, was deleted and was then grabbed again counts from the new grab.
+  moreHistory = [{ eventType: 'downloadFolderImported', date: iso(5), episodeId: 2 }, { eventType: 'grabbed', date: iso(1), episodeId: 2 }, { eventType: 'downloadFailed', date: iso(0.5), episodeId: 2 }];
+  const again = await titleJourneys('tv', 602, { mayRead: () => true, apps: false });
+  assert.equal(again[1]?.stuck?.code, 'download_failed');
 });

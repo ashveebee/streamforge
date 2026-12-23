@@ -1,9 +1,10 @@
 import { audit } from '../lib/audit.js';
+import { cache } from '../lib/cache.js';
 import { db, readPref, writePref } from '../lib/db.js';
 import { HttpError } from '../lib/handle.js';
 import { mainNowPlaying } from './mainServer.js';
 import { arrDisks } from './arr.js';
-import { arrInstances } from './instances.js';
+import { arrInstances, type ArrInstance } from './instances.js';
 import { emit } from './notify.js';
 import { keepItem, keepList, reclaim } from './reclaim.js';
 import type { DiskInfo } from './types.js';
@@ -77,7 +78,14 @@ const settle = (id: number, status: Row['status'], by: string | null, note: stri
   Number(db.prepare('UPDATE leaving SET status = ?, decided_at = ?, decided_by = ?, note = ? WHERE id = ? AND status = ?').run(status, Date.now(), by, note, id, from).changes) > 0;
 /** Takes a title for removal: from here on Keep is refused, instead of promising what can't be kept. */
 export const claim = (id: number) => settle(id, 'removing', null);
-const putBack = (where = '', ...args: number[]) => db.prepare(`UPDATE leaving SET status = 'leaving', decided_at = NULL WHERE status = 'removing' ${where}`).run(...args);
+/** A removal that failed or was cut short. Switched off meanwhile: off the shelf, so switching it on later starts a new countdown. */
+function putBack(id?: number) {
+  for (const r of rows("WHERE status = 'removing'")) {
+    if (id !== undefined && r.id !== id) continue;
+    if (leavingSettings().enabled) settle(r.id, 'leaving', null, null, 'removing');
+    else settle(r.id, 'rescued', null, 'off', 'removing');
+  }
+}
 
 /* -------------------------------- choosing -------------------------------- */
 
@@ -128,7 +136,12 @@ export function onFullDisk(path: string | undefined, disks: DiskInfo[], percent:
 /** Each app's disks, by instance. Throws when one can't say, so nothing goes on a guess. */
 async function readDisks(s: LeavingSettings) {
   if (s.whenFull === null) return new Map<string, DiskInfo[]>();
-  return new Map(await Promise.all(arrInstances().map(async (i) => [i.id, await arrDisks(i)] as const)));
+  const read = async (i: ArrInstance) => {
+    // Fresh: Radarr and Sonarr may share a disk, and a removal in one frees it for both.
+    cache.delete(`${i.id}:disks`);
+    return [i.id, await arrDisks(i)] as const;
+  };
+  return new Map(await Promise.all(arrInstances().map(read)));
 }
 const anyFull = (s: LeavingSettings, disks: Map<string, DiskInfo[]>) => s.whenFull === null || [...disks.values()].flat().some((d) => isFull(d, s.whenFull!));
 
@@ -202,7 +215,7 @@ export async function runLeaving(opts: { fill?: boolean } = {}) {
         settle(r.id, 'removed', null, null, 'removing');
         audit(null, `[leaving] removed ${r.kind} “${r.title}” after its countdown (files removed)`);
       } catch (err) {
-        putBack('AND id = ?', r.id);
+        putBack(r.id);
         console.warn(`[leaving] ${r.title}: ${(err as Error).message}`);
         audit(null, `[leaving] couldn’t remove “${r.title}”: ${(err as Error).message}`, false);
       }
@@ -280,6 +293,8 @@ export function leavingStatus() {
 export function updateLeaving(patch: Partial<LeavingSettings>) {
   const before = leavingSettings();
   const next = { ...before, ...patch };
+  // Whatever a restart cut short while this was off is dealt with before it's switched on.
+  if (next.enabled && !before.enabled && !running) putBack();
   if (next.enabled && !before.enabled && watchStateBlocker()) throw new HttpError(409, 'StreamForge can’t tell for sure what’s unwatched here, so this can’t be switched on.', 'unsure');
   writePref(PREF, next);
   if (!next.enabled) {

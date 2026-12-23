@@ -112,8 +112,15 @@ async function seriesFacts(inst: ArrInstance, find: (s: Series) => boolean, seas
   const missing = aired.filter((e) => !e.hasFile);
   const ids = new Set(wanted.map((e) => e.id));
   // With some episodes in and some not, only what's missing says where it's at.
-  const imported = new Set(history.filter((h) => h.eventType === 'downloadFolderImported' || h.eventType === 'seriesFolderImported').map((h) => h.episodeId));
-  const open = missing.length ? new Set(missing.filter((e) => !imported.has(e.id)).map((e) => e.id)) : ids;
+  // Files that came in and were deleted again are history: count from after the import.
+  const importedAt = new Map<number, number>();
+  for (const h of history) if (h.episodeId && (h.eventType === 'downloadFolderImported' || h.eventType === 'seriesFolderImported')) importedAt.set(h.episodeId, Math.max(importedAt.get(h.episodeId) ?? 0, time(h.date) ?? 0));
+  const gone = new Set(missing.map((e) => e.id));
+  const counts = (h: HistoryRecord) => {
+    if (!h.episodeId) return true;
+    if (!missing.length) return ids.has(h.episodeId);
+    return gone.has(h.episodeId) && (time(h.date) ?? 0) > (importedAt.get(h.episodeId) ?? 0);
+  };
   return {
     name: inst.name,
     added: time(s.added),
@@ -122,7 +129,7 @@ async function seriesFacts(inst: ArrInstance, find: (s: Series) => boolean, seas
     released: aired.length > 0,
     releaseDate: wanted.map((e) => time(e.airDateUtc)).filter((x): x is number => !!x && x > now).sort((a, b) => a - b)[0],
     lastSearch: max(missing.map((e) => time(e.lastSearchTime))),
-    history: events(history.filter((h) => !h.episodeId || open.has(h.episodeId)), since),
+    history: events(history.filter(counts), since),
     queue,
   };
 }
