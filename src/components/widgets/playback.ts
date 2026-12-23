@@ -35,6 +35,11 @@ export function methodLabel(s: NowPlaying) {
   return t(s.state.playMethod === 'DirectStream' ? 'ui.method.directStream' : 'ui.method.directPlay');
 }
 
+/** The file being played: resolution, HDR format and video codec. */
+export function sourceLabel(s: NowPlaying) {
+  return [s.item.resolution, s.item.hdr, s.item.videoCodec?.toUpperCase()].filter(Boolean).join(' · ');
+}
+
 const KINDS = ['Episode', 'Movie', 'Audio', 'TvChannel', 'MusicVideo', 'Video', 'AudioBook'] as const;
 export function kindLabel(type: string) {
   return (KINDS as readonly string[]).includes(type) ? t(`ui.kind.${type as (typeof KINDS)[number]}`) : type;
