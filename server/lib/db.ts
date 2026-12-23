@@ -247,6 +247,53 @@ const migrations = [
      n     INTEGER NOT NULL,
      PRIMARY KEY (kind, key)
    );`,
+  // Leaving soon: titles counting down to removal, and what became of them (see services/leaving.ts).
+  `CREATE TABLE leaving (
+     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+     key         TEXT NOT NULL,
+     kind        TEXT NOT NULL,
+     instance    TEXT NOT NULL,
+     arr_id      INTEGER NOT NULL,
+     tmdb_id     INTEGER,
+     title       TEXT NOT NULL,
+     year        INTEGER,
+     size        INTEGER NOT NULL DEFAULT 0,
+     poster      TEXT,
+     added_at    INTEGER NOT NULL,
+     leaves_at   INTEGER NOT NULL,
+     status      TEXT NOT NULL DEFAULT 'leaving',
+     decided_at  INTEGER,
+     decided_by  TEXT,
+     note        TEXT
+   );
+   CREATE INDEX leaving_status ON leaving (status, leaves_at);
+   CREATE INDEX leaving_key ON leaving (key);`,
+  // Movie nights: who's choosing, the titles to swipe through and the votes (see services/movieNight.ts).
+  `CREATE TABLE movie_nights (
+     code        TEXT PRIMARY KEY,
+     host_id     TEXT NOT NULL,
+     created_at  INTEGER NOT NULL,
+     expires_at  INTEGER NOT NULL,
+     data        TEXT NOT NULL
+   );
+   CREATE TABLE movie_night_votes (
+     code     TEXT NOT NULL,
+     user_id  TEXT NOT NULL,
+     item_id  TEXT NOT NULL,
+     yes      INTEGER NOT NULL,
+     at       INTEGER NOT NULL,
+     PRIMARY KEY (code, user_id, item_id)
+   );`,
+  // Smart pre-fetch: seasons searched for because someone was about to need them (see services/prefetch.ts).
+  `CREATE TABLE prefetch (
+     instance   TEXT NOT NULL,
+     series_id  INTEGER NOT NULL,
+     season     INTEGER NOT NULL,
+     title      TEXT NOT NULL,
+     at         INTEGER NOT NULL,
+     missing    INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (instance, series_id, season)
+   );`,
 ];
 
 /** Reads a JSON preference, or `fallback` when missing or unreadable. */

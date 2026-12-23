@@ -52,6 +52,7 @@ import { CollectionCard, HideFromRequests, ReportProblemButton, WatchlistButton 
 import { bytes, dayLabel, relative } from '@/lib/format';
 import { History as HistoryIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { Journey } from '@/components/media/Journey';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import { FadeImage } from '@/components/ui/Image';
@@ -738,6 +739,7 @@ function DetailsView({ d }: { d: Details }) {
           <MoreLikeThis items={d.similar ?? []} />
         </div>
         <div className="min-w-0 space-y-5">
+          <Journey type={d.type === 'tv' ? 'tv' : 'movie'} tmdbId={d.tmdbId} />
           {d.library && <YourLibrary lib={d.library} />}
           {d.library && (
             <WillItPlay

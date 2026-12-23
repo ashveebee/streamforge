@@ -269,6 +269,7 @@ const en = {
       notifications: { label: 'Notifications', description: 'Where alerts go, and which events each channel hears about.' },
       access: { label: 'Access', description: 'Who can sign in, what members see, and single sign-on.' },
       rules: { label: 'Rules', description: 'If something happens, StreamForge does something about it. Rules never delete anything.' },
+      extras: { label: 'Extras', description: 'Leaving soon, smart pre-fetch, Ask StreamForge and Prometheus metrics. Each is off until you switch it on.' },
       audit: { label: 'Audit log', description: 'Every change made through StreamForge and who made it. Kept for 180 days.' },
       system: { label: 'Updates & backup', description: 'New StreamForge releases, and a backup of every setting.' },
     },

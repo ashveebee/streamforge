@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
 import { Activity, CircleCheck, CircleX, Clock, HardDrive, MinusCircle, RefreshCw, Timer, TriangleAlert } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useHealth, useHost, useRecheck } from '@/hooks/queries';
 import { pct, relative } from '@/lib/format';
@@ -15,6 +16,7 @@ import { StatTile } from '@/components/ui/Stat';
 import { STATUS_META, StatusBadge } from '@/components/ui/Status';
 import { EmptyState, Skeleton } from '@/components/ui/States';
 import { CleanupCard } from '@/components/widgets/CleanupCard';
+import { WhatIfCard } from '@/components/widgets/WhatIfCard';
 import { StorageForecastCard } from '@/components/widgets/StorageForecastCard';
 import { DownloadsWidget } from '@/components/widgets/DownloadsWidget';
 import { KometaCard } from '@/components/widgets/KometaCard';
@@ -88,6 +90,7 @@ function ServiceRow({ s, index }: { s: ServiceHealth; index: number }) {
 }
 
 export default function SystemPage() {
+  const { user } = useAuth();
   const q = useHealth();
   const host = useHost();
   const recheck = useRecheck();
@@ -185,7 +188,10 @@ export default function SystemPage() {
       </div>
 
       <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-2 [&>*]:min-w-0">
-        <StorageForecastCard />
+        <div className="space-y-5">
+          <StorageForecastCard />
+          {user?.isAdmin && <WhatIfCard />}
+        </div>
         <CleanupCard />
       </div>
 

@@ -7,11 +7,15 @@ import {
   Check,
   CornerDownLeft,
   Download,
+  Gift,
+  Hourglass,
   LayoutDashboard,
   LoaderCircle,
   Newspaper,
   Plus,
   PlayCircle,
+  Popcorn,
+  Tv,
   ScrollText,
   Search,
   Send,
@@ -24,6 +28,9 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { useCanSee, useMainServer, useServiceConfig } from '@/hooks/queries';
 import { useAddMedia, useGlobalSearch, useRequestMedia, type SearchHit } from '@/hooks/useSearch';
+import { api } from '@/lib/api';
+import type { AskTool } from '@/hooks/useFeatures';
+import { AskPanel, type Exchange } from './AskPanel';
 import { cn } from '@/lib/cn';
 import type { ServiceId } from '@/lib/types';
 import { FadeImage } from '../ui/Image';
@@ -51,6 +58,10 @@ function usePages(): PageCmd[] {
       { key: 'p:/digest', label: t('palette.pages.weeklyDigest'), path: '/digest', icon: Newspaper, keywords: 'weekly digest this week new added newsletter' },
       { key: 'p:/me', label: t('palette.pages.myActivity'), path: '/me', icon: UserRound, keywords: `my activity history requests continue watching devices profile language ${t('language.label').toLowerCase()}` },
     ];
+    out.push({ key: 'p:/wrapped', label: t('feat.wrapped.nav'), path: '/wrapped', icon: Gift, keywords: 'wrapped year in review recap' });
+    if (canSee('jellyfin')) out.push({ key: 'p:/movie-night', label: t('feat.night.nav'), path: '/movie-night', icon: Popcorn, keywords: 'movie night swipe vote pick together' });
+    if (cfg?.leaving) out.push({ key: 'p:/leaving', label: t('feat.leaving.nav'), path: '/leaving', icon: Hourglass, keywords: 'leaving soon keep unwatched' });
+    out.push({ key: 'p:/ambient', label: t('feat.ambient.nav'), path: '/ambient', icon: Tv, keywords: 'ambient wall display kiosk tv full screen' });
     if (canSee('now-playing')) out.push({ key: 'p:/now-playing', label: t('nav.nowPlaying'), path: '/now-playing', icon: PlayCircle, keywords: 'now playing streams sessions' });
     if (canSee('stats')) out.push({ key: 'p:/stats', label: t('nav.stats'), path: '/stats', icon: BarChart3, keywords: 'stats plays watch time' });
     if (canSee('library')) out.push({ key: 'p:/library', label: t('nav.libraryHealth'), path: '/library', icon: Stethoscope, keywords: 'library health missing upgrades cleanup unwatched' });
@@ -70,6 +81,7 @@ function usePages(): PageCmd[] {
       out.push({ key: 'p:/settings/notifications', label: t('palette.pages.settingsNotifications'), path: '/settings/notifications', icon: Settings, keywords: 'notifications alerts discord ntfy pushover webhook push' });
       out.push({ key: 'p:/settings/access', label: t('palette.pages.settingsAccess'), path: '/settings/access', icon: Settings, keywords: 'access members users sign in sso oidc authentik' });
       out.push({ key: 'p:/settings/system', label: t('palette.pages.settingsSystem'), path: '/settings/system', icon: Settings, keywords: 'updates update version release backup restore' });
+      out.push({ key: 'p:/settings/extras', label: `${t('nav.settings')} · ${t('settings.tabs.extras.label')}`, path: '/settings/extras', icon: Settings, keywords: 'extras leaving soon prefetch pre-fetch ask ai claude ollama metrics prometheus grafana' });
       out.push({ key: 'p:/settings/audit', label: t('nav.auditLog'), path: '/settings/audit', icon: ScrollText, keywords: 'audit log security history changes' });
       out.push({ key: 'p:/now-playing/buffering', label: t('palette.pages.whyBuffer'), path: '/now-playing/buffering', icon: Radar, keywords: 'why did it buffer buffering stall lag stutter diagnose' });
       out.push({ key: 'p:/settings/rules', label: t('nav.rules'), path: '/settings/rules', icon: Sparkles, keywords: 'rules automation alerts if then' });
@@ -185,22 +197,51 @@ class PaletteBoundary extends Component<{ children: React.ReactNode; onReset: ()
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
   const main = useMainServer();
-  const cfgRequests = useServiceConfig().data?.requests;
+  const cfg = useServiceConfig().data;
+  const cfgRequests = cfg?.requests;
   const [text, setText] = useState('');
   const q = useDeferredValue(text.trim());
   const pages = usePages();
-  const res = useGlobalSearch(q);
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const [active, setActive] = useState(0);
   // Bumped when Enter is pressed on a discover row, which then requests it.
   const [trigger, setTrigger] = useState<{ key: string; n: number }>({ key: '', n: 0 });
   const shiftKey = useRef(false);
+  // Ask StreamForge: once something was asked, the window shows the conversation instead of results.
+  const [talk, setTalk] = useState<Exchange[]>([]);
+  const asking = talk.length > 0;
+  const res = useGlobalSearch(asking ? '' : q);
+  const waiting = asking && !talk.at(-1)!.answer && !talk.at(-1)!.error;
+  // Answers to a conversation that was closed are dropped.
+  const session = useRef(0);
+  const ask = async (question: string) => {
+    if (waiting || question.length < 2) return;
+    const mine = session.current;
+    const history = talk.filter((x) => x.answer).slice(-3).flatMap((x) => [{ role: 'user' as const, text: x.question }, { role: 'assistant' as const, text: x.answer!.slice(0, 6000) }]);
+    setText('');
+    setTalk((l) => [...l, { question }]);
+    let done: Partial<Exchange>;
+    try {
+      const r = await api<{ answer: string; looked: AskTool[] }>('/ask', { method: 'POST', body: { question, history } });
+      done = r;
+    } catch (err) {
+      done = { error: (err as Error).message };
+    }
+    if (session.current === mine) setTalk((l) => l.map((x, i) => (i === l.length - 1 ? { ...x, ...done } : x)));
+  };
+  const stopAsking = () => {
+    session.current++;
+    setTalk([]);
+    input.current?.focus();
+  };
 
   useEffect(() => {
     if (open) {
       setText('');
       setActive(0);
+      session.current++;
+      setTalk([]);
       setTimeout(() => input.current?.focus(), 10);
     }
   }, [open]);
@@ -215,12 +256,26 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         { title: d.canRequest ? t('palette.sections.request') : d.canAdd ? t('palette.sections.add') : t('palette.sections.noAccess'), hits: d.discover },
       ].filter((s) => s.hits.length)
     : [];
-  const flat: ({ kind: 'page'; p: PageCmd } | { kind: 'hit'; h: SearchHit })[] = [...pageHits.map((p) => ({ kind: 'page' as const, p })), ...sections.flatMap((s) => s.hits.map((h) => ({ kind: 'hit' as const, h })))];
-  useEffect(() => setActive(0), [q]);
+  const canAsk = !!cfg?.ask && q.length >= 3;
+  // Something that reads like a question gets the first row; otherwise asking comes last.
+  const askFirst = canAsk && (/[?？]$/.test(q) || q.split(/\s+/).length >= 4);
+  const askRow = canAsk ? [{ kind: 'ask' as const }] : [];
+  const flat: ({ kind: 'ask' } | { kind: 'page'; p: PageCmd } | { kind: 'hit'; h: SearchHit })[] = [...(askFirst ? askRow : []), ...pageHits.map((p) => ({ kind: 'page' as const, p })), ...sections.flatMap((s) => s.hits.map((h) => ({ kind: 'hit' as const, h }))), ...(askFirst ? [] : askRow)];
+  // Set once someone moves to a row themselves; until then Enter must not send a half-finished search to the assistant.
+  const moved = useRef(false);
+  useEffect(() => {
+    setActive(0);
+    moved.current = false;
+  }, [q]);
 
   const go = (i: number, fromKeyboard = false) => {
     const row = flat[i];
     if (!row) return;
+    if (row.kind === 'ask') {
+      if (fromKeyboard && !askFirst && !moved.current && (res.isFetching || text.trim() !== q)) return;
+      void ask(q.slice(0, 500));
+      return;
+    }
     // Shift+Enter requests a new title straight away; Enter opens its details.
     if (fromKeyboard && shiftKey.current && row.kind === 'hit' && d && d.discover.includes(row.h) && requestable(row.h) && (d.canRequest || d.canAdd)) {
       setTrigger((t) => ({ key: row.h.key, n: t.n + 1 }));
@@ -234,8 +289,16 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   };
 
   const onKey = (e: React.KeyboardEvent) => {
+    if (asking && e.key !== 'Escape') {
+      if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+        e.preventDefault();
+        void ask(text.trim().slice(0, 500));
+      }
+      return;
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
+      moved.current = true;
       setActive((a) => Math.min(flat.length - 1, a + 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
@@ -253,6 +316,15 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   }, [active]);
 
   let idx = -1;
+  const askOption = () => {
+    const i = ++idx;
+    return (
+      <div id={`cmd-${i}`} role="option" aria-selected={active === i} onMouseMove={() => setActive(i)} onClick={() => go(i)} className={cn('mb-1 flex cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2.5 text-[13px]', active === i ? 'bg-white/[0.07] text-ink' : 'text-ink-2')}>
+        <Sparkles className="size-4 shrink-0 text-brand" /> <span className="min-w-0 flex-1 truncate">{t('feat.ask.row', { question: q })}</span>
+        {active === i && <CornerDownLeft className="size-3.5 text-ink-4" />}
+      </div>
+    );
+  };
   return (
     <AnimatePresence>
       {open && (
@@ -275,7 +347,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={onKey}
-                placeholder={t('palette.placeholder')}
+                placeholder={t(asking ? 'feat.ask.again' : 'palette.placeholder')}
+                maxLength={asking ? 500 : undefined}
                 className="h-14 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-4"
                 role="combobox"
                 aria-expanded="true"
@@ -284,8 +357,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               />
               <kbd className="hidden rounded-md border border-line px-1.5 py-0.5 text-[10px] text-ink-4 sm:block">{t('palette.esc')}</kbd>
             </div>
+            {asking ? <AskPanel list={talk} onBack={stopAsking} /> : <>
             <PaletteBoundary onReset={() => setText('')}>
             <div id="cmd-list" role="listbox" className="overflow-y-auto p-2">
+              {askFirst && askOption()}
               {pageHits.length > 0 && (
                 <div className="mb-1">
                   <div className="px-2 pt-1 pb-1.5 text-[10.5px] font-semibold tracking-[0.08em] text-ink-4 uppercase">{t('palette.goTo')}</div>
@@ -328,6 +403,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                   })}
                 </div>
               ))}
+              {canAsk && !askFirst && askOption()}
               {q.length >= 2 && d && !sections.length && !res.isFetching && <p className="px-3 py-8 text-center text-sm text-ink-4">{t('palette.nothingFound', { query: q })}</p>}
               {q.length === 1 && <p className="px-3 py-4 text-center text-xs text-ink-4">{t('palette.keepTyping')}</p>}
               {q.length >= 2 && res.isError && <p role="alert" className="px-3 py-4 text-center text-xs text-bad">{t('palette.failed', { message: (res.error as Error).message })}</p>}
@@ -344,6 +420,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               {d?.canRequest && <span className="hidden sm:inline"><kbd className="font-sans">⇧↵</kbd> {t('palette.hintRequest')}</span>}
               <span className="ml-auto">{t(d?.canRequest ? (cfgRequests === 'silo' ? 'palette.searchesSilo' : cfgRequests === 'streamforge' ? 'palette.searches' : 'palette.searchesSeerr') : 'palette.searches', { server: main.name })}</span>
             </div>
+            </>}
           </motion.div>
         </motion.div>
       )}

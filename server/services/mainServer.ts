@@ -124,6 +124,14 @@ export interface LibraryEntry {
   imdb?: string;
   /** When anyone last watched it, when the server says (Plex). */
   lastPlayed?: number;
+  /** The poster's tag, where artwork needs one (Plex). */
+  tag?: string;
+  /** Plex and Silo send these along with the library. */
+  minutes?: number;
+  rating?: number;
+  certificate?: string;
+  genres?: string[];
+  overview?: string;
   server: LibraryServer;
 }
 

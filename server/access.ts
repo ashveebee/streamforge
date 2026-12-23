@@ -55,6 +55,7 @@ const LOCAL_ALLOWED = [
   /^\/issues(\/\d{1,10}(\/(comments|status))?)?$/,
   /^\/watchlist(\/settings|\/sync|\/(movie|tv)\/\d{1,10})?$/,
   /^\/requests\/(me|options|bulk|push-key|push\/(subscribe|unsubscribe|status)|\d{1,10}|\d{1,10}\/cancel)$/,
+  /^\/requests\/journey\/(movie|tv)\/\d{1,10}$/,
   /^\/discover(\/row\/[a-z-]{1,30}|\/genre\/(movie|tv)\/\d{1,10}|\/studio\/(company|network)\/\d{1,10}|\/studios\/search|\/(collection|person)\/\d{1,10}|\/browse\/(movie|tv))?$/,
   /^\/search(\/request)?$/,
   /^\/media\/(movie|tv)\/\d{1,10}(\/seasons\/\d{1,4})?$/,

@@ -52,6 +52,10 @@ const Downloads = lazyPage(() => import('@/pages/Downloads'));
 const Diagnose = lazyPage(() => import('@/pages/Diagnose'));
 const Settings = lazyPage(() => import('@/pages/Settings'));
 const SetupApps = lazyPage(() => import('@/pages/SetupApps'));
+const Wrapped = lazyPage(() => import('@/pages/Wrapped'));
+const MovieNight = lazyPage(() => import('@/pages/MovieNight'));
+const Leaving = lazyPage(() => import('@/pages/Leaving'));
+const Ambient = lazyPage(() => import('@/pages/Ambient'));
 const NotFound = lazyPage(() => import('@/pages/NotFound'));
 
 function Splash() {
@@ -89,6 +93,19 @@ function SetupRoute() {
   return (
     <Suspense fallback={<Splash />}>
       <SetupApps />
+    </Suspense>
+  );
+}
+
+/** The wall display, full screen (no sidebar). */
+function AmbientRoute() {
+  const { status, user } = useAuth();
+  if (status === 'loading') return <Splash />;
+  if (status === 'anonymous') return <Navigate to="/login" replace />;
+  if (user?.local) return <Navigate to="/" replace />;
+  return (
+    <Suspense fallback={<Splash />}>
+      <Ambient />
     </Suspense>
   );
 }
@@ -141,6 +158,7 @@ function RouteError() {
 const router = createBrowserRouter([
   { element: <PublicOnly />, children: [{ path: '/login', element: <Login /> }] },
   { path: '/setup', element: <SetupRoute />, errorElement: <RouteError /> },
+  { path: '/ambient', element: <AmbientRoute />, errorElement: <RouteError /> },
   // The public status page: no sign-in.
   {
     path: '/status',
@@ -170,6 +188,10 @@ const router = createBrowserRouter([
       { path: '/system', element: page(<System />, 'system') },
       { path: '/stats', element: page(<Stats />, 'stats') },
       { path: '/history', element: page(<History />) },
+      { path: '/wrapped', element: page(<Wrapped />) },
+      { path: '/movie-night', element: page(<MovieNight />, 'jellyfin') },
+      { path: '/movie-night/:code', element: page(<MovieNight />, 'jellyfin') },
+      { path: '/leaving', element: page(<Leaving />) },
       { path: '/library', element: page(<LibraryHealth />, 'library') },
       { path: '/settings', element: page(<Settings />) },
       { path: '/settings/:section', element: page(<Settings />) },

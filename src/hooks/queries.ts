@@ -75,6 +75,10 @@ export const useServiceConfig = () =>
         /** The Discover page has a source (TMDB key or Seerr) and this person can request. */
         discover?: boolean;
         openIssues?: number;
+        /** Titles leave after a countdown (switched on in Settings). */
+        leaving?: boolean;
+        /** This person can ask questions in search. */
+        ask?: boolean;
         /** Problem reports are on (StreamForge's own requests). */
         issues?: boolean;
       }>('/config'),

@@ -777,10 +777,10 @@ export async function latest(srv: JfServerTarget, limit = 20) {
 
 /* ------------------------------- history -------------------------------- */
 
-const playsSinceRaw = (srv: JfServerTarget, since: number) =>
+const playsSinceRaw = (srv: JfServerTarget, since: number, max = 10_000) =>
   // Cached per hour of `since`, like the other servers' history readers.
-  cache.get(`silo:${srv.id}:plays:${new Date(since).toISOString().slice(0, 13)}`, 5 * 60_000, () =>
-    all<SiloPlay>(srv, '/admin/playback-history', { started_after: new Date(since).toISOString() }, 10_000),
+  cache.get(`silo:${srv.id}:plays:${new Date(since).toISOString().slice(0, 13)}:${max}`, 5 * 60_000, () =>
+    all<SiloPlay>(srv, '/admin/playback-history', { started_after: new Date(since).toISOString() }, max),
   );
 
 const who = (p: { username: string; profile_name?: string | null }) => (p.profile_name && p.profile_name !== p.username ? `${p.username} · ${p.profile_name}` : p.username);
@@ -804,8 +804,8 @@ export async function activity(srv: JfServerTarget, limit = 25) {
 }
 
 /** Plays since a time, for stats and watch history (with watch time and delivery). */
-export async function playsSince(srv: JfServerTarget, since: number) {
-  return (await playsSinceRaw(srv, since)).map((p) => ({
+export async function playsSince(srv: JfServerTarget, since: number, max?: number) {
+  return (await playsSinceRaw(srv, since, max)).map((p) => ({
     user: who(p),
     userId: p.user_id,
     title: playTitle(p),
@@ -860,8 +860,48 @@ export async function libraryItems(srv: JfServerTarget) {
     tvdb: i.tvdb_id,
     tmdb: i.tmdb_id,
     imdb: i.imdb_id,
+    minutes: i.runtime || undefined,
+    rating: i.rating_tmdb || undefined,
+    certificate: i.content_rating || undefined,
+    genres: i.genres,
+    overview: i.overview || undefined,
     lastPlayed: titles.get(`${i.type === 'series' ? 's' : 'm'}:${i.title}`),
   }));
+}
+
+/** How many plays one history read stops at. */
+const HISTORY_LIMIT = 10_000;
+
+/**
+ * The library with when each title was last watched, read fresh and failing
+ * loudly, so nothing looks unwatched because of an error. `since` is how far
+ * back the history reaches.
+ */
+export async function verifiedLibrary(srv: JfServerTarget, from: number) {
+  const [movies, series, plays] = await Promise.all([
+    all<SiloItem>(srv, '/admin/catalog/items', { type: 'movie' }, 100_000),
+    all<SiloItem>(srv, '/admin/catalog/items', { type: 'series' }, 100_000),
+    all<SiloPlay>(srv, '/admin/playback-history', { started_after: new Date(from).toISOString() }, HISTORY_LIMIT),
+  ]);
+  const titles = new Map<string, number>();
+  let oldest = Infinity;
+  for (const p of plays) {
+    const at = Date.parse(p.started_at);
+    oldest = Math.min(oldest, at);
+    const key = p.media_type === 'episode' ? `s:${p.series_title}` : `m:${p.media_title}`;
+    titles.set(key, Math.max(titles.get(key) ?? 0, at));
+  }
+  return {
+    items: [...movies, ...series].map((i) => ({
+      name: i.title,
+      type: (i.type === 'series' ? 'Series' : 'Movie') as 'Series' | 'Movie',
+      tvdb: i.tvdb_id,
+      tmdb: i.tmdb_id,
+      imdb: i.imdb_id,
+      lastPlayed: titles.get(`${i.type === 'series' ? 's' : 'm'}:${i.title}`),
+    })),
+    since: plays.length >= HISTORY_LIMIT ? oldest : from,
+  };
 }
 
 /** Library search, in the same shape as the other search sources. */

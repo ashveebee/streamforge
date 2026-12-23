@@ -21,8 +21,8 @@ export function recordedNames(serverId: string) {
 }
 
 /** A Plex server's watch history, with the owner's real id and each account named as it was recorded. */
-export async function plexHistoryPlays(srv: JfServerTarget, since: number) {
-  const [plays, owner] = await Promise.all([plex.playsSince(srv, since), plex.ownerAccountId(srv).catch(() => null)]);
+export async function plexHistoryPlays(srv: JfServerTarget, since: number, whole = false) {
+  const [plays, owner] = await Promise.all([plex.playsSince(srv, since, whole), plex.ownerAccountId(srv).catch(() => null)]);
   const names = recordedNames(srv.id);
   return plays.map((x) => {
     const userId = owner && x.userId === '1' ? owner : x.userId;

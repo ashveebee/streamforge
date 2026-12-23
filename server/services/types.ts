@@ -40,6 +40,9 @@ export interface QueueItem {
   warnings: string[];
   poster?: string;
   tmdbId?: number;
+  /** The movie's or series' id in Radarr or Sonarr, and the season for an episode. */
+  arrId?: number;
+  season?: number;
 }
 
 export interface UpcomingItem {

@@ -1,11 +1,11 @@
 import { NavLink } from 'react-router';
-import { BarChart3, History, Newspaper } from 'lucide-react';
+import { BarChart3, Gift, History, Newspaper } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useCanSee } from '@/hooks/queries';
 import { cn } from '@/lib/cn';
 import { useT } from '@/i18n';
 
-/** Stats, Watch history and This week: one menu entry, three tabs. */
+/** Stats, Watch history, This week and Wrapped: one menu entry, with tabs. */
 export function useWatchTabs() {
   const { user } = useAuth();
   const canSee = useCanSee();
@@ -14,6 +14,7 @@ export function useWatchTabs() {
     ...(canSee('stats') ? [{ to: '/stats', label: t('nav.stats'), icon: BarChart3 }] : []),
     ...(user?.isAdmin ? [{ to: '/history', label: t('nav.watchHistory'), icon: History }] : []),
     { to: '/digest', label: t('nav.thisWeek'), icon: Newspaper },
+    { to: '/wrapped', label: t('feat.wrapped.nav'), icon: Gift },
   ];
 }
 
