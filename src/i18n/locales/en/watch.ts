@@ -13,6 +13,9 @@ export default {
     nothing: 'Nothing is playing',
     nothingHint: 'When someone starts watching or listening on any {server} app, the stream will appear here instantly.',
     stalls: { one: '{count} stall in the last 24 hours', other: '{count} stalls in the last 24 hours' },
+    view: 'View',
+    views: { large: 'Large cards', small: 'Small cards', table: 'Table' },
+    columns: { title: 'Title', user: 'User', device: 'Device', server: 'Server' },
   },
   digest: {
     schedule: 'Send it every week',

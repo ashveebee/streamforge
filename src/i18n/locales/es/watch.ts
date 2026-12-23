@@ -14,6 +14,9 @@ const watch: Messages['watch'] = {
     nothing: 'No se está reproduciendo nada',
     nothingHint: 'Cuando alguien empiece a ver o escuchar algo en cualquier app de {server}, aparecerá aquí al instante.',
     stalls: { one: '{count} corte en las últimas 24 horas', other: '{count} cortes en las últimas 24 horas' },
+    view: 'Vista',
+    views: { large: 'Tarjetas grandes', small: 'Tarjetas pequeñas', table: 'Tabla' },
+    columns: { title: 'Título', user: 'Usuario', device: 'Dispositivo', server: 'Servidor' },
   },
   digest: {
     schedule: 'Enviarlo cada semana',

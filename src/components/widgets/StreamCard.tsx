@@ -10,7 +10,7 @@ import { Avatar, FadeImage } from '../ui/Image';
 import { ProgressBar } from '../ui/Progress';
 import { Pill } from '../ui/Status';
 import { DeviceGlyph } from './NowPlayingHero';
-import { isTranscoding, kindLabel, livePosition, methodLabel, streamTitlePath, subtitleOf, titleOf } from './playback';
+import { isTranscoding, kindLabel, livePosition, methodLabel, sourceLabel, streamTitlePath, subtitleOf, titleOf } from './playback';
 import { TitleLink } from '@/components/ui/TitleLink';
 import { useT } from '@/i18n';
 
@@ -106,7 +106,7 @@ export function StreamCard({ s, fetchedAt, index = 0 }: { s: NowPlaying; fetched
             {tc?.hwAccel && tc.hwAccel !== 'none' && <span className="text-ink-3"> · HW {tc.hwAccel}</span>}
           </Row>
           <Row icon={Gauge} label={t('widgets.playing.source')}>
-            {[s.item.resolution, s.item.hdr, s.item.videoCodec?.toUpperCase()].filter(Boolean).join(' · ') || '—'}
+            {sourceLabel(s) || '—'}
             {s.item.audio && <div className="text-ink-3">{s.item.audio}</div>}
           </Row>
           {tc && (

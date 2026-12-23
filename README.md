@@ -98,6 +98,8 @@ server.
   device and client. Each stream also shows direct play or transcode details:
   codecs, bitrate, hardware acceleration and transcode reasons. Admins can
   pause or resume a stream, send the viewer a message, or stop it with a reason.
+  The **View** menu on the Now Playing page switches between large cards, small
+  cards and a table; each browser remembers its choice.
 - **Service integrations**
   - *Jellyfin:* server info, sessions, users, library statistics, recently added
     items, daily plays and the activity log.

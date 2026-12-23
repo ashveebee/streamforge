@@ -14,6 +14,9 @@ const watch: Messages['watch'] = {
     nothing: 'Rien n’est en lecture',
     nothingHint: 'Dès que quelqu’un commence à regarder ou écouter sur une application {server}, la lecture apparaît ici instantanément.',
     stalls: { one: '{count} coupure sur les dernières 24 heures', other: '{count} coupures sur les dernières 24 heures' },
+    view: 'Affichage',
+    views: { large: 'Grandes cartes', small: 'Petites cartes', table: 'Tableau' },
+    columns: { title: 'Titre', user: 'Utilisateur', device: 'Appareil', server: 'Serveur' },
   },
   digest: {
     schedule: 'L’envoyer chaque semaine',

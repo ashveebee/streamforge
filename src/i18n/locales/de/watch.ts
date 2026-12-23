@@ -14,6 +14,9 @@ const watch: Messages['watch'] = {
     nothing: 'Gerade läuft nichts',
     nothingHint: 'Sobald jemand in einer {server}-App etwas schaut oder hört, erscheint der Stream hier sofort.',
     stalls: { one: '{count} Hänger in den letzten 24 Stunden', other: '{count} Hänger in den letzten 24 Stunden' },
+    view: 'Ansicht',
+    views: { large: 'Große Karten', small: 'Kleine Karten', table: 'Tabelle' },
+    columns: { title: 'Titel', user: 'Benutzer', device: 'Gerät', server: 'Server' },
   },
   digest: {
     schedule: 'Jede Woche versenden',
