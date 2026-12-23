@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle, Antenna, BookHeadphones, Check, CircleCheck, CircleX, Clock, Cpu, Download, Eye, Filter, HardDrive, Headphones, Inbox, Library, ListTodo, LoaderCircle, Server, Send, Sparkles, Workflow, X } from 'lucide-react';
-import { useAppOverview, useSpokarrDecide, type AppOverview, type AudiobookshelfOverview, type AutobrrOverview, type ExtraAppId, type SpokarrOverview, type SpokarrRequest, type TdarrOverview, type UnmanicOverview, type WhisparrOverview } from '@/hooks/useApps';
+import { Activity, AlertTriangle, Antenna, BookHeadphones, Check, CircleCheck, CircleX, Clock, Cpu, Disc3, Download, Eye, Filter, HardDrive, Headphones, Inbox, Library, ListTodo, LoaderCircle, Music, Radio, Server, Send, Sparkles, Users, Workflow, X } from 'lucide-react';
+import { useAppOverview, useSpokarrDecide, type AppOverview, type AudiobookshelfOverview, type AutobrrOverview, type ExtraAppId, type OpenSubsonicOverview, type SpokarrOverview, type SpokarrRequest, type TdarrOverview, type UnmanicOverview, type WhisparrOverview } from '@/hooks/useApps';
+import { useServiceConfig } from '@/hooks/queries';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
 import { bytes, compact, num, relative } from '@/lib/format';
@@ -183,6 +184,98 @@ function Audiobookshelf({ d, color }: { d: AudiobookshelfOverview; color: string
   );
 }
 
+function OpenSubsonic({ d, color }: { d: OpenSubsonicOverview; color: string }) {
+  return (
+    <div className="space-y-5">
+      {d.serverName && (
+        <p className="flex items-center gap-1.5 text-xs text-ink-4">
+          <Server className="size-3.5 shrink-0" /> {t('ext.apps.opensubsonic.connectedTo', { name: d.serverName })}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <StatTile label={t('ext.apps.artists')} value={d.stats.artists} format={compact} icon={Users} accent={color} />
+        <StatTile label={t('ext.apps.albums')} value={d.stats.albums} format={compact} icon={Disc3} accent={color} />
+        <StatTile label={t('ext.apps.songs')} value={d.stats.songs} format={compact} icon={Music} accent={color} />
+        <StatTile label={t('ext.apps.playlists')} value={d.stats.playlists} icon={ListTodo} accent={color} />
+        <StatTile label={t('ext.apps.playtime')} value={d.stats.hours} hint={t('ext.apps.inHours')} icon={Clock} accent="var(--color-ok)" />
+      </div>
+      <Card>
+        <CardHeader icon={Radio} accent={color} title={t('ext.apps.playing')} subtitle={num(d.playing.length)} />
+        <CardBody>
+          {!d.playing.length ? (
+            <EmptyState icon={Radio} title={t('ext.apps.nobodyPlaying')} />
+          ) : (
+            <ul className="divide-y divide-line">
+              {d.playing.map((p) => (
+                <Row
+                  key={p.id}
+                  title={p.title}
+                  detail={[p.artist, p.album, p.user].filter(Boolean).join(' · ')}
+                  color={color}
+                  trailing={p.minutesAgo === undefined ? undefined : <span className="text-[11px] text-ink-3 tabular-nums">{p.minutesAgo <= 0 ? t('ext.apps.justNow') : t('ext.apps.minutesAgo', { minutes: p.minutesAgo })}</span>}
+                />
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+      {d.activity && <AurralQueue activity={d.activity} color={color} />}
+    </div>
+  );
+}
+
+/** Aurral's download queue, read-only — only Aurral servers ever send it. */
+function AurralQueue({ activity, color }: { activity: NonNullable<OpenSubsonicOverview['activity']>; color: string }) {
+  const attention = activity.items.filter((i) => i.status === 'blocked' || i.status === 'failed');
+  const rest = activity.items.filter((i) => i.status !== 'blocked' && i.status !== 'failed');
+  const countLabel = (id: string, fallback: string) => {
+    switch (id) {
+      case 'searching': return t('ext.apps.opensubsonic.status.searching');
+      case 'downloading': return t('ext.apps.opensubsonic.status.downloading');
+      case 'queued': return t('ext.apps.opensubsonic.status.queued');
+      case 'review': return t('ext.apps.opensubsonic.status.review');
+      case 'failed': return t('ext.apps.opensubsonic.status.failed');
+      default: return fallback;
+    }
+  };
+  return (
+    <Card>
+      <CardHeader icon={Activity} accent={color} title={t('ext.apps.opensubsonic.activityTitle')} subtitle={num(activity.total)} />
+      <CardBody className="space-y-4">
+        {activity.counts.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {activity.counts.map((c) => (
+              <Pill key={c.id} tone={c.id === 'failed' ? 'bad' : c.id === 'review' ? 'warn' : 'neutral'}>
+                {countLabel(c.id, c.label)} · {c.count}
+              </Pill>
+            ))}
+          </div>
+        )}
+        {attention.length > 0 && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-ink-3">{t('ext.apps.opensubsonic.needsAttention')}</p>
+            <ul className="divide-y divide-line">
+              {attention.map((a) => (
+                <Row key={a.id} title={a.title} detail={[a.artist, a.album, a.error ?? undefined].filter(Boolean).join(' · ')} color={color} trailing={<Pill tone={a.status === 'failed' ? 'bad' : 'warn'}>{a.statusLabel ?? a.status}</Pill>} />
+              ))}
+            </ul>
+          </div>
+        )}
+        {rest.length > 0 && (
+          <ul className="divide-y divide-line">
+            {rest.map((q) => (
+              <Row key={q.id} title={q.title} detail={[q.artist, q.album, q.progressLabel ?? undefined, q.causeName ? t('ext.apps.opensubsonic.causeFrom', { name: q.causeName }) : undefined].filter(Boolean).join(' · ')} color={color} trailing={q.statusLabel ? <span className="text-[11px] text-ink-3">{q.statusLabel}</span> : undefined} />
+            ))}
+          </ul>
+        )}
+        {activity.items.length === 0 && (
+          <EmptyState icon={Activity} title={t('ext.apps.queueEmpty')} />
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
 const RELEASE_TONE = { approved: 'ok', rejected: 'neutral', error: 'bad', filtered: 'brand' } as const;
 
 function Autobrr({ d, color }: { d: AutobrrOverview; color: string }) {
@@ -349,6 +442,8 @@ function Body({ d, color }: { d: AppOverview; color: string }) {
       return <Unmanic d={d} color={color} />;
     case 'audiobookshelf':
       return <Audiobookshelf d={d} color={color} />;
+    case 'opensubsonic':
+      return <OpenSubsonic d={d} color={color} />;
     case 'autobrr':
       return <Autobrr d={d} color={color} />;
     case 'spokarr':
@@ -356,14 +451,16 @@ function Body({ d, color }: { d: AppOverview; color: string }) {
   }
 }
 
-/** The overview page for Whisparr, Tdarr, Unmanic, Audiobookshelf, autobrr or Spokarr. */
+/** The overview page for Whisparr, Tdarr, Unmanic, Audiobookshelf, OpenSubsonic, autobrr or Spokarr. */
 export function AppPage({ id }: { id: ExtraAppId }) {
   const q = useAppOverview(id);
   const meta = SERVICES[id];
+  // OpenSubsonic can wear the name you give your server; everything else keeps its own.
+  const name = useServiceConfig().data?.names?.[id] ?? meta.name;
   return (
     <>
       <ServiceHeader id={id} />
-      <QueryState query={q} skeleton={<PageLoader label={t('ext.apps.loading', { name: meta.name })} />}>
+      <QueryState query={q} skeleton={<PageLoader label={t('ext.apps.loading', { name })} />}>
         {(d) => <Body d={d} color={meta.color} />}
       </QueryState>
     </>
@@ -374,5 +471,6 @@ export const WhisparrPage = () => <AppPage id="whisparr" />;
 export const TdarrPage = () => <AppPage id="tdarr" />;
 export const UnmanicPage = () => <AppPage id="unmanic" />;
 export const AudiobookshelfPage = () => <AppPage id="audiobookshelf" />;
+export const OpenSubsonicPage = () => <AppPage id="opensubsonic" />;
 export const AutobrrPage = () => <AppPage id="autobrr" />;
 export const SpokarrPage = () => <AppPage id="spokarr" />;

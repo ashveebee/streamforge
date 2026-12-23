@@ -15,7 +15,7 @@ import { LogoMark } from './Logo';
 import { useWatchTabs } from './WatchTabs';
 import { useT } from '@/i18n';
 
-const SERVICE_ORDER: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'shoko', 'prowlarr', 'autobrr', 'seerr', 'tdarr', 'unmanic', 'audiobookshelf', 'spokarr', 'infinidisk'];
+const SERVICE_ORDER: ServiceId[] = ['jellyfin', 'sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr', 'bazarr', 'shoko', 'prowlarr', 'autobrr', 'seerr', 'tdarr', 'unmanic', 'audiobookshelf', 'opensubsonic', 'spokarr', 'infinidisk'];
 
 function NavItem({
   to,
@@ -287,9 +287,9 @@ export function Sidebar({
           const apps = shown.flatMap((id): AppLink[] => {
             const s = byId.get(id);
             const meta = SERVICES[id];
-            if (id !== 'jellyfin') return [{ key: id, to: meta.path, icon: meta.icon, label: meta.name, color: meta.color, status: s?.status }];
+            if (id !== 'jellyfin') return [{ key: id, to: meta.path, icon: meta.icon, label: s?.name ?? meta.name, color: meta.color, status: s?.status }];
             return shownTypes.map((ty) => {
-              if (ty === 'jellyfin' && !main.other) return { key: id, to: meta.path, icon: meta.icon, label: meta.name, color: meta.color, status: s?.status };
+              if (ty === 'jellyfin' && !main.other) return { key: id, to: meta.path, icon: meta.icon, label: s?.name ?? meta.name, color: meta.color, status: s?.status };
               const m = MEDIA_SERVERS[ty];
               return { key: ty, to: m.path, icon: m.icon, label: m.name, color: m.color, status: worstOf(ty)?.status };
             });

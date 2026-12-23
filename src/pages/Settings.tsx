@@ -84,6 +84,7 @@ const HELP: Record<ServiceId, { placeholder: string; keyHelp: MessageKey; keyOpt
   tdarr: { placeholder: 'http://tdarr.local:8265', keyHelp: 'ext.apps.keyHelp.tdarr', keyOptional: true },
   unmanic: { placeholder: 'http://unmanic.local:8888', keyHelp: 'ext.apps.keyHelp.unmanic', keyOptional: true },
   audiobookshelf: { placeholder: 'https://audiobookshelf.example.com', keyHelp: 'ext.apps.keyHelp.audiobookshelf' },
+  opensubsonic: { placeholder: 'https://music.example.com', keyHelp: 'ext.apps.keyHelp.opensubsonic' },
   autobrr: { placeholder: 'https://autobrr.example.com', keyHelp: 'ext.apps.keyHelp.autobrr' },
   spokarr: { placeholder: 'http://spokarr.local:5057', keyHelp: 'ext.apps.spokarr.passwordHelp' },
   shoko: { placeholder: 'http://shoko.local:8111', keyHelp: 'svc.shoko.passwordHelp', keyOptional: true },
@@ -163,6 +164,8 @@ interface FormState {
   apiKey: string;
   clearKey: boolean;
   username: string;
+  serverName: string;
+  extendedInfo: boolean;
   authHeader: string;
   statusPath: string;
   healthPath: string;
@@ -175,6 +178,8 @@ const initial = (s: ServiceSettingsView): FormState => ({
   apiKey: '',
   clearKey: false,
   username: s.username ?? '',
+  serverName: s.serverName ?? '',
+  extendedInfo: s.extendedInfo !== false,
   authHeader: s.authHeader ?? '',
   statusPath: s.statusPath ?? '',
   healthPath: s.healthPath ?? '',
@@ -185,7 +190,9 @@ function toInput(id: ServiceId, f: FormState): ServiceSettingsInput {
   const input: ServiceSettingsInput = { url: f.url.trim(), publicUrl: f.publicUrl.trim() };
   if (f.apiKey.trim()) input.apiKey = f.apiKey.trim();
   else if (f.clearKey) input.apiKey = '';
-  if (id === 'spokarr' || id === 'shoko') input.username = f.username.trim();
+  if (id === 'spokarr' || id === 'shoko' || id === 'opensubsonic') input.username = f.username.trim();
+  if (id === 'opensubsonic') input.serverName = f.serverName.trim();
+  if (id === 'opensubsonic') input.extendedInfo = f.extendedInfo;
   if (id === 'infinidisk') {
     input.authHeader = f.authHeader.trim();
     input.statusPath = f.statusPath.trim();
@@ -198,6 +205,8 @@ function toInput(id: ServiceId, f: FormState): ServiceSettingsInput {
 function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
   const t = useT();
   const meta = SERVICES[s.id];
+  // The server may rename a service (OpenSubsonic wears your own server's label).
+  const name = s.name ?? meta.name;
   const help = HELP[s.id];
   const { logout } = useAuth();
   const health = useHealth();
@@ -274,7 +283,7 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
             >
               <ServiceIcon id={s.id} size={36} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold tracking-tight">{meta.name}</span>
+                <span className="block text-[15px] font-semibold tracking-tight">{name}</span>
                 <span className="block truncate text-xs text-ink-3">{!open && (s.publicUrl || s.url) ? s.publicUrl || s.url : meta.tagline}</span>
               </span>
             </button>
@@ -282,13 +291,13 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
               <SourceBadge s={s} />
               {!s.enabled ? <Pill>{t('settings.service.disabled')}</Pill> : status && <StatusBadge status={status} />}
             </div>
-            {s.enabled && <ConfigureLink id={s.id === 'jellyfin' ? 'media' : s.id} name={meta.name} />}
+            {s.enabled && <ConfigureLink id={s.id === 'jellyfin' ? 'media' : s.id} name={name} />}
             {s.canDisable && (
               <Switch
                 checked={s.enabled}
                 disabled={toggle.isPending}
                 onChange={(v) => toggle.mutate(v)}
-                label={s.enabled ? t('settings.service.disable', { name: meta.name }) : t('settings.service.enable', { name: meta.name })}
+                label={s.enabled ? t('settings.service.disable', { name }) : t('settings.service.enable', { name })}
                 className="ml-1"
               />
             )}
@@ -297,7 +306,7 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
               onClick={() => setOpen(!open)}
               aria-expanded={open}
               aria-controls={`${s.id}-settings`}
-              aria-label={open ? t('settings.service.closeSettings', { name: meta.name }) : t('settings.service.openSettings', { name: meta.name })}
+              aria-label={open ? t('settings.service.closeSettings', { name }) : t('settings.service.openSettings', { name })}
               className="grid size-8 place-items-center rounded-lg text-ink-3 transition hover:bg-white/[0.06] hover:text-ink"
             >
               <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
@@ -339,7 +348,7 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
               label={t('settings.service.publicAddress')}
               htmlFor={`${s.id}-public`}
               error={fieldError('publicUrl')}
-              help={t(s.id === 'jellyfin' ? 'settings.service.publicHelpJellyfin' : 'settings.service.publicHelp', { name: meta.name })}
+              help={t(s.id === 'jellyfin' ? 'settings.service.publicHelpJellyfin' : 'settings.service.publicHelp', { name })}
             >
               <input
                 id={`${s.id}-public`}
@@ -355,8 +364,33 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
               />
             </Field>
 
-            {isPassword && (
-              <Field label={t('ext.apps.spokarr.username')} htmlFor={`${s.id}-username`} error={fieldError('username')} help={t(s.id === 'shoko' ? 'svc.shoko.usernameHelp' : 'ext.apps.spokarr.usernameHelp')}>
+            {s.id === 'opensubsonic' && (
+              <Field label={t('ext.apps.opensubsonic.serverName')} htmlFor={`${s.id}-servername`} error={fieldError('serverName')} help={t('ext.apps.opensubsonic.serverNameHelp')}>
+                <input
+                  id={`${s.id}-servername`}
+                  className={inputCls}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={t('ext.apps.opensubsonic.serverNamePlaceholder')}
+                  value={form.serverName}
+                  aria-invalid={!!fieldError('serverName')}
+                  onChange={(e) => set('serverName', e.target.value)}
+                />
+              </Field>
+            )}
+
+            {s.id === 'opensubsonic' && (
+              <div className="flex items-start justify-between gap-3 rounded-xl border border-line bg-white/[0.02] px-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="block text-xs font-medium text-ink">{t('ext.apps.opensubsonic.extendedInfo')}</span>
+                  <span className="mt-0.5 block text-[11px] leading-relaxed text-ink-3">{t('ext.apps.opensubsonic.extendedInfoHelp')}</span>
+                </span>
+                <Switch checked={form.extendedInfo} onChange={(v) => set('extendedInfo', v)} label={t('ext.apps.opensubsonic.extendedInfo')} className="mt-0.5 shrink-0" />
+              </div>
+            )}
+
+            {(isPassword || s.id === 'opensubsonic') && (
+              <Field label={t(s.id === 'opensubsonic' ? 'ext.apps.opensubsonic.username' : 'ext.apps.spokarr.username')} htmlFor={`${s.id}-username`} error={fieldError('username')} help={t(s.id === 'shoko' ? 'svc.shoko.usernameHelp' : s.id === 'opensubsonic' ? 'ext.apps.opensubsonic.usernameHelp' : 'ext.apps.spokarr.usernameHelp')}>
                 <input
                   id={`${s.id}-username`}
                   className={inputCls}
@@ -518,7 +552,7 @@ const GROUPS = [
   { id: 'requests', services: ['seerr'] },
   { id: 'metadata', services: ['bazarr', 'shoko'] },
   { id: 'storage', services: ['infinidisk'] },
-  { id: 'apps', services: ['tdarr', 'unmanic', 'audiobookshelf', 'spokarr'] },
+  { id: 'apps', services: ['tdarr', 'unmanic', 'audiobookshelf', 'opensubsonic', 'spokarr'] },
 ] as const satisfies readonly { id: string; services: readonly ServiceId[] }[];
 
 type GroupId = (typeof GROUPS)[number]['id'];
