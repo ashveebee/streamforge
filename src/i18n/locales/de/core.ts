@@ -275,6 +275,7 @@ const de: Core = {
       notifications: { label: 'Benachrichtigungen', description: 'Wohin Meldungen gehen und welche Ereignisse jeder Kanal erhält.' },
       access: { label: 'Zugriff', description: 'Wer sich anmelden darf, was Mitglieder sehen, und Single Sign-on.' },
       rules: { label: 'Regeln', description: 'Wenn etwas passiert, unternimmt StreamForge etwas dagegen. Regeln löschen nie etwas.' },
+      extras: { label: 'Extras', description: 'Bald weg, vorausschauendes Laden, StreamForge fragen und Prometheus-Metriken. Alles ist aus, bis du es einschaltest.' },
       audit: { label: 'Prüfprotokoll', description: 'Jede Änderung über StreamForge und wer sie vorgenommen hat. Wird 180 Tage aufbewahrt.' },
       system: { label: 'Updates & Sicherung', description: 'Neue StreamForge-Versionen und eine Sicherung aller Einstellungen.' },
     },

@@ -104,7 +104,7 @@ async function lastPlayed(ctx: JfCtx) {
 }
 
 /** Plays recorded by StreamForge, by title (movies) and series name. */
-function recordedPlays() {
+export function recordedPlays() {
   const rows = db.prepare('SELECT title, series, MAX(last_seen) AS t FROM plays GROUP BY title, series').all() as { title: string; series: string | null; t: number }[];
   const m = new Map<string, number>();
   for (const r of rows) {
@@ -115,7 +115,7 @@ function recordedPlays() {
 }
 
 const KEEP = 'reclaimKeep';
-const keepList = () => new Set(readPref<string[]>(KEEP, []));
+export const keepList = () => new Set(readPref<string[]>(KEEP, []));
 
 export function keepItem(key: string, keep: boolean) {
   const s = keepList();

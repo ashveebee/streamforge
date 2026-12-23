@@ -569,6 +569,9 @@ export async function libraryItems(srv: JfServerTarget) {
   });
 }
 
+/** Most history entries read at once. */
+const HISTORY_PAGE = 5000;
+
 /** Movie or show id → the last time any account watched it, from the server's watch history. */
 async function lastWatchedByAnyone(srv: JfServerTarget) {
   const items = await cache.get(`plex:${srv.id}:history:big`, 5 * 60_000, async () => {
@@ -587,6 +590,29 @@ async function lastWatchedByAnyone(srv: JfServerTarget) {
     if (key && h.viewedAt * 1000 > (out.get(key) ?? 0)) out.set(key, h.viewedAt * 1000);
   }
   return out;
+}
+
+/**
+ * The library with when each title was last watched, read fresh and failing
+ * loudly: any section or history page that can't be read throws, so nothing
+ * looks unwatched because of an error. `since` is how far back the history
+ * reaches (0: all of it).
+ */
+export async function verifiedLibrary(srv: JfServerTarget) {
+  cache.delete(`plex:${srv.id}:history:big`);
+  const res = await plex<Container<{ Directory?: PlexSection[] }>>(srv, '/library/sections');
+  const sections = (res.MediaContainer.Directory ?? []).filter((d) => d.type === 'movie' || d.type === 'show');
+  const [lists, watched] = await Promise.all([
+    Promise.all(sections.map((d) => plex<Container<{ Metadata?: PlexLibraryItem[] }>>(srv, `/library/sections/${d.key}/all`, { includeGuids: 1 }).then((r) => r.MediaContainer.Metadata ?? []))),
+    lastWatchedByAnyone(srv),
+  ]);
+  const history = await cache.get(`plex:${srv.id}:history:big`, 5 * 60_000, () => Promise.resolve([] as PlexHistory[]));
+  const oldest = history.reduce((n, h) => Math.min(n, (h.viewedAt ?? Infinity) * 1000), Infinity);
+  const items = lists.flat().map((i) => {
+    const id = (scheme: string) => i.Guid?.find((g) => g.id.startsWith(`${scheme}://`))?.id.slice(scheme.length + 3);
+    return { name: i.title, type: (i.type === 'show' ? 'Series' : 'Movie') as 'Series' | 'Movie', tvdb: id('tvdb'), tmdb: id('tmdb'), imdb: id('imdb'), lastPlayed: Math.max((i.lastViewedAt ?? 0) * 1000, watched.get(i.ratingKey) ?? 0) || undefined };
+  });
+  return { items, since: history.length >= HISTORY_PAGE ? oldest : 0 };
 }
 
 /** Plays from Plex's watch history since a time, for stats (no watch time or transcode data). */

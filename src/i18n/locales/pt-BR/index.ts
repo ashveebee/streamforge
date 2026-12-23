@@ -5,6 +5,7 @@ import acct from './acct';
 import admin from './admin';
 import cfg from './cfg';
 import ext from './ext';
+import feat from './feat';
 import kometa from './kometa';
 import library from './library';
 import media from './media';
@@ -16,6 +17,6 @@ import ui from './ui';
 import watch from './watch';
 import widgets from './widgets';
 
-const ptBR: Messages = { ...core, acct, admin, cfg, ext, kometa, library, media, more, req, sec, svc, ui, watch, widgets };
+const ptBR: Messages = { ...core, acct, admin, cfg, ext, feat, kometa, library, media, more, req, sec, svc, ui, watch, widgets };
 
 export default ptBR;

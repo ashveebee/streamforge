@@ -416,6 +416,29 @@ server.
   choose which services it lists.
 - **Backup and restore.** Download all settings as one encrypted file and
   restore it on another server from Settings.
+- **Wrapped.** Your year in review: hours watched, top shows and movies, the
+  longest binge, favourite screen and a personality, as cards to swipe
+  through and a picture to share. Admins can also see the whole server's year.
+- **Movie night.** Pick who's watching and everyone swipes yes or no on their
+  own phone. The first movie you all like wins. Only movies nobody in the group
+  has seen, with the ones your TV plays without converting first.
+- **Leaving soon.** Off until you switch it on: titles nobody has watched go
+  on a shelf with a countdown, and anyone can press **Keep this**. What's left is
+  deleted when its time is up. Preview it before you switch it on.
+- **"Where is it?"** Every request shows its journey from requested to ready to
+  watch, and says in plain words what it's stuck on. Admins can ask the indexers
+  why nothing was picked.
+- **Ask StreamForge.** Ask in ⌘K "why was last night's movie choppy?" and get an
+  answer from your own data. Uses your own Claude API key or a local model, and
+  can only look things up.
+- **What-if storage.** See how much longer your disks would last with 1080p
+  instead of 4K, smaller encodes or HEVC, title by title. Nothing is changed.
+- **Smart pre-fetch.** When someone gets close to the end of a season, Sonarr
+  searches for the next one.
+- **Prometheus metrics.** Streams, downloads, disks and service health at
+  `/metrics`, protected with a token.
+- **Wall display.** `/ambient` turns a TV or tablet into a full-screen display
+  of what's playing, what's arriving and whether everything works.
 - **Installable.** StreamForge is a progressive web app: install it on a phone
   or desktop, and the app shell opens offline. Web push needs HTTPS.
 - **Real-time updates.** Each endpoint is polled at a cadence that suits its

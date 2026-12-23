@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { Activity, BarChart3, ChevronRight, Compass, Images, Inbox, Download, LayoutDashboard, LayoutGrid, Stethoscope, LogOut, PanelLeftClose, PanelLeftOpen, PlayCircle, Search, Settings, Flag } from 'lucide-react';
+import { Activity, BarChart3, ChevronRight, Compass, Images, Inbox, Download, LayoutDashboard, LayoutGrid, Stethoscope, LogOut, PanelLeftClose, PanelLeftOpen, PlayCircle, Search, Settings, Flag, Hourglass, Popcorn } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUpdates } from '@/hooks/useUpdates';
 import { useCanSee, useHealth, useJellyfinServers, useMainServer, useNowPlaying, useSeerr, useServiceConfig } from '@/hooks/queries';
@@ -235,6 +235,8 @@ export function Sidebar({
             ) : undefined
           }
         />}
+        {canSee('jellyfin') && mediaOn && <NavItem to="/movie-night" icon={Popcorn} label={t('feat.night.nav')} collapsed={collapsed} onNavigate={onNavigate} />}
+        {config.data?.leaving && <NavItem to="/leaving" icon={Hourglass} label={t('feat.leaving.nav')} collapsed={collapsed} onNavigate={onNavigate} />}
         {/* Stats, Watch history and This week: one entry, with tabs on the page. */}
         <NavItem to={watch[0]!.to} icon={BarChart3} label={watch[0]!.label} also={watch.map((w) => w.to)} collapsed={collapsed} onNavigate={onNavigate} />
 

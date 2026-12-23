@@ -1,7 +1,7 @@
-# Automation: Home Assistant, API tokens and calendars
+# Automation: Home Assistant, metrics, API tokens and calendars
 
-StreamForge can be driven from outside: Home Assistant over MQTT, scripts with
-a personal API token, and any calendar app through a calendar address.
+StreamForge can be driven from outside: Home Assistant over MQTT,
+Prometheus metrics, scripts with a personal API token, and any calendar app through a calendar address.
 
 ## Home Assistant (MQTT)
 
@@ -80,6 +80,24 @@ and then be stopped after the grace period you choose. Plex can't show
 messages, so there the message becomes the reason shown when a stream is
 stopped. StreamForge checks every 30 seconds; the section lists what it did
 recently.
+
+## Prometheus metrics
+
+**Settings → Extras → Prometheus metrics.** Switch on **Offer metrics** and copy the
+token, which is shown once. Then add StreamForge to `prometheus.yml`:
+
+```yaml
+scrape_configs:
+  - job_name: streamforge
+    authorization:
+      credentials: YOUR_TOKEN
+    static_configs:
+      - targets: ['192.168.1.10:3000']
+```
+
+Use the address and port you open StreamForge on (and `scheme: https` behind a
+proxy). Metrics start with `streamforge_` and cover streams, bandwidth,
+downloads, disks and service health. They never hold names of people or titles.
 
 ## Personal API tokens
 

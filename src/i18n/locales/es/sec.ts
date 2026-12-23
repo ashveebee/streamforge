@@ -179,6 +179,7 @@ const sec: Messages['sec'] = {
       service_down: 'Un servicio se desconecta',
       service_up: 'Un servicio vuelve a estar en línea',
       disk_low: 'Disco casi lleno',
+      leaving_soon: 'Títulos que se van pronto',
       import_done: 'Importación automática correcta',
       import_failed: 'Importación fallida o abandonada',
       download_removed: 'Descarga atascada quitada',

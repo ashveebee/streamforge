@@ -32,6 +32,9 @@ import { resolve, SERVICE_IDS, SERVICE_NAMES } from './settings.js';
 import { mainExtra, mediaReady } from './services/mainServer.js';
 import { MEDIA_SERVER_NAMES } from './services/mediaServers.js';
 import { appApiRouter } from './appapi/index.js';
+import { startLeaving } from './services/leaving.js';
+import { startPrefetch } from './services/prefetch.js';
+import { metricsRouter } from './services/metrics.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -66,6 +69,8 @@ const configJson = express.json({ limit: '2mb' });
 app.use((req, res, next) => (req.path.startsWith('/api/hooks/') ? next() : (req.path === '/api/settings/backup/restore' ? largeJson : req.path.startsWith('/api/configure/') ? configJson : smallJson)(req, res, next)));
 
 app.get('/healthz', (_req, res) => res.json({ ok: true, version: VERSION }));
+// Prometheus metrics: off until switched on in Settings, and behind their own token.
+app.use('/metrics', metricsRouter);
 // Webhooks from Kometa: no session or CSRF header (Kometa can't send one); the address's token is the credential.
 app.use('/api/hooks', hooksRouter);
 // The requests API for apps (like Moonfin): its own sign-in (a session cookie or the app key), no CSRF header.
@@ -141,4 +146,6 @@ app.listen(config.port, config.host, () => {
   startHomeAssistant();
   startDiagnosisRecorder();
   startUpdateCheck();
+  startLeaving();
+  startPrefetch();
 });

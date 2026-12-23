@@ -178,6 +178,7 @@ export default {
       service_down: 'Service goes offline',
       service_up: 'Service back online',
       disk_low: 'Disk almost full',
+      leaving_soon: 'Titles leaving soon',
       import_done: 'Auto-import succeeded',
       import_failed: 'Import failed or gave up',
       download_removed: 'Stalled download removed',

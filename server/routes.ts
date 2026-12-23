@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { handle, HttpError, pipeImage } from './lib/handle.js';
 import { CLEANUP_ACTIONS, cleanupStatus, runCleanup, STALL_HOURS, updateCleanup, type CleanupAction } from './services/cleanup.js';
 import { arrRouter } from './arrRoutes.js';
+import { featureRouter } from './featureRoutes.js';
 import { clientRouter } from './clientRoutes.js';
 import { ctxOf, requireAdmin, requireAuth } from './auth.js';
 import { allowedAreas, canSee, requireArea } from './access.js';
@@ -30,6 +31,8 @@ import { playbackStats } from './services/playStats.js';
 import { excludedUsers, keepItem, reclaim, reclaimSuggestions, setExcludedUsers, UNWATCHED_DAYS, watchedByEveryone } from './services/reclaim.js';
 import { buildDigest, digestSettings, sendDigest, updateDigest } from './services/digest.js';
 import { ACTION_TYPES, CLEAR_ACTIONS, CONDITION_TYPES, removeRule, RuleError, rulesStatus, runRule, saveRule } from './services/rules.js';
+import { mayAsk } from './services/ask/index.js';
+import { leavingSettings } from './services/leaving.js';
 import { arrTitleSearch, jellyfinEpisodes, jellyfinMedia, mediaDetails, seasonEpisodes } from './services/media.js';
 import { myOverview, myRequests } from './services/me.js';
 import { requestMedia, search } from './services/search.js';
@@ -97,6 +100,9 @@ api.get('/config', async (req, res) => {
     /** Areas this user can open; null means everything (admins). */
     access: allowedAreas(req) ? [...allowedAreas(req)!] : null,
     downloadClients: hasClients() && canSee(req, 'downloads'),
+    /** Features someone has to switch on first. */
+    leaving: req.session?.method !== 'local' && leavingSettings().enabled,
+    ask: req.session?.method !== 'local' && mayAsk(!!req.session?.isAdmin),
     /** Set when Moonfin is switched on: where to open titles. */
     moonfin: moonfinClientConfig(),
     /** Where requests go: Seerr, or Silo's own requests. Absent when neither is set up. */
@@ -548,6 +554,7 @@ api.get('/jellyfin/image/users/:id', (req, res) => {
 
 /* ---------------------------------- arr --------------------------------- */
 
+api.use(featureRouter);
 api.use(arrRouter);
 api.use(clientRouter);
 api.get('/prowlarr/overview', handle('prowlarr', () => prowlarrOverview()));

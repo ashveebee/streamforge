@@ -864,6 +864,41 @@ export async function libraryItems(srv: JfServerTarget) {
   }));
 }
 
+/** How many plays one history read stops at. */
+const HISTORY_LIMIT = 10_000;
+
+/**
+ * The library with when each title was last watched, read fresh and failing
+ * loudly, so nothing looks unwatched because of an error. `since` is how far
+ * back the history reaches.
+ */
+export async function verifiedLibrary(srv: JfServerTarget, from: number) {
+  const [movies, series, plays] = await Promise.all([
+    all<SiloItem>(srv, '/admin/catalog/items', { type: 'movie' }, 100_000),
+    all<SiloItem>(srv, '/admin/catalog/items', { type: 'series' }, 100_000),
+    all<SiloPlay>(srv, '/admin/playback-history', { started_after: new Date(from).toISOString() }, HISTORY_LIMIT),
+  ]);
+  const titles = new Map<string, number>();
+  let oldest = Infinity;
+  for (const p of plays) {
+    const at = Date.parse(p.started_at);
+    oldest = Math.min(oldest, at);
+    const key = p.media_type === 'episode' ? `s:${p.series_title}` : `m:${p.media_title}`;
+    titles.set(key, Math.max(titles.get(key) ?? 0, at));
+  }
+  return {
+    items: [...movies, ...series].map((i) => ({
+      name: i.title,
+      type: (i.type === 'series' ? 'Series' : 'Movie') as 'Series' | 'Movie',
+      tvdb: i.tvdb_id,
+      tmdb: i.tmdb_id,
+      imdb: i.imdb_id,
+      lastPlayed: titles.get(`${i.type === 'series' ? 's' : 'm'}:${i.title}`),
+    })),
+    since: plays.length >= HISTORY_LIMIT ? oldest : from,
+  };
+}
+
 /** Library search, in the same shape as the other search sources. */
 export async function search(srv: JfServerTarget, q: string, limit = 12) {
   const profile = await profileId(srv);

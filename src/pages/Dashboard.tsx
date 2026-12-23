@@ -20,6 +20,7 @@ import { cn } from '@/lib/cn';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { StatusDot } from '@/components/ui/Status';
+import { LeavingStrip } from '@/components/widgets/LeavingShelf';
 import {
   DEFAULT_LAYOUT,
   normaliseLayout,
@@ -214,6 +215,7 @@ export default function Dashboard() {
         }
       />
 
+      <LeavingStrip />
       <AnimatePresence>
         {editing && (
           <motion.div

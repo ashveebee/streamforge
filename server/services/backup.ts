@@ -35,11 +35,13 @@ const TABLES = {
   appapi_people: ['id', 'sf_id', 'kind', 'name', 'login', 'admin', 'created_at', 'updated_at'],
   appapi_titles: ['id', 'type', 'tmdb_id', 'tvdb_id', 'created_at', 'arrived_at'],
   appapi_numbers: ['kind', 'key', 'n'],
+  leaving: ['id', 'key', 'kind', 'instance', 'arr_id', 'tmdb_id', 'title', 'year', 'size', 'poster', 'added_at', 'leaves_at', 'status', 'decided_at', 'decided_by', 'note'],
+  prefetch: ['instance', 'series_id', 'season', 'title', 'at', 'missing'],
   config_snapshots: ['id', 'at', 'target', 'target_name', 'app', 'user_name', 'summary', 'data', 'failed', 'undo_of', 'undone_by'],
 } as const;
 type Table = keyof typeof TABLES;
 const CONFIG: Table[] = ['service_settings', 'app_settings', 'accounts', 'account_invites', 'appapi_people', 'appapi_numbers'];
-const HISTORY: Table[] = ['plays', 'disk_samples', 'audit', 'requests', 'issues', 'issue_comments', 'watchlist', 'appapi_titles', 'config_snapshots'];
+const HISTORY: Table[] = ['plays', 'disk_samples', 'audit', 'requests', 'issues', 'issue_comments', 'watchlist', 'appapi_titles', 'leaving', 'prefetch', 'config_snapshots'];
 
 async function key(passphrase: string, salt: Buffer) {
   return scrypt(passphrase.normalize('NFKC'), salt, 32, { ...KDF, maxmem: 128 * KDF.N * KDF.r * 2 });

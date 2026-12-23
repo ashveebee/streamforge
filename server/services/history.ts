@@ -220,6 +220,15 @@ export async function titleLinks(ctx: JfCtx) {
 /** The image proxy wants no server id for the main Jellyfin server. */
 const imageServer = (s: LibraryServer | undefined, id: string) => (id === 'jellyfin' && (!s || s.main) ? undefined : id);
 
+/** Finds a title's page and poster by name, for lists that only know what it's called. */
+export async function titleArt(ctx: JfCtx) {
+  const idx = await libraryIndex(ctx).catch(() => undefined);
+  return (name: string): { link?: string; poster?: { itemId: string; server?: string } } => {
+    const e = idx?.anywhere.get(key(name));
+    return e ? { link: entryLink(e), poster: { itemId: e.id, server: imageServer(e.server, e.server.id) } } : {};
+  };
+}
+
 export async function watchHistory(ctx: JfCtx, opts: { days: number; user?: string; q?: string; server?: string }) {
   const since = opts.days ? Date.now() - opts.days * 86_400_000 : 0;
   const plays = recorded(since).map(fromPlay);

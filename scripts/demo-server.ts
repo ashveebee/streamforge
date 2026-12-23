@@ -12,6 +12,7 @@ import express from 'express';
 import { analyse, findIncidents } from '../server/services/diagnosis/analyse.js';
 import { demoTicks } from './demo-diagnosis.js';
 import { mountConfigure } from './demo-configure.js';
+import { mountFeatures } from './demo-features.js';
 import { demoLibrary, demoProfiles } from './demo-playability.js';
 import { parseNotes } from '../server/services/updates.js';
 import { VERSION as APP_VERSION } from '../server/version.js';
@@ -1091,6 +1092,8 @@ app.get('/api/config', json(() => ({
   issues: !SILO,
   openIssues: demoIssues.filter((i) => i.status === 'open').length,
   kometa: true,
+  leaving: true,
+  ask: true,
   access: null,
   downloadClients: true,
   moonfin: moonfin.enabled ? { openIn: moonfin.openIn, web: 'https://jellyfin.example.com/Moonfin/Web/' } : undefined,
@@ -2605,7 +2608,7 @@ const notifications: NotificationsStatus = {
     { id: 'n1', type: 'discord', name: 'Discord #homelab', enabled: true, events: ['service_down', 'service_up', 'disk_low', 'import_failed', 'request_pending'], config: {}, secrets: { webhookUrl: 'webhook …8812' } },
     { id: 'n2', type: 'ntfy', name: 'Phone (ntfy)', enabled: true, events: ['service_down', 'disk_low'], config: { server: 'https://ntfy.sh', topic: 'homelab-demo' }, secrets: {} },
   ],
-  events: ['service_down', 'service_up', 'disk_low', 'import_done', 'import_failed', 'download_removed', 'request_pending'],
+  events: ['service_down', 'service_up', 'disk_low', 'import_done', 'import_failed', 'download_removed', 'request_pending', 'leaving_soon'],
   defaultEvents: ['service_down', 'service_up', 'disk_low', 'import_failed', 'download_removed', 'request_pending'],
   deliveries: [
     { at: iso(5 * HOUR), channel: 'Discord #homelab', event: 'download_removed', title: 'Removed stalled download: Small Hours · 2025', ok: true },
@@ -2660,6 +2663,7 @@ app.get('/api/demo/art/:shape/:file', (req, res) => {
 });
 app.get('/api/jellyfin/image/users/:id', (_req, res) => res.status(404).end());
 mountConfigure(app);
+mountFeatures(app, { movies: MOVIES, series: SERIES, users: USERS, rng, slug, poster, tmdbOf, titleLink });
 app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
 
 app.listen(PORT, () => {

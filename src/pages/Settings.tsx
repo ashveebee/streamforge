@@ -19,6 +19,7 @@ import {
   Captions,
   ScrollText,
   Sparkles,
+  WandSparkles,
   KeyRound,
   LoaderCircle,
   PlugZap,
@@ -52,6 +53,7 @@ import { SsoSection } from '@/components/settings/SsoSection';
 import { MoonfinSection } from '@/components/settings/MoonfinSection';
 import { KometaSection } from '@/components/settings/KometaSection';
 import { UpdatesSection } from '@/components/settings/UpdatesSection';
+import { ExtrasSection } from '@/components/settings/ExtrasSection';
 import { StatusPageSection } from '@/components/settings/StatusPageSection';
 import { HomeAssistantSection } from '@/components/settings/HomeAssistantSection';
 import { TautulliSection } from '@/components/settings/TautulliSection';
@@ -535,6 +537,7 @@ const TABS = [
   { path: 'notifications', key: 'notifications', icon: Bell },
   { path: 'access', key: 'access', icon: Users },
   { path: 'rules', key: 'rules', icon: Sparkles },
+  { path: 'extras', key: 'extras', icon: WandSparkles },
   { path: 'audit', key: 'audit', icon: ScrollText },
   { path: 'system', key: 'system', icon: ArchiveRestore },
 ] as const satisfies readonly { path: string; key: string; icon: unknown; groups?: readonly GroupId[] }[];
@@ -734,6 +737,7 @@ export default function SettingsPage() {
             <TokensAdminSection />
           </>
         )}
+        {tab.path === 'extras' && <ExtrasSection />}
         {tab.path === 'rules' && <RulesPage embedded />}
         {tab.path === 'audit' && <AuditPage embedded />}
         {tab.path === 'system' && (
