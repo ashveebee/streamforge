@@ -1,5 +1,5 @@
 import type { NowPlaying } from '@/lib/types';
-import { episodeCode } from '@/lib/format';
+import { bitrate, episodeCode } from '@/lib/format';
 import { t } from '@/i18n';
 
 /** Position extrapolated from the last poll so progress moves every second. */
@@ -38,6 +38,13 @@ export function methodLabel(s: NowPlaying) {
 /** The file being played: resolution, HDR format and video codec. */
 export function sourceLabel(s: NowPlaying) {
   return [s.item.resolution, s.item.hdr, s.item.videoCodec?.toUpperCase()].filter(Boolean).join(' · ');
+}
+
+/** What a converted video is being turned into; undefined when the video is sent as is. */
+export function outputLabel(s: NowPlaying) {
+  const tc = s.transcode;
+  if (!tc || !isTranscoding(s)) return undefined;
+  return [tc.resolution, tc.videoCodec?.toUpperCase(), tc.bitrate ? bitrate(tc.bitrate / 8) : undefined].filter(Boolean).join(' · ') || undefined;
 }
 
 const KINDS = ['Episode', 'Movie', 'Audio', 'TvChannel', 'MusicVideo', 'Video', 'AudioBook'] as const;

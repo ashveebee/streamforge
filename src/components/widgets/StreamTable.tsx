@@ -2,7 +2,7 @@ import { Pause, Play } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useNow } from '@/hooks/useNow';
 import { jfImage, jfUserImage } from '@/lib/api';
-import { bitrate, clock } from '@/lib/format';
+import { clock } from '@/lib/format';
 import type { NowPlaying } from '@/lib/types';
 import { Card } from '../ui/Card';
 import { Avatar, FadeImage } from '../ui/Image';
@@ -10,7 +10,7 @@ import { ProgressBar } from '../ui/Progress';
 import { ServerTag } from '../ui/ServerTag';
 import { TitleLink } from '../ui/TitleLink';
 import { SessionControls } from './SessionControls';
-import { isTranscoding, livePosition, methodLabel, sourceLabel, streamKey, streamTitlePath, subtitleOf, titleOf } from './playback';
+import { isTranscoding, livePosition, methodLabel, outputLabel, sourceLabel, streamKey, streamTitlePath, subtitleOf, titleOf } from './playback';
 import { useT } from '@/i18n';
 
 /** Every stream as one row, for households with many at once. */
@@ -50,7 +50,8 @@ function StreamRow({ s, fetchedAt, showServer, showControls }: { s: NowPlaying; 
   const pos = livePosition(s, fetchedAt, now);
   const subtitle = subtitleOf(s);
   const StateIcon = s.state.isPaused ? Pause : Play;
-  const details = [sourceLabel(s), s.transcode?.bitrate ? bitrate(s.transcode.bitrate / 8) : undefined].filter(Boolean).join(' · ');
+  const source = sourceLabel(s);
+  const output = outputLabel(s);
 
   return (
     <tr className="transition hover:bg-white/[0.02]">
@@ -76,7 +77,8 @@ function StreamRow({ s, fetchedAt, showServer, showControls }: { s: NowPlaying; 
       {showServer && <td className="px-3 py-2.5 whitespace-nowrap">{s.serverName ? <ServerTag type={s.serverType ?? 'jellyfin'} name={s.serverName} /> : '—'}</td>}
       <td className="px-3 py-2.5 whitespace-nowrap">
         <div className={isTranscoding(s) ? 'text-warn' : 'text-ok'}>{methodLabel(s)}</div>
-        {details && <div className="text-[11px] text-ink-4">{details}</div>}
+        {source && <div className="text-[11px] text-ink-4" title={t('widgets.playing.source')}>{source}</div>}
+        {output && <div className="text-[11px] text-ink-4" title={t('widgets.playing.stream')}>→ {output}</div>}
       </td>
       <td className="px-3 py-2.5">
         <div className="mb-1.5 flex items-center gap-1.5 text-[11px] whitespace-nowrap text-ink-3 tabular">
