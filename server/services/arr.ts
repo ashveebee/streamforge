@@ -91,6 +91,8 @@ export async function arrDisks(inst: ArrInstance): Promise<DiskInfo[]> {
 
 interface ArrQueueRecord {
   id: number;
+  movieId?: number;
+  seriesId?: number;
   title: string;
   status: string;
   trackedDownloadStatus?: string;
@@ -156,6 +158,8 @@ export async function arrQueue(inst: ArrInstance): Promise<{ total: number; item
           warnings: (r.statusMessages ?? []).flatMap((m) => m.messages),
           poster: coverUrl(inst, source === 'sonarr' ? r.series?.images : r.movie?.images),
           tmdbId: source === 'sonarr' ? r.series?.tmdbId : r.movie?.tmdbId,
+          arrId: source === 'sonarr' ? r.seriesId : r.movieId,
+          season: r.seasonNumber ?? r.episode?.seasonNumber,
         };
       }),
     };

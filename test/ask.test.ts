@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { after, test } from 'node:test';
 import type { Area } from '../server/access.js';
 import { ask, askStatus, mayAsk, updateAsk } from '../server/services/ask/index.js';
-import { toolsFor, type Asker } from '../server/services/ask/tools.js';
+import { pickPerson, toolsFor, type Asker } from '../server/services/ask/tools.js';
 import { db } from '../server/lib/db.js';
 
 const ctx = { token: '', deviceId: 't', userId: 'u1' };
@@ -65,4 +65,10 @@ test('a local model looks things up and answers; keys are never shown', async ()
 test('a saved key isn’t sent to a new address', () => {
   updateAsk({ localUrl: 'http://elsewhere.example/v1' });
   assert.equal(askStatus().localKeyHint, undefined);
+});
+
+test('an exact name wins over a longer one, and a vague one lists everybody it fits', () => {
+  assert.deepEqual(pickPerson(['Daniel', 'Dan'], 'dan'), ['Dan']);
+  assert.deepEqual(pickPerson(['Daniel', 'Danielle'], 'dan'), ['Daniel', 'Danielle']);
+  assert.deepEqual(pickPerson(['Ana'], 'Ben'), []);
 });

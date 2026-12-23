@@ -77,8 +77,8 @@ const known = (inst: string, series: number, season: number) => !!db.prepare('SE
 async function searchNext(inst: ArrInstance, s: Series, next: NonNullable<ReturnType<typeof nextSeason>>) {
   const full = await inst.client.get<Series & Record<string, unknown>>(`/api/v3/series/${s.id}`);
   // Sonarr's season search skips anything it isn't monitoring.
-  const off = !full.monitored || full.seasons?.some((x) => x.seasonNumber === next.season && !x.monitored);
-  if (off) await inst.client.put(`/api/v3/series/${s.id}`, { ...full, monitored: true, seasons: full.seasons?.map((x) => (x.seasonNumber === next.season ? { ...x, monitored: true } : x)) });
+  const off = full.seasons?.some((x) => x.seasonNumber === next.season && !x.monitored);
+  if (off) await inst.client.put(`/api/v3/series/${s.id}`, { ...full, seasons: full.seasons?.map((x) => (x.seasonNumber === next.season ? { ...x, monitored: true } : x)) });
   await inst.client.put('/api/v3/episode/monitor', { episodeIds: next.episodes.map((e) => e.id), monitored: true });
   await inst.client.post('/api/v3/command', { name: 'SeasonSearch', seriesId: s.id, seasonNumber: next.season });
 }
@@ -100,7 +100,8 @@ export async function runPrefetch() {
       for (const inst of arrInstances('sonarr')) {
         try {
           const series = matchSeries(await inst.client.get<Series[]>('/api/v3/series'), seriesName);
-          if (!series) continue;
+          // An admin stopped following it. Turning it back on would also start on its other seasons.
+          if (!series?.monitored) continue;
           const episodes = await inst.client.get<Episode[]>('/api/v3/episode', { seriesId: series.id });
           const next = nextSeason(episodes, { season: seasonNumber, episode: episodeNumber }, s.episodesLeft);
           if (!next || known(inst.id, series.id, next.season)) continue;

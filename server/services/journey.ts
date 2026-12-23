@@ -59,10 +59,10 @@ function events(records: HistoryRecord[], since = 0): HistoryEvent[] {
   });
 }
 
-/** How its download is going, from the app's queue. */
-async function queueFor(inst: ArrInstance, tmdbId: number) {
+/** How its download is going, from the app's queue. Only the seasons asked for, when there are any. */
+async function queueFor(inst: ArrInstance, id: number, seasons: number[] = []) {
   const q = await arrQueue(inst).catch(() => undefined);
-  const items = (q?.items ?? []).filter((i) => i.tmdbId === tmdbId);
+  const items = (q?.items ?? []).filter((i) => i.arrId === id && (!seasons.length || i.season === undefined || seasons.includes(i.season)));
   if (!items.length) return undefined;
   const size = items.reduce((n, i) => n + i.size, 0);
   const left = items.reduce((n, i) => n + i.sizeLeft, 0);
@@ -79,7 +79,7 @@ async function queueFor(inst: ArrInstance, tmdbId: number) {
 async function movieFacts(inst: ArrInstance, tmdbId: number, since: number): Promise<JourneyFacts['app']> {
   const [m] = await inst.client.get<Movie[]>('/api/v3/movie', { tmdbId });
   if (!m) return null;
-  const [history, queue] = await Promise.all([inst.client.get<HistoryRecord[]>('/api/v3/history/movie', { movieId: m.id }).catch(() => [] as HistoryRecord[]), queueFor(inst, tmdbId)]);
+  const [history, queue] = await Promise.all([inst.client.get<HistoryRecord[]>('/api/v3/history/movie', { movieId: m.id }).catch(() => [] as HistoryRecord[]), queueFor(inst, m.id)]);
   const now = Date.now();
   // The home release if it has a date, otherwise the cinema one.
   const ahead = (list: (string | undefined)[]) => list.map(time).filter((x): x is number => !!x && x > now);
@@ -98,19 +98,22 @@ async function movieFacts(inst: ArrInstance, tmdbId: number, since: number): Pro
   };
 }
 
-async function seriesFacts(inst: ArrInstance, find: (s: Series) => boolean, tmdbId: number, seasons: number[], since: number): Promise<JourneyFacts['app']> {
+async function seriesFacts(inst: ArrInstance, find: (s: Series) => boolean, seasons: number[], since: number): Promise<JourneyFacts['app']> {
   const s = (await inst.client.get<Series[]>('/api/v3/series')).find(find);
   if (!s) return null;
   const [all, history, queue] = await Promise.all([
     inst.client.get<Episode[]>('/api/v3/episode', { seriesId: s.id }),
     inst.client.get<HistoryRecord[]>('/api/v3/history/series', { seriesId: s.id }).catch(() => [] as HistoryRecord[]),
-    queueFor(inst, tmdbId),
+    queueFor(inst, s.id, seasons),
   ]);
   const now = Date.now();
   const wanted = all.filter((e) => (seasons.length ? seasons.includes(e.seasonNumber) : e.seasonNumber > 0));
-  const ids = new Set(wanted.map((e) => e.id));
   const aired = wanted.filter((e) => (time(e.airDateUtc) ?? Infinity) <= now);
   const missing = aired.filter((e) => !e.hasFile);
+  const ids = new Set(wanted.map((e) => e.id));
+  // With some episodes in and some not, only what's missing says where it's at.
+  const imported = new Set(history.filter((h) => h.eventType === 'downloadFolderImported' || h.eventType === 'seriesFolderImported').map((h) => h.episodeId));
+  const open = missing.length ? new Set(missing.filter((e) => !imported.has(e.id)).map((e) => e.id)) : ids;
   return {
     name: inst.name,
     added: time(s.added),
@@ -119,7 +122,7 @@ async function seriesFacts(inst: ArrInstance, find: (s: Series) => boolean, tmdb
     released: aired.length > 0,
     releaseDate: wanted.map((e) => time(e.airDateUtc)).filter((x): x is number => !!x && x > now).sort((a, b) => a - b)[0],
     lastSearch: max(missing.map((e) => time(e.lastSearchTime))),
-    history: events(history.filter((h) => !h.episodeId || ids.has(h.episodeId)), since),
+    history: events(history.filter((h) => !h.episodeId || open.has(h.episodeId)), since),
     queue,
   };
 }
@@ -130,7 +133,7 @@ async function facts(type: RequestType, tmdbId: number, inst: ArrInstance | unde
   const seasons = row ? seasonsOfRow(row) : [];
   let app: JourneyFacts['app'];
   if (inst && row?.status !== 'pending' && row?.status !== 'declined') {
-    app = await (type === 'movie' ? movieFacts(inst, tmdbId, since) : seriesFacts(inst, (s) => (row?.arr_id ? s.id === row.arr_id : s.tmdbId === tmdbId || (!!row?.tvdb_id && s.tvdbId === row.tvdb_id)), tmdbId, seasons, since)).catch(() => undefined);
+    app = await (type === 'movie' ? movieFacts(inst, tmdbId, since) : seriesFacts(inst, (s) => (row?.arr_id ? s.id === row.arr_id : s.tmdbId === tmdbId || (!!row?.tvdb_id && s.tvdbId === row.tvdb_id)), seasons, since)).catch(() => undefined);
     const waiting = row ? requestProgress(row.id) : undefined;
     // The files are in, but the media server hasn't shown the title yet.
     if (app && !app.queue && waiting?.phase === 'importing') app.complete = true;

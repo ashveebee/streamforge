@@ -261,12 +261,18 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const askFirst = canAsk && (/[?？]$/.test(q) || q.split(/\s+/).length >= 4);
   const askRow = canAsk ? [{ kind: 'ask' as const }] : [];
   const flat: ({ kind: 'ask' } | { kind: 'page'; p: PageCmd } | { kind: 'hit'; h: SearchHit })[] = [...(askFirst ? askRow : []), ...pageHits.map((p) => ({ kind: 'page' as const, p })), ...sections.flatMap((s) => s.hits.map((h) => ({ kind: 'hit' as const, h }))), ...(askFirst ? [] : askRow)];
-  useEffect(() => setActive(0), [q]);
+  // Set once someone moves to a row themselves; until then Enter must not send a half-finished search to the assistant.
+  const moved = useRef(false);
+  useEffect(() => {
+    setActive(0);
+    moved.current = false;
+  }, [q]);
 
   const go = (i: number, fromKeyboard = false) => {
     const row = flat[i];
     if (!row) return;
     if (row.kind === 'ask') {
+      if (fromKeyboard && !askFirst && !moved.current && (res.isFetching || text.trim() !== q)) return;
       void ask(q.slice(0, 500));
       return;
     }
@@ -292,6 +298,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
+      moved.current = true;
       setActive((a) => Math.min(flat.length - 1, a + 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();

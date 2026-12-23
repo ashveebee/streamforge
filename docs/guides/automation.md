@@ -92,7 +92,7 @@ scrape_configs:
     authorization:
       credentials: YOUR_TOKEN
     static_configs:
-      - targets: ['192.168.1.10:3000']
+      - targets: ['192.168.1.10:4000']
 ```
 
 Use the address and port you open StreamForge on (and `scheme: https` behind a

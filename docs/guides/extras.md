@@ -37,11 +37,13 @@ deleted.** There is no undo.
 
 - **Preview** shows what fits your settings without changing anything. You get the
   preview before you can switch it on, too.
-- Any member can press **Keep this**. That title won't come back on the shelf.
+- Any member can press **Keep this**. That title won't come back on the shelf,
+  unless an admin takes it off the keep list in the cleanup suggestions.
 - Watching a title, requesting it or adding it to a watchlist also takes it off.
 - Everything is checked again right before a title is removed. If StreamForge can't
   tell what people watched, nothing is removed.
-- **Only when a disk is this full** pauses it while there's enough room.
+- **Only when a disk is this full** only takes titles from a disk that's that full,
+  and stops once there's room again.
 - Switching it off empties the shelf.
 
 It needs a media server that tells what everyone watched. Jellyfin needs an API
@@ -85,7 +87,7 @@ The sizes are estimates based on your other files. Nothing is changed.
 ## Smart pre-fetch
 
 When someone has only a few episodes left in a season, Sonarr searches for the
-next one. Only aired episodes, only for series already in Sonarr, and each season
+next one. Only aired episodes, only for series Sonarr is monitoring, and each season
 once. Jellyfin needs an API key.
 
 ## Wall display

@@ -1,6 +1,7 @@
 import { cache } from '../lib/cache.js';
 import { db } from '../lib/db.js';
 import { jf, remotePlaybackEntries, serverToken, type JfCtx, type JfServerTarget } from './jellyfin.js';
+import { plainTitle } from './wrappedStats.js';
 import { allLibraryItems, mainEmby, mainExtra, mainPlex, mainSilo, type LibraryEntry, type LibraryServer } from './mainServer.js';
 import * as silo from './silo.js';
 import { parsePlaybackName, splitSeries } from './playStats.js';
@@ -38,7 +39,7 @@ export interface HistoryRow {
   serverType?: 'jellyfin' | 'plex' | 'emby' | 'silo';
   serverName?: string;
   /** The movie or series poster, served through StreamForge's image proxy. */
-  poster?: { itemId: string; server?: string };
+  poster?: { itemId: string; server?: string; tag?: string };
   /** StreamForge's page for the title, when it can be found. */
   link?: string;
   method?: string;
@@ -187,19 +188,24 @@ function fromPlay(r: PlayRow): HistoryRow {
   };
 }
 
-const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '');
+const key = plainTitle;
 
 /** Every server's movies and series by name, to find posters, links and server names. */
 async function libraryIndex(ctx: JfCtx) {
   return cache.get('history:library', 10 * 60_000, async () => {
     const lib = await allLibraryItems(ctx);
     const byServer = new Map<string, LibraryEntry>();
+    /** By name, and by kind and name for when a movie and a show share one. */
     const anywhere = new Map<string, LibraryEntry>();
     for (const i of lib.items) {
-      byServer.set(`${i.server.id}|${key(i.name)}`, i);
-      const cur = anywhere.get(key(i.name));
-      // Prefer a copy with a TMDb id (it gets a full title page), then the main server's.
-      if (!cur || (!cur.tmdb && i.tmdb) || (!!cur.tmdb === !!i.tmdb && i.server.main && !cur.server.main)) anywhere.set(key(i.name), i);
+      const name = key(i.name);
+      if (!name) continue;
+      byServer.set(`${i.server.id}|${name}`, i);
+      for (const k of [name, `${i.type}|${name}`]) {
+        const cur = anywhere.get(k);
+        // Prefer a copy with a TMDb id (it gets a full title page), then the main server's.
+        if (!cur || (!cur.tmdb && i.tmdb) || (!!cur.tmdb === !!i.tmdb && i.server.main && !cur.server.main)) anywhere.set(k, i);
+      }
     }
     return { byServer, anywhere, servers: lib.servers };
   });
@@ -223,9 +229,9 @@ const imageServer = (s: LibraryServer | undefined, id: string) => (id === 'jelly
 /** Finds a title's page and poster by name, for lists that only know what it's called. */
 export async function titleArt(ctx: JfCtx) {
   const idx = await libraryIndex(ctx).catch(() => undefined);
-  return (name: string): { link?: string; poster?: { itemId: string; server?: string } } => {
-    const e = idx?.anywhere.get(key(name));
-    return e ? { link: entryLink(e), poster: { itemId: e.id, server: imageServer(e.server, e.server.id) } } : {};
+  return (name: string, type: LibraryEntry['type']): { link?: string; poster?: HistoryRow['poster'] } => {
+    const e = idx?.anywhere.get(`${type}|${key(name)}`);
+    return e ? { link: entryLink(e), poster: { itemId: e.id, server: imageServer(e.server, e.server.id), tag: e.tag } } : {};
   };
 }
 
@@ -264,9 +270,9 @@ export async function watchHistory(ctx: JfCtx, opts: { days: number; user?: stri
     const k = key(r.title);
     const onServer = r.serverId ? idx?.byServer.get(`${r.serverId}|${k}`) : undefined;
     const elsewhere = idx?.anywhere.get(k);
-    if (onServer) r.poster = { itemId: onServer.id, server: imageServer(srv, r.serverId!) };
+    if (onServer) r.poster = { itemId: onServer.id, server: imageServer(srv, r.serverId!), tag: onServer.tag };
     else if (r.poster && r.serverId) r.poster = { itemId: r.poster.itemId, server: imageServer(srv, r.serverId) };
-    else if (elsewhere) r.poster = { itemId: elsewhere.id, server: imageServer(elsewhere.server, elsewhere.server.id) };
+    else if (elsewhere) r.poster = { itemId: elsewhere.id, server: imageServer(elsewhere.server, elsewhere.server.id), tag: elsewhere.tag };
     // Link to the title page; a copy elsewhere may know the TMDb id when this server's doesn't.
     r.link = (onServer && entryLink(onServer)) || (elsewhere && entryLink(elsewhere)) || (r.serverId === 'jellyfin' && r.poster && !r.poster.server ? `/media/jellyfin/${r.poster.itemId}` : undefined);
     if (r.serverId && r.serverType) {

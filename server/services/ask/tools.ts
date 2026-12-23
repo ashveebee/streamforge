@@ -12,7 +12,7 @@ import { mainNowPlaying } from '../mainServer.js';
 import { requestRows } from '../requests.js';
 import { search } from '../search.js';
 import { storageForecast } from '../storage.js';
-import { unseenMovies } from '../unseen.js';
+import { unseenMovies, withDetails, type MovieCard } from '../unseen.js';
 
 /*
  * What Ask StreamForge can look up. Every tool only reads, and only what the
@@ -46,6 +46,13 @@ const tool = <S extends z.ZodObject>(name: string, description: string, input: S
 
 const has = (text: string | undefined, part?: string) => !part || (text ?? '').toLowerCase().includes(part.toLowerCase());
 const mins = (ms?: number) => (ms === undefined ? undefined : Math.round(ms / 60_000));
+
+/** Who a name means: an exact match, or everyone it's part of. */
+export function pickPerson(names: string[], name: string) {
+  const n = name.trim().toLowerCase();
+  const exact = names.filter((x) => x.toLowerCase() === n);
+  return exact.length ? exact.slice(0, 1) : names.filter((x) => has(x, n));
+}
 
 export function toolsFor(a: Asker): AskTool[] {
   const list: AskTool[] = [];
@@ -82,11 +89,13 @@ export function toolsFor(a: Asker): AskTool[] {
         let user: string | undefined = a.name;
         if (a.isAdmin) {
           const person = (i as { person?: string }).person;
-          user = person ? (await watchHistory(a.ctx, { days: i.days })).users.map((u) => u.name).find((n) => has(n, person)) : undefined;
+          const who = person ? pickPerson((await watchHistory(a.ctx, { days: i.days })).users.map((u) => u.name), person) : [];
+          if (who.length > 1) return { found: 0, note: `More than one person matches “${person}”. Ask which one is meant.`, people: who.slice(0, 20) };
+          user = who[0];
           if (person && !user) return { found: 0, note: `Nobody called ${person} watched anything in that time.` };
         }
-        const { rows } = await watchHistory(a.ctx, { days: i.days, q: i.title, user });
-        return { shown: Math.min(rows.length, 60), found: rows.length, plays: rows.slice(0, 60).map((r) => ({ person: r.user, title: r.title, episode: r.subtitle, at: r.at, device: r.device, method: r.method, minutesWatched: mins(r.watchedMs) })) };
+        const { rows, total, summary } = await watchHistory(a.ctx, { days: i.days, q: i.title, user });
+        return { shown: Math.min(rows.length, 60), found: total, totals: { plays: summary.plays, minutesWatched: mins(summary.watchedMs), titles: summary.titles, moviePlays: summary.movies, episodePlays: summary.episodes, mostPlayed: summary.top.map((t) => ({ title: t.title, plays: t.plays })) }, plays: rows.slice(0, 60).map((r) => ({ person: r.user, title: r.title, episode: r.subtitle, at: r.at, device: r.device, method: r.method, minutesWatched: mins(r.watchedMs) })) };
       },
     ),
   );
@@ -130,8 +139,13 @@ export function toolsFor(a: Asker): AskTool[] {
           text: z.string().max(60).optional().describe('Only titles or descriptions containing this'),
         }),
         async (i) => {
-          const all = (await unseenMovies({ id: a.id, name: a.name })).filter((m) => (!i.maxMinutes || (m.minutes !== undefined && m.minutes <= i.maxMinutes)) && (!i.genre || m.genres.some((g) => has(g, i.genre))) && (has(m.title, i.text) || has(m.overview, i.text)));
-          return { found: all.length, movies: all.sort((x, y) => (y.rating ?? 0) - (x.rating ?? 0)).slice(0, 25).map((m) => ({ title: m.title, year: m.year, minutes: m.minutes, rating: m.rating, genres: m.genres, about: m.overview?.slice(0, 160) })) };
+          const lacks = (m: MovieCard) => (i.maxMinutes && !m.minutes) || (i.genre && !m.genres.length);
+          const unseen = (await unseenMovies({ id: a.id, name: a.name })).filter((m) => !i.maxMinutes || !m.minutes || m.minutes <= i.maxMinutes);
+          // Look up what the media server left out, within reason.
+          const looked = new Map((await withDetails(unseen.filter(lacks).slice(0, 200))).map((m) => [m.id, m]));
+          const known = unseen.map((m) => looked.get(m.id) ?? m);
+          const all = known.filter((m) => (!i.maxMinutes || (m.minutes !== undefined && m.minutes <= i.maxMinutes)) && (!i.genre || m.genres.some((g) => has(g, i.genre))) && (has(m.title, i.text) || has(m.overview, i.text)));
+          return { found: all.length, notCheckedForLackOfDetails: known.filter(lacks).length || undefined, movies: all.sort((x, y) => (y.rating ?? 0) - (x.rating ?? 0)).slice(0, 25).map((m) => ({ title: m.title, year: m.year, minutes: m.minutes, rating: m.rating, genres: m.genres, about: m.overview?.slice(0, 160) })) };
         },
       ),
       tool('search_library', 'Whether a movie, series or episode is in the library or known to the apps, by name.', z.object({ title: z.string().min(1).max(100) }), async (i) => {

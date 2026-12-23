@@ -68,3 +68,12 @@ test('starting alone decides nothing until someone joins', () => {
   assert.equal(s.match, undefined);
   assert.deepEqual(s.closest?.map((c) => c.id), ['1']);
 });
+
+test('a movie that left the deck can’t win any more', () => {
+  night('EEEEEE');
+  vote(ana, 'EEEEEE', '1', true);
+  // Ben turns out to have seen movie 1, so joining took it out of the deck.
+  db.prepare('UPDATE movie_nights SET data = ? WHERE code = ?').run(JSON.stringify({ people: [ana, ben], joined: ['a', 'b'], deck: [card('2')], passed: [] }), 'EEEEEE');
+  assert.equal(joined(leaveOut(ana, 'EEEEEE', 'b') as ReturnType<typeof nightState>).match, undefined);
+  assert.equal(joined(vote(ana, 'EEEEEE', '2', true)).people[0]!.voted, 1);
+});

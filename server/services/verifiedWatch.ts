@@ -1,3 +1,4 @@
+import { pool } from '../lib/pool.js';
 import { arrInstances, type ArrInstance } from './instances.js';
 import { coverUrl } from './arr.js';
 import { jf, serverApiKey } from './jellyfin.js';
@@ -27,7 +28,10 @@ export interface OwnedTitle {
   title: string;
   year?: number;
   size: number;
+  /** Newest of: added to the app, and its latest file. */
   added?: number;
+  /** Where its files are, as the app sees it. */
+  path?: string;
   poster?: string;
   /** Undefined: never watched. */
   lastWatched?: number;
@@ -92,6 +96,7 @@ interface Movie {
   hasFile: boolean;
   sizeOnDisk?: number;
   added?: string;
+  path?: string;
   movieFile?: { dateAdded?: string };
   images?: Parameters<typeof coverUrl>[1];
 }
@@ -103,6 +108,7 @@ interface Series {
   tvdbId?: number;
   imdbId?: string;
   added?: string;
+  path?: string;
   statistics?: { sizeOnDisk?: number };
   images?: Parameters<typeof coverUrl>[1];
 }
@@ -127,10 +133,13 @@ export async function verifiedTitles(since: number): Promise<OwnedTitle[]> {
 
   const last = new Map<string, number>();
   const has = new Set<string>();
+  /** Older Sonarr versions only know TVDB ids; the media server often has the TMDB one. */
+  const tmdbOf = new Map<string, number>();
   for (const i of known) {
     for (const k of idKeys(i)) {
       const id = `${i.type}:${k}`;
       has.add(id);
+      if (Number(i.tmdb)) tmdbOf.set(id, Number(i.tmdb));
       if (i.lastPlayed) last.set(id, Math.max(last.get(id) ?? 0, i.lastPlayed));
     }
   }
@@ -138,7 +147,7 @@ export async function verifiedTitles(since: number): Promise<OwnedTitle[]> {
   const lookup = (type: Known['type'], ids: Parameters<typeof idKeys>[0], title: string) => {
     const keys = idKeys(ids).map((k) => `${type}:${k}`);
     if (!keys.some((k) => has.has(k))) return undefined;
-    return { at: Math.max(0, ...keys.map((k) => last.get(k) ?? 0), recorded.get(title.toLowerCase()) ?? 0) || undefined };
+    return { tmdb: keys.map((k) => tmdbOf.get(k)).find(Boolean), at: Math.max(0, ...keys.map((k) => last.get(k) ?? 0), recorded.get(title.toLowerCase()) ?? 0) || undefined };
   };
   const time = (...dates: (string | undefined)[]) => Math.max(0, ...dates.map((d) => (d ? Date.parse(d) || 0 : 0))) || undefined;
 
@@ -149,15 +158,21 @@ export async function verifiedTitles(since: number): Promise<OwnedTitle[]> {
         return movies.flatMap((m) => {
           if (!m.hasFile || !m.sizeOnDisk) return [];
           const w = lookup('Movie', { tmdb: m.tmdbId, imdb: m.imdbId }, m.title);
-          return w ? [{ key: `${inst.id}:movie:${m.id}`, kind: 'movie' as const, instance: inst.id, arrId: m.id, tmdbId: m.tmdbId, title: m.title, year: m.year, size: m.sizeOnDisk, added: time(m.added, m.movieFile?.dateAdded), poster: coverUrl(inst, m.images), lastWatched: w.at }] : [];
+          return w ? [{ key: `${inst.id}:movie:${m.id}`, kind: 'movie' as const, instance: inst.id, arrId: m.id, tmdbId: m.tmdbId || w.tmdb, path: m.path, title: m.title, year: m.year, size: m.sizeOnDisk, added: time(m.added, m.movieFile?.dateAdded), poster: coverUrl(inst, m.images), lastWatched: w.at }] : [];
         });
       }
       const series = await inst.client.get<Series[]>('/api/v3/series');
-      return series.flatMap((s) => {
+      const owned = series.flatMap((s) => {
         const size = s.statistics?.sizeOnDisk;
         if (!size) return [];
         const w = lookup('Series', { tvdb: s.tvdbId, tmdb: s.tmdbId, imdb: s.imdbId }, s.title);
-        return w ? [{ key: `${inst.id}:series:${s.id}`, kind: 'series' as const, instance: inst.id, arrId: s.id, tmdbId: s.tmdbId, title: s.title, year: s.year, size, added: time(s.added), poster: coverUrl(inst, s.images), lastWatched: w.at }] : [];
+        return w ? [{ key: `${inst.id}:series:${s.id}`, kind: 'series' as const, instance: inst.id, arrId: s.id, tmdbId: s.tmdbId || w.tmdb, path: s.path, title: s.title, year: s.year, size, added: time(s.added), poster: coverUrl(inst, s.images), lastWatched: w.at }] : [];
+      });
+      // A show added years ago can have got a new season yesterday. Only worth asking for shows that look old enough to go.
+      return pool(owned, 4, async (t) => {
+        if (!t.added || t.added > since || (t.lastWatched ?? 0) > since) return t;
+        const files = await inst.client.get<{ dateAdded?: string }[]>('/api/v3/episodefile', { seriesId: t.arrId });
+        return { ...t, added: Math.max(t.added, ...files.map((f) => time(f.dateAdded) ?? 0)) };
       });
     }),
   );

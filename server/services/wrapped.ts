@@ -87,7 +87,9 @@ export async function wrapped(ctx: JfCtx, opts: { year?: number; person?: Person
   const before = playsBetween(startOf(year - 1), startOf(year), opts.person).reduce((n, p) => n + p.watchedMs, 0);
   const s = summarise(plays, { server: !opts.person });
   const art = await titleArt(ctx).catch(() => () => undefined);
-  const withArt = <T extends { title: string }>(x: T) => ({ ...x, ...art(x.title) });
+  const withArt =
+    (type: 'Series' | 'Movie') =>
+    <T extends { title: string }>(x: T) => ({ ...x, ...art(x.title, type) });
   return {
     year,
     years,
@@ -97,8 +99,8 @@ export async function wrapped(ctx: JfCtx, opts: { year?: number; person?: Person
     soFar: year === new Date().getFullYear(),
     previousMs: before || undefined,
     ...s,
-    topShows: s.topShows.map(withArt),
-    topMovies: s.topMovies.map(withArt),
-    binge: s.binge && withArt(s.binge),
+    topShows: s.topShows.map(withArt('Series')),
+    topMovies: s.topMovies.map(withArt('Movie')),
+    binge: s.binge && withArt('Series')(s.binge),
   };
 }

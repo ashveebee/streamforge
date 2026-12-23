@@ -1,3 +1,4 @@
+import { pool } from '../lib/pool.js';
 import { cache } from '../lib/cache.js';
 import { arrDisks, coverUrl } from './arr.js';
 import { arrInstances, type ArrInstance } from './instances.js';
@@ -70,21 +71,6 @@ const file = (f: FileInfo, runtime = 0) => ({
   remux: /remux|br-?disk/i.test(f.quality?.quality?.name ?? ''),
   codec: f.mediaInfo?.videoCodec,
 });
-
-/** Runs `fn` over a list, a few at a time, so a big library doesn't flood Sonarr. */
-async function pool<T, R>(list: T[], size: number, fn: (x: T) => Promise<R>) {
-  const out: R[] = [];
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(size, list.length) }, async () => {
-      while (next < list.length) {
-        const i = next++;
-        out[i] = await fn(list[i]!);
-      }
-    }),
-  );
-  return out;
-}
 
 /** Everything's size and format. Reading every series takes a while, so it's kept for 6 hours. */
 function allFiles() {

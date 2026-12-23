@@ -2,9 +2,11 @@ import { audit } from '../lib/audit.js';
 import { db, readPref, writePref } from '../lib/db.js';
 import { HttpError } from '../lib/handle.js';
 import { mainNowPlaying } from './mainServer.js';
+import { arrDisks } from './arr.js';
+import { arrInstances } from './instances.js';
 import { emit } from './notify.js';
-import { keepList, reclaim } from './reclaim.js';
-import { storageForecast } from './storage.js';
+import { keepItem, keepList, reclaim } from './reclaim.js';
+import type { DiskInfo } from './types.js';
 import { verifiedTitles, watchStateBlocker, WatchStateError, type OwnedTitle } from './verifiedWatch.js';
 
 /*
@@ -34,7 +36,7 @@ export interface LeavingSettings {
   shelf: number;
   kinds: 'movies' | 'series' | 'both';
   minSizeGb: number;
-  /** Only while a volume is at least this full (percent); null: always. */
+  /** Only titles on a disk that's at least this full (percent); null: always. */
   whenFull: number | null;
 }
 
@@ -42,8 +44,6 @@ const DEFAULTS: LeavingSettings = { enabled: false, unwatchedDays: 365, graceDay
 const PREF = 'leavingSoon';
 const TICK_PREF = 'leavingLastTick';
 const DAY = 86_400_000;
-/** "Keep this" lasts this long before a title may be suggested again. */
-const KEEP_MS = 180 * DAY;
 /** Away for longer than this, and the countdown waits for the time that was missed. */
 const GAP_MS = 2 * DAY;
 const TICK_MS = 60 * 60_000;
@@ -65,20 +65,24 @@ interface Row {
   poster: string | null;
   added_at: number;
   leaves_at: number;
-  status: 'leaving' | 'kept' | 'removed' | 'rescued';
+  status: 'leaving' | 'removing' | 'kept' | 'removed' | 'rescued';
   decided_at: number | null;
   decided_by: string | null;
   note: string | null;
 }
 
 const rows = (where: string, ...args: (string | number)[]) => db.prepare(`SELECT * FROM leaving ${where}`).all(...args) as unknown as Row[];
-const settle = (id: number, status: Row['status'], by: string | null, note: string | null = null) =>
-  Number(db.prepare("UPDATE leaving SET status = ?, decided_at = ?, decided_by = ?, note = ? WHERE id = ? AND status = 'leaving'").run(status, Date.now(), by, note, id).changes) > 0;
+/** Moves a title on from `from`. False when it wasn't in that state any more, so only one side ever wins. */
+const settle = (id: number, status: Row['status'], by: string | null, note: string | null = null, from: Row['status'] = 'leaving') =>
+  Number(db.prepare('UPDATE leaving SET status = ?, decided_at = ?, decided_by = ?, note = ? WHERE id = ? AND status = ?').run(status, Date.now(), by, note, id, from).changes) > 0;
+/** Takes a title for removal: from here on Keep is refused, instead of promising what can't be kept. */
+export const claim = (id: number) => settle(id, 'removing', null);
+const putBack = (where = '', ...args: number[]) => db.prepare(`UPDATE leaving SET status = 'leaving', decided_at = NULL WHERE status = 'removing' ${where}`).run(...args);
 
 /* -------------------------------- choosing -------------------------------- */
 
 export interface Exclusions {
-  /** Titles an admin keeps for good, or someone kept recently. */
+  /** Titles an admin or someone on the shelf page chose to keep. */
   kept: Set<string>;
   /** `movie:123` / `series:456` (TMDB ids) on someone's watchlist or in an open request. */
   wanted: Set<string>;
@@ -94,26 +98,39 @@ export function mayLeave(t: OwnedTitle, s: Pick<LeavingSettings, 'unwatchedDays'
   // No date for when it was added: it could be new.
   if (!t.added || t.added > cutoff) return false;
   if (t.lastWatched && t.lastWatched > cutoff) return false;
+  // Without a TMDB id there's no telling whether it's on a watchlist or requested.
+  if (!t.tmdbId) return false;
   return !x.kept.has(t.key) && !x.wanted.has(wantedKey(t));
 }
 
 function exclusions(): Exclusions {
   const kept = keepList();
   const wanted = new Set<string>();
-  for (const r of rows("WHERE status = 'kept' AND decided_at > ?", Date.now() - KEEP_MS)) {
-    kept.add(r.key);
-    // Every copy stays, such as the 4K one in another Radarr.
-    if (r.tmdb_id) wanted.add(`${r.kind}:${r.tmdb_id}`);
-  }
+  // Every copy of a kept title stays, such as the 4K one in another Radarr, until an admin takes it off the keep list.
+  for (const r of rows("WHERE status = 'kept'")) if (r.tmdb_id && kept.has(r.key)) wanted.add(`${r.kind}:${r.tmdb_id}`);
   const list = db.prepare("SELECT type, tmdb_id FROM watchlist UNION SELECT type, tmdb_id FROM requests WHERE status IN ('pending', 'approved')").all() as { type: string; tmdb_id: number }[];
   for (const w of list) wanted.add(`${w.type === 'tv' ? 'series' : 'movie'}:${w.tmdb_id}`);
   return { kept, wanted };
 }
 
-/** False when it should only run on a full disk and none is. */
-function fullEnough(s: LeavingSettings) {
-  return s.whenFull === null || storageForecast().volumes.some((v) => v.usage * 100 >= s.whenFull!);
+const isFull = (d: DiskInfo, percent: number) => (1 - d.free / d.total) * 100 >= percent;
+
+/** Whether the disk these files are on is that full. A path on no known disk isn't: removing it might free nothing. */
+export function onFullDisk(path: string | undefined, disks: DiskInfo[], percent: number | null) {
+  if (percent === null) return true;
+  if (!path) return false;
+  const root = (p: string) => p.replace(/[\\/]+$/, '');
+  const inside = disks.filter((d) => path === root(d.path) || path.startsWith(`${root(d.path)}${d.path.includes('\\') ? '\\' : '/'}`));
+  const disk = inside.sort((a, b) => root(b.path).length - root(a.path).length)[0];
+  return !!disk && isFull(disk, percent);
 }
+
+/** Each app's disks, by instance. Throws when one can't say, so nothing goes on a guess. */
+async function readDisks(s: LeavingSettings) {
+  if (s.whenFull === null) return new Map<string, DiskInfo[]>();
+  return new Map(await Promise.all(arrInstances().map(async (i) => [i.id, await arrDisks(i)] as const)));
+}
+const anyFull = (s: LeavingSettings, disks: Map<string, DiskInfo[]>) => s.whenFull === null || [...disks.values()].flat().some((d) => isFull(d, s.whenFull!));
 
 /* --------------------------------- running -------------------------------- */
 
@@ -133,6 +150,8 @@ export async function runLeaving(opts: { fill?: boolean } = {}) {
   if (running || !leavingSettings().enabled) return;
   running = true;
   try {
+    // A restart in the middle of a removal: look at it again.
+    putBack();
     const now = Date.now();
     // After a long time off (or a restored backup), give people back the days they couldn't see the shelf.
     const last = readPref<number>(TICK_PREF, now);
@@ -144,7 +163,8 @@ export async function runLeaving(opts: { fill?: boolean } = {}) {
     const due = shelf.some((r) => r.leaves_at <= now);
     const fill = opts.fill ?? now - (Date.parse(lastRun ?? '') || 0) >= FILL_MS;
     if (!due && !fill) return;
-    if (!fullEnough(s)) {
+    const disks = await readDisks(s);
+    if (!anyFull(s, disks)) {
       for (const r of shelf) settle(r.id, 'rescued', null, 'space');
       lastRun = new Date().toISOString();
       lastError = undefined;
@@ -154,6 +174,7 @@ export async function runLeaving(opts: { fill?: boolean } = {}) {
     const [titles, live] = await Promise.all([verifiedTitles(now - s.unwatchedDays * DAY), playing()]);
     const byKey = new Map(titles.map((t) => [t.key, t]));
     const x = exclusions();
+    const full = (t: OwnedTitle) => onFullDisk(t.path, disks.get(t.instance) ?? [], s.whenFull);
     for (const r of shelf) {
       const t = byKey.get(r.key);
       // Sonarr and Radarr can reuse an id after a reset: it has to be the same title still.
@@ -161,19 +182,27 @@ export async function runLeaving(opts: { fill?: boolean } = {}) {
       else if (live.has(t.title.toLowerCase()) || (t.lastWatched ?? 0) > r.added_at) settle(r.id, 'rescued', null, 'watched');
       else if (x.wanted.has(wantedKey(t))) settle(r.id, 'rescued', null, 'wanted');
       else if (!mayLeave(t, s, x, now)) settle(r.id, 'rescued', null, 'changed');
+      else if (!full(t)) settle(r.id, 'rescued', null, 'space');
     }
 
     for (const r of rows("WHERE status = 'leaving' AND leaves_at <= ?", now)) {
       // Someone may have pressed Keep, or an admin switched this off, while the last one was removed.
-      if (!leavingSettings().enabled) return;
-      if (!rows("WHERE id = ? AND status = 'leaving'", r.id).length) continue;
+      const fresh = leavingSettings();
+      if (!fresh.enabled) return;
       const t = byKey.get(r.key);
-      if (!t || !mayLeave(t, leavingSettings(), exclusions())) continue;
+      if (!t || !mayLeave(t, fresh, exclusions())) continue;
+      // The last removal may have freed enough.
+      if (!onFullDisk(t.path, (await readDisks(fresh)).get(t.instance) ?? [], fresh.whenFull)) {
+        settle(r.id, 'rescued', null, 'space');
+        continue;
+      }
+      if (!leavingSettings().enabled || !mayLeave(t, leavingSettings(), exclusions()) || !claim(r.id)) continue;
       try {
         await reclaim(r.kind, r.instance, r.arr_id, 'delete');
-        settle(r.id, 'removed', null);
+        settle(r.id, 'removed', null, null, 'removing');
         audit(null, `[leaving] removed ${r.kind} “${r.title}” after its countdown (files removed)`);
       } catch (err) {
+        putBack('AND id = ?', r.id);
         console.warn(`[leaving] ${r.title}: ${(err as Error).message}`);
         audit(null, `[leaving] couldn’t remove “${r.title}”: ${(err as Error).message}`, false);
       }
@@ -183,8 +212,10 @@ export async function runLeaving(opts: { fill?: boolean } = {}) {
       const on = rows("WHERE status = 'leaving'");
       const taken = new Set(on.map((r) => r.key));
       const removed = new Set(rows("WHERE status = 'removed' AND decided_at > ?", now - DAY).map((r) => r.key));
+      // Read again: removing may have taken a while, and people keep adding to their watchlists.
+      const latest = exclusions();
       const next = titles
-        .filter((t) => !taken.has(t.key) && !removed.has(t.key) && !live.has(t.title.toLowerCase()) && mayLeave(t, s, x, now))
+        .filter((t) => !taken.has(t.key) && !removed.has(t.key) && !live.has(t.title.toLowerCase()) && mayLeave(t, s, latest, now) && full(t))
         .sort((a, b) => b.size - a.size)
         .slice(0, Math.max(0, s.shelf - on.length));
       const add = db.prepare('INSERT INTO leaving (key, kind, instance, arr_id, tmdb_id, title, year, size, poster, added_at, leaves_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
@@ -215,8 +246,11 @@ export async function previewLeaving(s: LeavingSettings) {
   try {
     const titles = await verifiedTitles(Date.now() - s.unwatchedDays * DAY);
     const x = exclusions();
-    const all = titles.filter((t) => mayLeave(t, s, x)).sort((a, b) => b.size - a.size);
-    return { total: all.length, size: all.reduce((n, t) => n + t.size, 0), waiting: !fullEnough(s), items: all.slice(0, s.shelf).map(({ key, kind, title, year, size, poster, tmdbId, lastWatched }) => ({ key, kind, title, year, size, poster, tmdbId, lastWatched })) };
+    const disks = await readDisks(s);
+    // While no disk is full enough, show what would go once one is.
+    const waiting = !anyFull(s, disks);
+    const all = titles.filter((t) => mayLeave(t, s, x) && (waiting || onFullDisk(t.path, disks.get(t.instance) ?? [], s.whenFull))).sort((a, b) => b.size - a.size);
+    return { total: all.length, size: all.reduce((n, t) => n + t.size, 0), waiting, items: all.slice(0, s.shelf).map(({ key, kind, title, year, size, poster, tmdbId, lastWatched }) => ({ key, kind, title, year, size, poster, tmdbId, lastWatched })) };
   } catch (err) {
     throw err instanceof WatchStateError ? new HttpError(409, err.message, 'unsure') : err;
   }
@@ -239,7 +273,7 @@ export function leavingStatus() {
     running,
     lastRun,
     lastError,
-    history: rows("WHERE status != 'leaving' ORDER BY decided_at DESC LIMIT 30").map((r) => ({ id: r.id, title: r.title, year: r.year ?? undefined, kind: r.kind, size: r.size, status: r.status, at: new Date(r.decided_at ?? r.added_at).toISOString(), by: r.decided_by ?? undefined, note: r.note ?? undefined })),
+    history: rows("WHERE status NOT IN ('leaving', 'removing') ORDER BY decided_at DESC LIMIT 30").map((r) => ({ id: r.id, title: r.title, year: r.year ?? undefined, kind: r.kind, size: r.size, status: r.status, at: new Date(r.decided_at ?? r.added_at).toISOString(), by: r.decided_by ?? undefined, note: r.note ?? undefined })),
   };
 }
 
@@ -264,8 +298,10 @@ export function keepLeaving(id: number, by: string) {
   const [r] = rows('WHERE id = ?', id);
   if (!r) throw new HttpError(404, 'That title isn’t on the shelf any more');
   if (r.status === 'kept') return { title: r.title };
-  if (!settle(id, 'kept', by)) throw new HttpError(409, r.status === 'removed' ? 'Too late: it has already been removed' : 'That title isn’t leaving any more');
-  if (r.tmdb_id) for (const copy of rows("WHERE status = 'leaving' AND kind = ? AND tmdb_id = ?", r.kind, r.tmdb_id)) settle(copy.id, 'kept', by);
+  if (!settle(id, 'kept', by)) throw new HttpError(409, r.status === 'removed' || r.status === 'removing' ? 'Too late: it’s being removed or already gone' : 'That title isn’t leaving any more');
+  // On the admins' keep list too: it stays for good, and they can undo it there.
+  keepItem(r.key, true);
+  if (r.tmdb_id) for (const copy of rows("WHERE status = 'leaving' AND kind = ? AND tmdb_id = ?", r.kind, r.tmdb_id)) if (settle(copy.id, 'kept', by)) keepItem(copy.key, true);
   return { title: r.title };
 }
 

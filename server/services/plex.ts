@@ -535,6 +535,14 @@ interface PlexLibraryItem {
   viewCount?: number;
   lastViewedAt?: number;
   Guid?: { id: string }[];
+  thumb?: string;
+  /** Milliseconds. */
+  duration?: number;
+  rating?: number;
+  audienceRating?: number;
+  contentRating?: string;
+  summary?: string;
+  Genre?: { tag: string }[];
 }
 
 /** Movies and shows with their TMDB/TVDB/IMDb ids, like `jellyfin.libraryItems`. */
@@ -562,6 +570,13 @@ export async function libraryItems(srv: JfServerTarget) {
         tvdb: id('tvdb'),
         tmdb: id('tmdb'),
         imdb: id('imdb'),
+        // Plex only serves artwork together with its tag.
+        tag: art(i.thumb, srv.id)?.tag,
+        minutes: i.duration ? Math.round(i.duration / 60_000) : undefined,
+        rating: i.audienceRating ?? i.rating,
+        certificate: i.contentRating,
+        genres: i.Genre?.map((g) => g.tag),
+        overview: i.summary || undefined,
         // lastViewedAt is only the owner's viewing; the watch history covers every account.
         lastPlayed: Math.max(i.lastViewedAt ? i.lastViewedAt * 1000 : 0, watched.get(i.ratingKey) ?? 0) || undefined,
       };
@@ -582,6 +597,10 @@ async function lastWatchedByAnyone(srv: JfServerTarget) {
     });
     return res.MediaContainer.Metadata ?? [];
   });
+  return lastViewed(items);
+}
+
+function lastViewed(items: PlexHistory[]) {
   const out = new Map<string, number>();
   for (const h of items) {
     if (!h.viewedAt) continue;
@@ -592,6 +611,19 @@ async function lastWatchedByAnyone(srv: JfServerTarget) {
   return out;
 }
 
+/** All of the server's watch history, page by page. `complete` is false when it stopped short. */
+async function wholeHistory(srv: JfServerTarget) {
+  const items: PlexHistory[] = [];
+  for (let page = 0; page < 40; page++) {
+    const res = await plex<Container<{ totalSize?: number; Metadata?: PlexHistory[] }>>(srv, '/status/sessions/history/all', { sort: 'viewedAt:desc', 'X-Plex-Container-Start': items.length, 'X-Plex-Container-Size': HISTORY_PAGE });
+    const got = res.MediaContainer.Metadata ?? [];
+    items.push(...got);
+    if (items.length >= (res.MediaContainer.totalSize ?? 0) && got.length < HISTORY_PAGE) return { items, complete: true };
+    if (!got.length) break;
+  }
+  return { items, complete: false };
+}
+
 /**
  * The library with when each title was last watched, read fresh and failing
  * loudly: any section or history page that can't be read throws, so nothing
@@ -599,29 +631,29 @@ async function lastWatchedByAnyone(srv: JfServerTarget) {
  * reaches (0: all of it).
  */
 export async function verifiedLibrary(srv: JfServerTarget) {
-  cache.delete(`plex:${srv.id}:history:big`);
   const res = await plex<Container<{ Directory?: PlexSection[] }>>(srv, '/library/sections');
   const sections = (res.MediaContainer.Directory ?? []).filter((d) => d.type === 'movie' || d.type === 'show');
-  const [lists, watched] = await Promise.all([
+  const [lists, history] = await Promise.all([
     Promise.all(sections.map((d) => plex<Container<{ Metadata?: PlexLibraryItem[] }>>(srv, `/library/sections/${d.key}/all`, { includeGuids: 1 }).then((r) => r.MediaContainer.Metadata ?? []))),
-    lastWatchedByAnyone(srv),
+    wholeHistory(srv),
   ]);
-  const history = await cache.get(`plex:${srv.id}:history:big`, 5 * 60_000, () => Promise.resolve([] as PlexHistory[]));
-  const oldest = history.reduce((n, h) => Math.min(n, (h.viewedAt ?? Infinity) * 1000), Infinity);
+  const watched = lastViewed(history.items);
+  const oldest = history.items.reduce((n, h) => Math.min(n, (h.viewedAt ?? Infinity) * 1000), Infinity);
   const items = lists.flat().map((i) => {
     const id = (scheme: string) => i.Guid?.find((g) => g.id.startsWith(`${scheme}://`))?.id.slice(scheme.length + 3);
     return { name: i.title, type: (i.type === 'show' ? 'Series' : 'Movie') as 'Series' | 'Movie', tvdb: id('tvdb'), tmdb: id('tmdb'), imdb: id('imdb'), lastPlayed: Math.max((i.lastViewedAt ?? 0) * 1000, watched.get(i.ratingKey) ?? 0) || undefined };
   });
-  return { items, since: history.length >= HISTORY_PAGE ? oldest : 0 };
+  return { items, since: history.complete ? 0 : oldest };
 }
 
 /** Plays from Plex's watch history since a time, for stats (no watch time or transcode data). */
 /** The name of a play whose account the server no longer lists (it was removed). */
 export const UNKNOWN_USER = 'Someone';
 
-export async function playsSince(srv: JfServerTarget, since: number) {
+/** `whole` reads everything there is, not just the newest entries. */
+export async function playsSince(srv: JfServerTarget, since: number, whole = false) {
   const [items, users] = await Promise.all([
-    cache.get(`plex:${srv.id}:history:big`, 5 * 60_000, async () => {
+    whole ? cache.get(`plex:${srv.id}:history:whole`, 10 * 60_000, async () => (await wholeHistory(srv)).items) : cache.get(`plex:${srv.id}:history:big`, 5 * 60_000, async () => {
       const res = await plex<Container<{ Metadata?: PlexHistory[] }>>(srv, '/status/sessions/history/all', {
         sort: 'viewedAt:desc',
         'X-Plex-Container-Start': 0,

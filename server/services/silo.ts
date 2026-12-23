@@ -777,10 +777,10 @@ export async function latest(srv: JfServerTarget, limit = 20) {
 
 /* ------------------------------- history -------------------------------- */
 
-const playsSinceRaw = (srv: JfServerTarget, since: number) =>
+const playsSinceRaw = (srv: JfServerTarget, since: number, max = 10_000) =>
   // Cached per hour of `since`, like the other servers' history readers.
-  cache.get(`silo:${srv.id}:plays:${new Date(since).toISOString().slice(0, 13)}`, 5 * 60_000, () =>
-    all<SiloPlay>(srv, '/admin/playback-history', { started_after: new Date(since).toISOString() }, 10_000),
+  cache.get(`silo:${srv.id}:plays:${new Date(since).toISOString().slice(0, 13)}:${max}`, 5 * 60_000, () =>
+    all<SiloPlay>(srv, '/admin/playback-history', { started_after: new Date(since).toISOString() }, max),
   );
 
 const who = (p: { username: string; profile_name?: string | null }) => (p.profile_name && p.profile_name !== p.username ? `${p.username} · ${p.profile_name}` : p.username);
@@ -804,8 +804,8 @@ export async function activity(srv: JfServerTarget, limit = 25) {
 }
 
 /** Plays since a time, for stats and watch history (with watch time and delivery). */
-export async function playsSince(srv: JfServerTarget, since: number) {
-  return (await playsSinceRaw(srv, since)).map((p) => ({
+export async function playsSince(srv: JfServerTarget, since: number, max?: number) {
+  return (await playsSinceRaw(srv, since, max)).map((p) => ({
     user: who(p),
     userId: p.user_id,
     title: playTitle(p),
@@ -860,6 +860,11 @@ export async function libraryItems(srv: JfServerTarget) {
     tvdb: i.tvdb_id,
     tmdb: i.tmdb_id,
     imdb: i.imdb_id,
+    minutes: i.runtime || undefined,
+    rating: i.rating_tmdb || undefined,
+    certificate: i.content_rating || undefined,
+    genres: i.genres,
+    overview: i.overview || undefined,
     lastPlayed: titles.get(`${i.type === 'series' ? 's' : 'm'}:${i.title}`),
   }));
 }

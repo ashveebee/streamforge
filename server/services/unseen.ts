@@ -1,8 +1,9 @@
 import { cache } from '../lib/cache.js';
 import { db } from '../lib/db.js';
 import { HttpError } from '../lib/handle.js';
+import { pool } from '../lib/pool.js';
 import { jf, remote, serverApiKey } from './jellyfin.js';
-import { mainEmby, mainLibraryItems, mainPlex, mainSilo } from './mainServer.js';
+import { mainEmby, mainLibraryItems, mainPlex, mainSilo, type LibraryEntry } from './mainServer.js';
 import { plexHistoryPlays } from './plexUsers.js';
 import * as silo from './silo.js';
 import { titleDetails, tmdbReady } from './tmdb.js';
@@ -26,7 +27,7 @@ export interface MovieCard {
   certificate?: string;
   genres: string[];
   tmdbId?: number;
-  poster?: { itemId: string; server?: string };
+  poster?: { itemId: string; server?: string; tag?: string };
   link?: string;
 }
 
@@ -101,13 +102,14 @@ export async function unseenMovies(v: Viewer): Promise<MovieCard[]> {
   }
   const p = mainPlex();
   const si = mainSilo();
-  const history = p ? await plexHistoryPlays(p, 0) : await silo.playsSince(si!, Date.now() - 730 * 86_400_000);
+  // All of it: a film someone saw years ago is still one they've seen.
+  const history = p ? await plexHistoryPlays(p, 0, true) : await silo.playsSince(si!, 0, 200_000);
   for (const h of history) if (h.userId === v.id || h.user.toLowerCase() === v.name.toLowerCase()) seen.add(norm(h.title));
   const server = (p ?? si)!.id;
-  const items = await mainLibraryItems({ token: '', deviceId: 'streamforge-server', userId: '' });
+  const items: Omit<LibraryEntry, 'server'>[] = await mainLibraryItems({ token: '', deviceId: 'streamforge-server', userId: '' });
   return items
     .filter((i) => i.type === 'Movie' && !seen.has(norm(i.name)))
-    .map((i) => ({ id: i.id, title: i.name, year: i.year, genres: [], tmdbId: Number(i.tmdb) || undefined, poster: { itemId: i.id, server }, link: Number(i.tmdb) ? `/media/movie/${Number(i.tmdb)}` : undefined }));
+    .map((i) => ({ id: i.id, title: i.name, year: i.year, minutes: i.minutes, rating: i.rating, certificate: i.certificate, genres: i.genres ?? [], overview: i.overview, tmdbId: Number(i.tmdb) || undefined, poster: { itemId: i.id, server, tag: i.tag }, link: Number(i.tmdb) ? `/media/movie/${Number(i.tmdb)}` : undefined }));
 }
 
 /** Movies none of these people have seen, that all of them may see. */
@@ -127,13 +129,11 @@ export async function unseenByAll(people: Viewer[]) {
 /** Fills in what Plex's and Silo's library lists leave out, from TMDB when there's a key. */
 export async function withDetails(movies: MovieCard[]) {
   if (!tmdbReady()) return movies;
-  return Promise.all(
-    movies.map(async (m) => {
-      if (m.overview || !m.tmdbId) return m;
-      const d = await titleDetails('movie', m.tmdbId).catch(() => undefined);
-      return d ? { ...m, overview: d.overview, minutes: m.minutes ?? (d.runtime || undefined), rating: m.rating ?? d.voteAverage, genres: d.genres?.map((g) => g.name) ?? [] } : m;
-    }),
-  );
+  return pool(movies, 10, async (m) => {
+    if (!m.tmdbId || (m.overview && m.minutes && m.genres.length)) return m;
+    const d = await titleDetails('movie', m.tmdbId).catch(() => undefined);
+    return d ? { ...m, overview: m.overview ?? d.overview, minutes: m.minutes ?? (d.runtime || undefined), rating: m.rating ?? d.voteAverage, genres: m.genres.length ? m.genres : (d.genres?.map((g) => g.name) ?? []) } : m;
+  });
 }
 
 /** Whoever has an account on the media server, to pick from. */

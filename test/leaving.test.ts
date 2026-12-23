@@ -2,7 +2,7 @@ import './helpers/tmpData.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { db, writePref } from '../server/lib/db.js';
-import { keepLeaving, leavingShelf, mayLeave, runLeaving, updateLeaving } from '../server/services/leaving.js';
+import { claim, keepLeaving, leavingShelf, mayLeave, onFullDisk, runLeaving, updateLeaving } from '../server/services/leaving.js';
 import type { OwnedTitle } from '../server/services/verifiedWatch.js';
 
 const DAY = 86_400_000;
@@ -63,4 +63,26 @@ test('changing a setting after downtime still gives back the days that were miss
   updateLeaving({ enabled: true, shelf: 20 });
   const { leaves_at } = db.prepare('SELECT leaves_at FROM leaving WHERE id = ?').get(id) as { leaves_at: number };
   assert.ok(leaves_at > now + 8 * DAY);
+});
+
+test('a title nobody can check against watchlists never leaves', () => {
+  assert.equal(mayLeave({ ...title, tmdbId: undefined }, s, none, now), false);
+});
+
+test('once a removal has started, Keep says it’s too late instead of promising', () => {
+  const id = add('radarr:movie:6', 6, now - DAY);
+  assert.equal(claim(id), true);
+  assert.equal(claim(id), false);
+  assert.throws(() => keepLeaving(id, 'Ana'), /Too late/);
+});
+
+test('only a title’s own disk counts, not another one that happens to be full', () => {
+  const disks = [{ path: '/', free: 5, total: 100 }, { path: '/movies', free: 60, total: 100 }, { path: '/tv/', free: 5, total: 100 }];
+  assert.equal(onFullDisk('/movies/Heat (1995)', disks, 90), false);
+  assert.equal(onFullDisk('/tv/Low Tide', disks, 90), true);
+  assert.equal(onFullDisk('/movies2/Heat', disks, 90), true); // on the root disk
+  assert.equal(onFullDisk('/elsewhere', disks.slice(1), 90), false);
+  assert.equal(onFullDisk(undefined, disks, 90), false);
+  assert.equal(onFullDisk('D:\\Movies\\Heat', [{ path: 'D:\\', free: 1, total: 100 }], 90), true);
+  assert.equal(onFullDisk(undefined, [], null), true);
 });

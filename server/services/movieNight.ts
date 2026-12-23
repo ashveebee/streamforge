@@ -138,9 +138,14 @@ export async function startNight(me: Viewer, input: { people: string[]; device?:
   if (input.maxMinutes) cards = cards.filter((c) => !c.minutes || c.minutes <= input.maxMinutes!);
   if (input.device) cards = await playsOn(input.device, cards);
   if (!cards.length) throw new HttpError(409, 'There’s nothing left that none of you have seen. Try fewer people or a longer running time.', 'nothing_unseen');
-  let deck = await withDetails(dealDeck(cards));
-  // Plex and Silo only say how long a movie is once its details are in.
-  if (input.maxMinutes) deck = deck.filter((c) => !c.minutes || c.minutes <= input.maxMinutes!);
+  const order = dealDeck(cards, cards.length);
+  const deck: Card[] = [];
+  // How long a movie is may only show once its details are in, so keep dealing until the deck is full.
+  for (let i = 0; i < order.length && i < DECK * 10 && deck.length < DECK; i += DECK) {
+    const next = await withDetails(order.slice(i, i + DECK));
+    deck.push(...next.filter((c) => !input.maxMinutes || !c.minutes || c.minutes <= input.maxMinutes));
+  }
+  deck.splice(DECK);
   if (!deck.length) throw new HttpError(409, 'There’s nothing that short that none of you have seen.', 'nothing_unseen');
   tidy();
   // One night at a time per host.
@@ -187,7 +192,11 @@ export function nightState(me: Viewer, code: string) {
   };
 }
 
-const settleMatch = (n: Night): Night => ({ ...n, matchId: findMatch(n.people.map((p) => p.id), votes(n.code), n.passed) });
+/** Only movies still in the deck: ones that left it when someone joined keep their votes. */
+function settleMatch(n: Night): Night {
+  const inDeck = new Set(n.deck.map((c) => c.id));
+  return { ...n, matchId: findMatch(n.people.map((p) => p.id), votes(n.code).filter((v) => inDeck.has(v.item_id)), n.passed) };
+}
 
 export function vote(me: Viewer, code: string, itemId: string, yes: boolean) {
   const n = load(code);
