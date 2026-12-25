@@ -748,7 +748,7 @@ settingsRouter.post('/clients', (req, res) => {
   if (!type) return badRequest(res, 'Pick a client type', 'type');
   if (!name) return badRequest(res, 'Give the client a name', 'name');
   if (!url) return badRequest(res, 'Enter the server address', 'url');
-  if (type === 'sabnzbd' && !apiKey) return badRequest(res, 'Enter the API key', 'apiKey');
+  if ((type === 'sabnzbd' || type === 'quasarr' || type === 'haul') && !apiKey) return badRequest(res, 'Enter the API key', 'apiKey');
   const c = addClient({ type, name, url, username: username || undefined, password: password || undefined, apiKey: apiKey || undefined, skipTlsVerify: skipTlsVerify || undefined });
   audit(req, `[settings] download client "${name}" (${CLIENT_NAMES[type]}) added${skipTlsVerify ? ' (certificate checks off)' : ''}`);
   res.json({ client: describeClients().find((x) => x.id === c.id) });

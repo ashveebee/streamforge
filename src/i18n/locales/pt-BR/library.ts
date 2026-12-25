@@ -56,9 +56,9 @@ const library: Messages['library'] = {
   },
   dl: {
     eyebrow: 'Transferências',
-    description: 'Velocidades ao vivo e todos os downloads dos seus clientes de torrent e usenet.',
+    description: 'Velocidades ao vivo e todos os downloads dos seus clientes de torrent, usenet e DDL.',
     none: 'Nenhum cliente de download conectado',
-    noneHint: 'Adicione qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd ou NZBGet em Configurações → Clientes de download para ver as velocidades reais e gerenciar os downloads aqui.',
+    noneHint: 'Adicione qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd, NZBGet, Quasarr ou Haul em Configurações → Clientes de download para ver as velocidades reais e gerenciar os downloads aqui.',
     loading: 'Conectando aos seus clientes de download',
     loadingHint: 'Lendo velocidades e filas…',
     remove: 'Remover',

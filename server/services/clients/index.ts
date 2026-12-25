@@ -4,8 +4,10 @@ import { readPref, writePref } from '../../lib/db.js';
 import { keyHint } from '../../settings.js';
 import { emit } from '../notify.js';
 import { deluge } from './deluge.js';
+import { haul } from './haul.js';
 import { nzbget } from './nzbget.js';
 import { qbittorrent } from './qbittorrent.js';
+import { quasarr } from './quasarr.js';
 import { rtorrent } from './rtorrent.js';
 import { sabnzbd } from './sabnzbd.js';
 import { biglybt, transmission } from './transmission.js';
@@ -15,13 +17,13 @@ export { CLIENT_TYPES, type ClientType, type ItemAction };
 
 /*
  * Download clients (qBittorrent, Transmission, BiglyBT, rTorrent, Deluge,
- * SABnzbd, NZBGet). Sampled every CLIENT_SAMPLE_INTERVAL_SECONDS (5 by default) while any is set up, which gives real transfer speeds,
+ * SABnzbd, NZBGet, Quasarr, Haul). Sampled every CLIENT_SAMPLE_INTERVAL_SECONDS (5 by default) while any is set up, which gives real transfer speeds,
  * per-download progress and a short speed history. Passwords and API keys
  * stay on the server.
  */
 
-export const CLIENT_NAMES: Record<ClientType, string> = { qbittorrent: 'qBittorrent', transmission: 'Transmission', biglybt: 'BiglyBT', rtorrent: 'rTorrent', deluge: 'Deluge', sabnzbd: 'SABnzbd', nzbget: 'NZBGet' };
-const FACTORIES: Record<ClientType, (c: ClientConfig) => ClientAdapter> = { qbittorrent, transmission, biglybt, rtorrent, deluge, sabnzbd, nzbget };
+export const CLIENT_NAMES: Record<ClientType, string> = { qbittorrent: 'qBittorrent', transmission: 'Transmission', biglybt: 'BiglyBT', rtorrent: 'rTorrent', deluge: 'Deluge', sabnzbd: 'SABnzbd', nzbget: 'NZBGet', quasarr: 'Quasarr', haul: 'Haul' };
+const FACTORIES: Record<ClientType, (c: ClientConfig) => ClientAdapter> = { qbittorrent, transmission, biglybt, rtorrent, deluge, sabnzbd, nzbget, quasarr, haul };
 /** Which credential fields each type uses. */
 export const CLIENT_FIELDS: Record<ClientType, ('username' | 'password' | 'apiKey')[]> = {
   qbittorrent: ['username', 'password', 'apiKey'],
@@ -31,6 +33,8 @@ export const CLIENT_FIELDS: Record<ClientType, ('username' | 'password' | 'apiKe
   deluge: ['password'],
   sabnzbd: ['apiKey'],
   nzbget: ['username', 'password'],
+  quasarr: ['apiKey'],
+  haul: ['apiKey'],
 };
 
 const PREF = 'downloadClients';

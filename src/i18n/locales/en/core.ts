@@ -265,7 +265,7 @@ const en = {
       metadata: { label: 'Metadata', description: 'Subtitles from Bazarr, anime from Shoko, and Kometa’s collections, overlays and playlists.' },
       storage: { label: 'Storage', description: 'Drive health and capacity.' },
       apps: { label: 'More apps', description: 'Tdarr and Unmanic for transcoding, Audiobookshelf for audiobooks and podcasts, and Spokarr for audiobook requests.' },
-      downloads: { label: 'Download clients', description: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd and NZBGet, for real speeds and the Downloads page.' },
+      downloads: { label: 'Download clients', description: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd, NZBGet, Quasarr and Haul, for real speeds and the Downloads page.' },
       notifications: { label: 'Notifications', description: 'Where alerts go, and which events each channel hears about.' },
       access: { label: 'Access', description: 'Who can sign in, what members see, and single sign-on.' },
       rules: { label: 'Rules', description: 'If something happens, StreamForge does something about it. Rules never delete anything.' },
@@ -284,7 +284,7 @@ const en = {
     },
     siloRequests:
       'Silo’s own requests are on, so StreamForge uses them for the Requests page, Request buttons and approvals instead of Seerr. Requests are made in each person’s own name. Silo sends approved ones to the request servers set up in Silo (Admin → Requests → Settings → Servers), such as the community Sonarr & Radarr or Seerr plugins.',
-    downloadClientsHint: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd and NZBGet have their own tab.',
+    downloadClientsHint: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd, NZBGet, Quasarr and Haul have their own tab.',
     configure: 'Configure',
     configureApp: 'Configure {name}',
     back: 'Back',

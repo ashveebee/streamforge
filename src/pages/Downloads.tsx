@@ -54,8 +54,15 @@ function ItemRow({ c, i }: { c: ClientView; i: ClientItem }) {
   const act = useClientItem();
   const t = useT();
   const run = (action: 'pause' | 'resume' | 'remove' | 'remove-data') => act.mutate({ id: c.id, item: i.id, action, name: i.name });
+  const canPause = c.capabilities?.pause !== false;
   const items: MenuItem[] = [
-    i.state === 'paused' ? { label: t('widgets.controls.resume'), icon: Play, onSelect: () => run('resume') } : { label: t('widgets.controls.pause'), icon: Pause, onSelect: () => run('pause') },
+    ...(canPause
+      ? [
+          i.state === 'paused'
+            ? { label: t('widgets.controls.resume'), icon: Play, onSelect: () => run('resume') }
+            : { label: t('widgets.controls.pause'), icon: Pause, onSelect: () => run('pause') },
+        ]
+      : []),
     { label: t('library.dl.remove'), icon: Trash2, hint: t('library.dl.removeHint'), onSelect: () => confirm(t('library.dl.confirmRemove', { name: i.name, client: c.name })) && run('remove') },
     { label: t('library.dl.removeData'), icon: Trash2, danger: true, onSelect: () => confirm(t('library.dl.confirmRemoveData', { name: i.name })) && run('remove-data') },
   ];
@@ -126,6 +133,8 @@ function ClientCard({ c }: { c: ClientView }) {
   const pause = useClientPause();
   const t = useT();
   const [filter, setFilter] = useState<Filter>('all');
+  const canPause = c.capabilities?.pause !== false;
+  const canLimit = c.capabilities?.limits !== false;
   const items = (c.items ?? []).filter((i) => matches(filter, i)).sort((a, b) => b.downSpeed - a.downSpeed || a.progress - b.progress);
   const inFilter = c.summary ? (filter === 'all' ? c.summary.total : c.summary[filter]) : items.length;
   return (
@@ -142,7 +151,7 @@ function ClientCard({ c }: { c: ClientView }) {
             : `${c.typeName} · ${c.lastSuccess ? t('library.dl.offlineSince', { when: relative(c.lastSuccess) }) : t('library.dl.offline')}`
         }
         action={
-          user?.isAdmin && c.online ? (
+          user?.isAdmin && c.online && canPause ? (
             <Button size="sm" disabled={pause.isPending} onClick={() => pause.mutate({ id: c.id, paused: !c.paused })}>
               {pause.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : c.paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
               {c.paused ? t('library.dl.resumeAll') : t('library.dl.pauseAll')}
@@ -155,7 +164,7 @@ function ClientCard({ c }: { c: ClientView }) {
           <p className="rounded-xl border border-bad/25 bg-bad/[0.06] px-4 py-3 text-sm text-bad">{c.error ?? t('widgets.services.checking')}</p>
         ) : (
           <>
-            {user?.isAdmin && <div className="mb-3"><Limits key={`${c.downLimit}-${c.upLimit}`} c={c} /></div>}
+            {user?.isAdmin && canLimit && <div className="mb-3"><Limits key={`${c.downLimit}-${c.upLimit}`} c={c} /></div>}
             <div className="mb-2 flex flex-wrap gap-1" role="tablist" aria-label={t('library.dl.filter')}>
               {FILTERS.filter((f) => c.protocol === 'torrent' || f !== 'seeding').map((f) => {
                 const n = c.summary ? (f === 'all' ? c.summary.total : c.summary[f]) : (c.items ?? []).filter((i) => matches(f, i)).length;

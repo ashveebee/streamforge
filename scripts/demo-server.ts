@@ -1877,6 +1877,8 @@ app.get('/api/settings/clients', json(() => ({
     { id: 'deluge', name: 'Deluge', fields: ['password'] },
     { id: 'sabnzbd', name: 'SABnzbd', fields: ['apiKey'] },
     { id: 'nzbget', name: 'NZBGet', fields: ['username', 'password'] },
+    { id: 'quasarr', name: 'Quasarr', fields: ['apiKey'] },
+    { id: 'haul', name: 'Haul', fields: ['apiKey'] },
   ],
 })));
 
