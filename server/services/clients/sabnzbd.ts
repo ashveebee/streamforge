@@ -60,7 +60,8 @@ export function sabnzbd(c: ClientConfig): ClientAdapter {
           category: s.cat && s.cat !== '*' ? s.cat : undefined,
         };
       });
-      const speed = Number(q.kbpersec) * 1024;
+      const kb = Number(q.kbpersec);
+      const speed = Number.isFinite(kb) && kb > 0 ? kb * 1024 : 0;
       // SABnzbd reports only the total speed; credit it to the active item.
       const active = items.find((i) => i.state === 'downloading');
       if (active) active.downSpeed = speed;

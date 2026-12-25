@@ -1,4 +1,4 @@
-export const CLIENT_TYPES = ['qbittorrent', 'transmission', 'biglybt', 'rtorrent', 'deluge', 'sabnzbd', 'nzbget'] as const;
+export const CLIENT_TYPES = ['qbittorrent', 'transmission', 'biglybt', 'rtorrent', 'deluge', 'sabnzbd', 'nzbget', 'quasarr', 'haul'] as const;
 export type ClientType = (typeof CLIENT_TYPES)[number];
 
 export interface ClientConfig {
@@ -37,7 +37,7 @@ export interface ClientItem {
 
 export interface ClientSnapshot {
   version?: string;
-  protocol: 'torrent' | 'usenet';
+  protocol: 'torrent' | 'usenet' | 'ddl';
   downSpeed: number;
   upSpeed: number;
   /** Bytes/s; 0 or undefined = unlimited. */
@@ -46,6 +46,8 @@ export interface ClientSnapshot {
   paused: boolean;
   freeSpace?: number;
   items: ClientItem[];
+  /** Actions this client supports; omitted fields default to true. */
+  capabilities?: { pause?: boolean; limits?: boolean };
 }
 
 export type ItemAction = 'pause' | 'resume' | 'remove' | 'remove-data';
@@ -55,7 +57,7 @@ export interface ClientAdapter {
   snapshot(): Promise<ClientSnapshot>;
   setPaused(paused: boolean): Promise<void>;
   item(id: string, action: ItemAction): Promise<void>;
-  /** Bytes/s, 0 = unlimited. `up` is ignored by usenet clients. */
+  /** Bytes/s, 0 = unlimited. `up` is ignored by usenet and DDL clients. */
   setLimits(down: number, up: number): Promise<void>;
   /** Categories, schedules and seeding limits, where the client supports them. */
   settings?: ClientSettingsApi;

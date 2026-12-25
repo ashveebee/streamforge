@@ -17,7 +17,7 @@
 A modern control centre for a **Jellyfin, Plex, Emby or Silo** media server and the
 services around it: **Sonarr, Radarr, Lidarr, Readarr, Whisparr, Bazarr, Shoko, Prowlarr, Seerr,
 autobrr, Tdarr, Unmanic, Audiobookshelf, Spokarr, Infinidisk, Kometa and your download clients** (qBittorrent, Transmission, BiglyBT,
-rTorrent, Deluge, SABnzbd, NZBGet). Each install watches one media server, chosen on first run; then
+rTorrent, Deluge, SABnzbd, NZBGet, Quasarr, Haul). Each install watches one media server, chosen on first run; then
 StreamForge finds your apps on the network so you only paste their keys.
 Using Plex, Emby or Silo? See [Plex, Emby and Silo households](#plex-emby-and-silo-households).
 
@@ -264,7 +264,7 @@ server.
 - **Member access.** Let non-admin Jellyfin users sign in and choose which
   pages they see. Access is enforced by the server, and every action stays
   admin-only.
-- **Download clients.** Connect qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd or NZBGet
+- **Download clients.** Connect qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd, NZBGet, Quasarr or Haul
   for real transfer speeds and a Downloads page listing everything in each
   client. Admins can pause and resume, remove (with or without files) and set
   speed limits.
@@ -632,6 +632,8 @@ immediately; no restart is needed. Skip any service you don't run.
 | rTorrent / ruTorrent | The XML-RPC address: usually `http://host/RPC2`, or your ruTorrent address (its RPC plugin must be enabled), with its web server's username and password if it asks for one (Settings → Download clients) |
 | Deluge | The Web UI's address (port 8112) and its password; there is no username. The Web UI must be able to reach a daemon: StreamForge connects to the first one in its Connection Manager if it isn't connected yet (Settings → Download clients) |
 | SABnzbd | Config → General → API Key (Settings → Download clients) |
+| Quasarr | Settings → Arr connection → API Key (uses the `/api/v1` native DDL API, Quasarr 9+; Settings → Download clients) |
+| Haul | Settings → Integration → API tokens (Bearer token; Settings → Download clients) |
 | Infinidisk | Your Infinidisk settings (optional if its status endpoint is public) |
 
 > **Addresses are resolved from inside the container.** `localhost` means the

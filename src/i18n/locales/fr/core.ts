@@ -270,7 +270,7 @@ const fr: Core = {
       apps: { label: 'Autres apps', description: 'Tdarr et Unmanic pour le transcodage, Audiobookshelf pour les livres audio et les podcasts, et Spokarr pour les demandes de livres audio.' },
       downloads: {
         label: 'Clients de téléchargement',
-        description: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd et NZBGet, pour les vitesses réelles et la page Téléchargements.',
+        description: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd, NZBGet, Quasarr et Haul, pour les vitesses réelles et la page Téléchargements.',
       },
       notifications: { label: 'Notifications', description: 'Où vont les alertes et quels événements chaque canal reçoit.' },
       access: { label: 'Accès', description: 'Qui peut se connecter, ce que voient les membres, et l’authentification unique.' },
@@ -290,7 +290,7 @@ const fr: Core = {
     },
     siloRequests:
       'Les demandes propres à Silo sont activées : StreamForge les utilise pour la page Demandes, les boutons Demander et les approbations à la place de Seerr. Chaque demande est faite au nom de la personne. Silo envoie celles qui sont approuvées aux serveurs de demandes configurés dans Silo (Admin → Requests → Settings → Servers), comme les plugins communautaires Sonarr et Radarr ou Seerr.',
-    downloadClientsHint: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd et NZBGet ont leur propre onglet.',
+    downloadClientsHint: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd, NZBGet, Quasarr et Haul ont leur propre onglet.',
     configure: 'Configurer',
     configureApp: 'Configurer {name}',
     back: 'Retour',

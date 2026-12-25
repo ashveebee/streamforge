@@ -270,7 +270,7 @@ const de: Core = {
       apps: { label: 'Weitere Apps', description: 'Tdarr und Unmanic zum Transkodieren, Audiobookshelf für Hörbücher und Podcasts, und Spokarr für Hörbuch-Anfragen.' },
       downloads: {
         label: 'Download-Clients',
-        description: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd und NZBGet – für echte Geschwindigkeiten und die Downloads-Seite.',
+        description: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd, NZBGet, Quasarr und Haul – für echte Geschwindigkeiten und die Downloads-Seite.',
       },
       notifications: { label: 'Benachrichtigungen', description: 'Wohin Meldungen gehen und welche Ereignisse jeder Kanal erhält.' },
       access: { label: 'Zugriff', description: 'Wer sich anmelden darf, was Mitglieder sehen, und Single Sign-on.' },
@@ -290,7 +290,7 @@ const de: Core = {
     },
     siloRequests:
       'Silos eigene Anfragen sind aktiv, daher nutzt StreamForge sie statt Seerr für die Anfragen-Seite, die Anfragen-Schaltflächen und Freigaben. Anfragen werden im Namen der jeweiligen Person gestellt. Silo leitet freigegebene Anfragen an die in Silo eingerichteten Anfrage-Server weiter (Admin → Requests → Settings → Servers), etwa die Community-Plugins für Sonarr & Radarr oder Seerr.',
-    downloadClientsHint: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd und NZBGet haben einen eigenen Tab.',
+    downloadClientsHint: 'qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd, NZBGet, Quasarr und Haul haben einen eigenen Tab.',
     configure: 'Konfigurieren',
     configureApp: '{name} konfigurieren',
     back: 'Zurück',

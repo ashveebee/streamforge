@@ -10,7 +10,13 @@ import { Switch } from '@/components/ui/Switch';
 import { ConfigureLink } from './ConfigureLink';
 import { t } from '@/i18n';
 
-const PORT: Record<ClientType, string> = { qbittorrent: '8080', transmission: '9091', biglybt: '9091', rtorrent: '8080', deluge: '8112', sabnzbd: '8080', nzbget: '6789' };
+const PORT: Record<ClientType, string> = { qbittorrent: '8080', transmission: '9091', biglybt: '9091', rtorrent: '8080', deluge: '8112', sabnzbd: '8080', nzbget: '6789', quasarr: '8080', haul: '8080' };
+
+const KEY_PH: Partial<Record<ClientType, 'sec.clients.keyPhQbt' | 'sec.clients.keyPhQuasarr' | 'sec.clients.keyPhHaul'>> = {
+  qbittorrent: 'sec.clients.keyPhQbt',
+  quasarr: 'sec.clients.keyPhQuasarr',
+  haul: 'sec.clients.keyPhHaul',
+};
 
 function ClientRow({ c, types, onDone }: { c?: ClientSettingsView; types: { id: ClientType; name: string; fields: ('username' | 'password' | 'apiKey')[] }[]; onDone?: () => void }) {
   const blank = { type: c?.type ?? ('qbittorrent' as ClientType), name: c?.name ?? '', url: c?.url ?? '', username: c?.username ?? '', password: '', apiKey: '', skipTlsVerify: c?.skipTlsVerify ?? false };
@@ -59,7 +65,7 @@ function ClientRow({ c, types, onDone }: { c?: ClientSettingsView; types: { id: 
           <Input className="h-9" aria-label={t('common.password')} type="password" autoComplete="new-password" placeholder={c?.passwordSet ? t('sec.savedBlank') : t('common.password')} value={form.password} aria-invalid={err?.field === 'password'} onChange={(e) => set('password', e.target.value)} />
         )}
         {fields.includes('apiKey') && (
-          <Input className="h-9 font-mono text-[13px]" aria-label={t('settings.service.apiKey')} type="password" autoComplete="new-password" placeholder={c?.apiKeySet ? t('sec.savedHint', { hint: c.apiKeyHint ?? '••••' }) : t(form.type === 'qbittorrent' ? 'sec.clients.keyPhQbt' : 'sec.clients.keyPh')} value={form.apiKey} aria-invalid={err?.field === 'apiKey'} onChange={(e) => set('apiKey', e.target.value)} />
+          <Input className="h-9 font-mono text-[13px]" aria-label={t('settings.service.apiKey')} type="password" autoComplete="new-password" placeholder={c?.apiKeySet ? t('sec.savedHint', { hint: c.apiKeyHint ?? '••••' }) : t(KEY_PH[form.type] ?? 'sec.clients.keyPh')} value={form.apiKey} aria-invalid={err?.field === 'apiKey'} onChange={(e) => set('apiKey', e.target.value)} />
         )}
       </div>
       {(/^https:/i.test(form.url.trim()) || form.skipTlsVerify) && (
@@ -103,7 +109,7 @@ function ClientRow({ c, types, onDone }: { c?: ClientSettingsView; types: { id: 
   );
 }
 
-/** qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd and NZBGet connections. */
+/** qBittorrent, Transmission, BiglyBT, rTorrent, Deluge, SABnzbd, NZBGet, Quasarr and Haul connections. */
 export function ClientsSection() {
   const q = useClientSettings();
   const [adding, setAdding] = useState(false);
