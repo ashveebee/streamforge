@@ -20,6 +20,7 @@ export default {
     tdarr: 'Transcoding',
     unmanic: 'Transcoding',
     audiobookshelf: 'Audiobooks',
+    bookorbit: 'Ebooks',
     autobrr: 'IRC releases',
     spokarr: 'Audiobook requests',
     shoko: 'Anime library',

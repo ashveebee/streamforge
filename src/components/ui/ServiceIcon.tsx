@@ -1,4 +1,5 @@
-import { BookHeadphones, BookOpen, Captions, Clapperboard, Cylinder, Film, Flame, HardDrive, Headphones, Inbox, Library, MonitorPlay, Music, Radar, Tv, Projector, Wand, Workflow, Zap } from 'lucide-react';
+import { BookHeadphones, BookMarked, BookOpen, Captions, Clapperboard, Cylinder, Film, Flame, HardDrive, Headphones, Inbox, Library, MonitorPlay, Music, Radar, Tv, Projector, Wand, Workflow, Zap } from 'lucide-react';
+
 import type { MediaServerType, ServiceHealth, ServiceId } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { t } from '@/i18n';
@@ -17,6 +18,7 @@ export const SERVICES: Record<ServiceId, { name: string; color: string; icon: ty
   tdarr: { name: 'Tdarr', color: 'var(--color-tdarr)', icon: Workflow, get tagline() { return t('ui.tagline.tdarr'); }, path: '/tdarr' },
   unmanic: { name: 'Unmanic', color: 'var(--color-unmanic)', icon: Wand, get tagline() { return t('ui.tagline.unmanic'); }, path: '/unmanic' },
   audiobookshelf: { name: 'Audiobookshelf', color: 'var(--color-audiobookshelf)', icon: Headphones, get tagline() { return t('ui.tagline.audiobookshelf'); }, path: '/audiobookshelf' },
+  bookorbit: { name: 'BookOrbit', color: 'var(--color-bookorbit)', icon: BookMarked, get tagline() { return t('ui.tagline.bookorbit'); }, path: '/bookorbit' },
   autobrr: { name: 'autobrr', color: 'var(--color-autobrr)', icon: Zap, get tagline() { return t('ui.tagline.autobrr'); }, path: '/autobrr' },
   spokarr: { name: 'Spokarr', color: 'var(--color-spokarr)', icon: BookHeadphones, get tagline() { return t('ui.tagline.spokarr'); }, path: '/spokarr' },
   shoko: { name: 'Shoko', color: 'var(--color-shoko)', icon: Library, get tagline() { return t('ui.tagline.shoko'); }, path: '/shoko' },

@@ -2,9 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useConfigured } from './queries';
 
-/* Whisparr, Tdarr, Unmanic, Audiobookshelf, autobrr and Spokarr: one overview each. */
+/* Whisparr, Tdarr, Unmanic, Audiobookshelf, BookOrbit, autobrr and Spokarr: one overview each. */
 
-export type ExtraAppId = 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'autobrr' | 'spokarr';
+export type ExtraAppId = 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'bookorbit' | 'autobrr' | 'spokarr';
+
 
 export interface WhisparrOverview {
   kind: 'whisparr';
@@ -28,6 +29,13 @@ export interface AudiobookshelfOverview {
   kind: 'audiobookshelf';
   libraries: { id: string; name: string; type: 'book' | 'podcast'; items: number; authors?: number; hours: number; size: number }[];
   listening: { id: string; title: string; author?: string; user?: string; device?: string; progress?: number }[];
+}
+export interface BookOrbitOverview {
+  kind: 'bookorbit';
+  /** Each figure is undefined when BookOrbit wouldn't answer it (e.g. a read-only key); the page shows "—". */
+  stats: { books: number | undefined; authors: number | undefined; series: number | undefined; storageBytes: number | undefined };
+  libraries: { id: string; name: string; books: number | undefined; sizeBytes: number | undefined; formats: string[]; moreFormats: number; lastScan?: { status?: string; at?: string; missing?: number } }[];
+  reading: { id: string; title: string; author?: string; series?: string; progress?: number; status?: string }[];
 }
 export interface AutobrrOverview {
   kind: 'autobrr';
@@ -61,9 +69,10 @@ export interface SpokarrOverview {
   active: SpokarrRequest[];
   recent: SpokarrRequest[];
 }
-export type AppOverview = WhisparrOverview | TdarrOverview | UnmanicOverview | AudiobookshelfOverview | AutobrrOverview | SpokarrOverview;
+export type AppOverview = WhisparrOverview | TdarrOverview | UnmanicOverview | AudiobookshelfOverview | BookOrbitOverview | AutobrrOverview | SpokarrOverview;
 
-const REFRESH: Record<ExtraAppId, number> = { whisparr: 30_000, tdarr: 5_000, unmanic: 5_000, audiobookshelf: 15_000, autobrr: 15_000, spokarr: 10_000 };
+const REFRESH: Record<ExtraAppId, number> = { whisparr: 30_000, tdarr: 5_000, unmanic: 5_000, audiobookshelf: 15_000, bookorbit: 30_000, autobrr: 15_000, spokarr: 10_000 };
+
 
 export function useAppOverview(id: ExtraAppId) {
   const on = useConfigured(id);

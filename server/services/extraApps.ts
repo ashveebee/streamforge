@@ -6,12 +6,13 @@ import { arrProbe } from './arr.js';
 import type { HealthIssue, HealthProbe } from './types.js';
 
 /*
- * Five more apps, each with a health check and an overview page:
+ * Seven more apps, each with a health check and an overview page:
  *
  *  - Whisparr: an *arr (v2 is built on Radarr, v3 on Sonarr); both are read.
  *  - Tdarr: transcoding nodes, workers, its queue and space saved.
  *  - Unmanic: workers, pending tasks and recently finished ones.
  *  - Audiobookshelf: libraries and who's listening now.
+ *  - BookOrbit: ebook and audiobook libraries, totals and what's being read.
  *  - autobrr: IRC announce channels, filters and recent releases.
  *  - Spokarr: audiobook requests, with approve and decline.
  *
@@ -19,8 +20,8 @@ import type { HealthIssue, HealthProbe } from './types.js';
  * Spokarr has no API key: it signs in with an account (see below).
  */
 
-export type ExtraAppId = 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'autobrr' | 'spokarr';
-export const EXTRA_APPS: ExtraAppId[] = ['whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'autobrr', 'spokarr'];
+export type ExtraAppId = 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'bookorbit' | 'autobrr' | 'spokarr';
+export const EXTRA_APPS: ExtraAppId[] = ['whisparr', 'tdarr', 'unmanic', 'audiobookshelf', 'bookorbit', 'autobrr', 'spokarr'];
 
 type KeyedAppId = Exclude<ExtraAppId, 'spokarr'>;
 const KEYED_APPS = EXTRA_APPS.filter((id): id is KeyedAppId => id !== 'spokarr');
@@ -35,6 +36,9 @@ const headersFor = (id: KeyedAppId, apiKey?: string): Record<string, string> => 
     case 'unmanic':
       return { Authorization: `Bearer ${apiKey}` };
     case 'audiobookshelf':
+      return { Authorization: `Bearer ${apiKey}` };
+    case 'bookorbit':
+      // BookOrbit accepts its `bok_` API keys and session JWTs through the same header.
       return { Authorization: `Bearer ${apiKey}` };
     case 'autobrr':
       return { 'X-API-Token': apiKey };
@@ -281,6 +285,106 @@ async function absOverview() {
       user: s.user?.username,
       device: s.deviceInfo?.clientName ?? s.deviceInfo?.deviceName ?? s.deviceInfo?.model,
       progress: s.duration ? Math.max(0, Math.min(1, (s.currentTime ?? 0) / s.duration)) : undefined,
+    })),
+  };
+}
+
+/* -------------------------------- BookOrbit ------------------------------- */
+
+interface BookOrbitHealth {
+  status?: string;
+  info?: { database?: { status?: string } };
+}
+interface BookOrbitAppInfo {
+  version?: string;
+  updateAvailable?: boolean;
+  latestVersion?: string;
+}
+interface BookOrbitLibrary {
+  id: number;
+  name: string;
+}
+interface BookOrbitLibraryStats {
+  libraryId: number;
+  totalBooks?: number;
+  totalSizeBytes?: number;
+  formatCounts?: Record<string, number>;
+  lastScan?: { status?: string; completedAt?: string; missingCount?: number };
+}
+interface BookOrbitTotals {
+  totalBooks?: number;
+  totalAuthors?: number;
+  totalSeries?: number;
+  totalStorageBytes?: number;
+}
+interface BookOrbitReadingBook {
+  id: number;
+  title: string;
+  authors?: string[];
+  seriesName?: string | null;
+  readingProgress?: number;
+  readStatus?: { status?: string };
+}
+
+async function bookorbitProbe(c: ServiceClient): Promise<HealthProbe> {
+  // /health needs no key. It answers 503 (with a JSON body) when the database is
+  // down, so read it raw: c.get would throw on the non-2xx before the body's
+  // reason could be read. app-info proves the key works and carries the version.
+  const healthRes = await c.raw('/api/v1/health');
+  const health = (await healthRes.json().catch(() => undefined)) as BookOrbitHealth | undefined;
+  const info = await c.get<BookOrbitAppInfo>('/api/v1/app-info');
+  const issues: HealthIssue[] = [];
+  if (health?.status && health.status !== 'ok') issues.push({ level: 'warning', message: `BookOrbit reports “${health.status}”` });
+  if (health?.info?.database?.status && health.info.database.status !== 'up') issues.push({ level: 'error', message: 'BookOrbit’s database is not up' });
+  if (info.updateAvailable && info.latestVersion) issues.push({ level: 'info', message: `BookOrbit ${info.latestVersion} is available` });
+  // The UI adds its own "v"; BookOrbit's version already carries one.
+  return { version: info.version?.replace(/^v/, ''), issues };
+}
+
+async function bookorbitOverview() {
+  const c = need('bookorbit');
+  // /libraries/overview needs the manage_libraries permission, so a read-only key
+  // leaves the per-library counts unavailable. Each optional call degrades to empty
+  // (the page shows "—" rather than a misleading zero), and the catch sits inside
+  // the loader so a failure is cached like any other answer instead of re-asking
+  // BookOrbit on every refresh.
+  const [libs, libStats, totals, reading] = await Promise.all([
+    cache.get('bookorbit:libs', 5 * 60_000, () => c.get<BookOrbitLibrary[]>('/api/v1/libraries')),
+    cache.get('bookorbit:lib-stats', 5 * 60_000, () => c.get<BookOrbitLibraryStats[]>('/api/v1/libraries/overview').catch(() => [] as BookOrbitLibraryStats[])),
+    cache.get('bookorbit:totals', 5 * 60_000, () => c.get<BookOrbitTotals>('/api/v1/dashboard/widgets/library-overview').catch(() => ({}) as BookOrbitTotals)),
+    cache.get('bookorbit:reading', 30_000, () => c.get<{ books?: BookOrbitReadingBook[] }>('/api/v1/dashboard/scrollers/continue-reading', { limit: 8 }).catch(() => ({ books: [] as BookOrbitReadingBook[] }))),
+  ]);
+  const statsByLib = new Map((libStats ?? []).map((s) => [s.libraryId, s]));
+  return {
+    kind: 'bookorbit' as const,
+    stats: {
+      books: totals.totalBooks,
+      authors: totals.totalAuthors,
+      series: totals.totalSeries,
+      storageBytes: totals.totalStorageBytes,
+    },
+    libraries: (libs ?? []).map((l) => {
+      const s = statsByLib.get(l.id);
+      const formats = Object.entries(s?.formatCounts ?? {})
+        .sort((a, b) => b[1] - a[1])
+        .map(([f]) => f);
+      return {
+        id: String(l.id),
+        name: l.name,
+        books: s?.totalBooks,
+        sizeBytes: s?.totalSizeBytes,
+        formats: formats.slice(0, 3),
+        moreFormats: Math.max(0, formats.length - 3),
+        lastScan: s?.lastScan ? { status: s.lastScan.status, at: s.lastScan.completedAt, missing: s.lastScan.missingCount } : undefined,
+      };
+    }),
+    reading: (reading.books ?? []).map((b) => ({
+      id: String(b.id),
+      title: b.title,
+      author: b.authors?.[0],
+      series: b.seriesName ?? undefined,
+      progress: typeof b.readingProgress === 'number' ? Math.max(0, Math.min(1, b.readingProgress / 100)) : undefined,
+      status: b.readStatus?.status,
     })),
   };
 }
@@ -615,6 +719,8 @@ export function appProbe(id: ExtraAppId, s?: Pick<ServiceSettings, 'url' | 'apiK
       return () => unmanicProbe(c);
     case 'audiobookshelf':
       return () => absProbe(c);
+    case 'bookorbit':
+      return () => bookorbitProbe(c);
     case 'autobrr':
       return () => autobrrProbe(c);
   }
@@ -630,6 +736,8 @@ export function extraOverview(id: ExtraAppId) {
       return unmanicOverview();
     case 'audiobookshelf':
       return absOverview();
+    case 'bookorbit':
+      return bookorbitOverview();
     case 'autobrr':
       return autobrrOverview();
     case 'spokarr':

@@ -165,6 +165,8 @@ you don't use and they disappear from the sidebar.
 | Unmanic | The address, usually port 8888. A key is needed only if Unmanic is behind authentication. Under **Settings → More apps**. |
 | Audiobookshelf | Settings → API Keys. With an admin's key the page also shows who's listening. Under **Settings → More apps**. |
 | Spokarr | The address, usually port 5057. Spokarr has no API key, so enter the username and password of an Audiobookshelf account that can sign in to Spokarr. Use an admin to see and approve every request. Under **Settings → More apps**. |
+| BookOrbit | Settings → API keys. A read-only key works; per-library counts also need the manage-libraries permission. The page shows libraries, totals and what the connected account is reading. Under **Settings → More apps**. |
+
 | autobrr | Settings → API keys. Under **Settings → Library apps**, next to Prowlarr. |
 
 **More than one Sonarr or Radarr?** (a 4K Radarr, an anime Sonarr) Add the
