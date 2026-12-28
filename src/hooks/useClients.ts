@@ -3,7 +3,7 @@ import { api } from '@/lib/api';
 import type { ConnectionTest } from '@/lib/types';
 import { useServiceConfig } from './queries';
 
-export type ClientType = 'qbittorrent' | 'transmission' | 'biglybt' | 'rtorrent' | 'deluge' | 'sabnzbd' | 'nzbget';
+export type ClientType = 'qbittorrent' | 'transmission' | 'biglybt' | 'rtorrent' | 'deluge' | 'sabnzbd' | 'nzbget' | 'haul';
 export type ItemState = 'downloading' | 'seeding' | 'paused' | 'queued' | 'checking' | 'stalled' | 'completed' | 'error';
 export type ItemAction = 'pause' | 'resume' | 'remove' | 'remove-data';
 
@@ -19,8 +19,17 @@ export interface ClientItem {
   eta?: number;
   ratio?: number;
   category?: string;
+  hosters?: string[];
   addedAt?: string;
   error?: string;
+}
+
+export interface ClientQuota {
+  hoster: string;
+  remainingBytes?: number;
+  status: 'ok' | 'limited' | 'error';
+  message?: string;
+  expiresAt?: string;
 }
 
 export interface ClientView {
@@ -34,13 +43,14 @@ export interface ClientView {
   lastSuccess?: string;
   latencyMs?: number;
   version?: string;
-  protocol?: 'torrent' | 'usenet';
+  protocol?: 'torrent' | 'usenet' | 'ddl';
   downSpeed?: number;
   upSpeed?: number;
   downLimit?: number;
   upLimit?: number;
   paused?: boolean;
   freeSpace?: number;
+  quotas?: ClientQuota[];
   /** At most a few hundred, chosen by the server; `summary` counts all of them. */
   items?: ClientItem[];
   summary?: ItemSummary;

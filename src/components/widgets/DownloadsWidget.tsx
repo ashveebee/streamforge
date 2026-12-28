@@ -2,6 +2,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { AnimatePresence, motion } from 'motion/react';
 import { Ban, CircleAlert, Download, LoaderCircle, Pause, RefreshCw, Trash2, Zap } from 'lucide-react';
 import { useDownloads, useArrAll, useCanSee, useQueueAction, useServiceConfig, type QueueActionName } from '@/hooks/queries';
+import { useClients } from '@/hooks/useClients';
 import { useMusic, useMusicQueueRemove, type MusicKind, type MusicOverview } from '@/hooks/useServices';
 import { useAuth } from '@/hooks/useAuth';
 import { bytes, duration, speed } from '@/lib/format';
@@ -10,6 +11,7 @@ import { Card, CardBody, CardHeader } from '../ui/Card';
 import { AreaGradient, axisProps, ChartTooltip, gridProps, Legend, SERIES, timeLabel } from '../ui/Chart';
 import { FadeImage } from '../ui/Image';
 import { ProgressBar } from '../ui/Progress';
+import { Pill } from '../ui/Status';
 import { EmptyState, Skeleton } from '../ui/States';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
 import { Menu, type MenuItem } from '../ui/Menu';
@@ -148,6 +150,7 @@ export function QueueRow({ item, speedBps, stalledSince, actions = true }: { ite
 
 export function DownloadsWidget({ limit = 5 }: { limit?: number }) {
   const dl = useDownloads();
+  const clientsQ = useClients();
   const { data: cfg } = useServiceConfig();
   const canSee = useCanSee();
   // Only ask for a music queue once the server says the app is set up and visible.
@@ -175,6 +178,9 @@ export function DownloadsWidget({ limit = 5 }: { limit?: number }) {
   const shown = series.filter((s) => s.show);
   const remaining = items.reduce((a, i) => a + i.sizeLeft, 0);
   const latest = dl.data?.history.at(-1);
+  const onlineClients = (clientsQ.data?.clients ?? []).filter((c) => c.online);
+  const activeHosters = [...new Set(onlineClients.flatMap((c) => (c.items ?? []).filter((i) => i.state === 'downloading').flatMap((i) => i.hosters ?? [])))];
+  const clientQuotas = onlineClients.flatMap((c) => c.quotas ?? []);
 
   return (
     <Card className="h-full">
@@ -213,6 +219,30 @@ export function DownloadsWidget({ limit = 5 }: { limit?: number }) {
                 </AreaChart>
               </ResponsiveContainer>
             </div>
+
+            {(activeHosters.length > 0 || clientQuotas.length > 0) && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                {activeHosters.map((h) => (
+                  <Pill key={`h:${h}`} tone="brand">↓ {h}</Pill>
+                ))}
+                {clientQuotas.map((q) => {
+                  const tone = q.status === 'error' ? 'bad' : q.status === 'limited' ? 'warn' : q.remainingBytes !== undefined && q.remainingBytes < 10 * 1024 ** 3 ? 'warn' : 'ok';
+                  const label =
+                    q.status === 'limited'
+                      ? `${q.hoster} · ${t('library.dl.quotaLimited')}`
+                      : q.status === 'error'
+                        ? `${q.hoster} · ${t('library.dl.state.error')}`
+                        : q.remainingBytes !== undefined
+                          ? `${q.hoster} · ${t('library.dl.quotaLeft', { size: bytes(q.remainingBytes) })}`
+                          : q.hoster;
+                  return (
+                    <span key={`q:${q.hoster}`} title={q.message}>
+                      <Pill tone={tone}>{label}</Pill>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="mt-3 border-t border-line">
               {loading ? (
