@@ -505,8 +505,9 @@ const VERSIONS: Record<ServiceId, string> = {
   autobrr: '1.68.0',
   spokarr: '1.4.0',
   shoko: '6.0.1',
+  quasarr: '9.1.9',
 };
-const BASE_MS: Record<ServiceId, number> = { jellyfin: 38, sonarr: 64, radarr: 71, prowlarr: 112, seerr: 55, infinidisk: 22, bazarr: 48, lidarr: 69, readarr: 83, whisparr: 77, tdarr: 41, unmanic: 36, audiobookshelf: 29, autobrr: 18, spokarr: 24, shoko: 33 };
+const BASE_MS: Record<ServiceId, number> = { jellyfin: 38, sonarr: 64, radarr: 71, prowlarr: 112, seerr: 55, infinidisk: 22, bazarr: 48, lidarr: 69, readarr: 83, whisparr: 77, tdarr: 41, unmanic: 36, audiobookshelf: 29, autobrr: 18, spokarr: 24, shoko: 33, quasarr: 28 };
 
 function health(): HealthSnapshot {
   const now = Date.now();
@@ -938,7 +939,7 @@ const autoImport: AutoImportStatus = {
 };
 
 function settings(): ServiceSettingsView[] {
-  const hints: Record<ServiceId, string | undefined> = { jellyfin: '••••7f3a', sonarr: '••••b21c', radarr: '••••9e04', prowlarr: '••••4d18', seerr: '••••0aa9', infinidisk: undefined, bazarr: '••••c55e', lidarr: '••••12fd', readarr: '••••e771', whisparr: '••••5b07', tdarr: undefined, unmanic: undefined, audiobookshelf: '••••a3c9', autobrr: '••••77de', spokarr: '••••', shoko: undefined };
+  const hints: Record<ServiceId, string | undefined> = { jellyfin: '••••7f3a', sonarr: '••••b21c', radarr: '••••9e04', prowlarr: '••••4d18', seerr: '••••0aa9', infinidisk: undefined, bazarr: '••••c55e', lidarr: '••••12fd', readarr: '••••e771', whisparr: '••••5b07', tdarr: undefined, unmanic: undefined, audiobookshelf: '••••a3c9', autobrr: '••••77de', spokarr: '••••', shoko: undefined, quasarr: '••••8c21' };
   return (Object.keys(VERSIONS) as ServiceId[]).map((id) => ({
     id,
     name: id === 'autobrr' ? 'autobrr' : id[0]!.toUpperCase() + id.slice(1),
@@ -1813,6 +1814,28 @@ app.get('/api/shoko/series/:id/episodes', json(() => Array.from({ length: 12 }, 
 app.post('/api/shoko/files/:id/rescan', json(() => ({ ok: true })));
 app.post('/api/shoko/files/:id/link', json(() => ({ ok: true })));
 app.post('/api/shoko/import', json(() => ({ ok: true })));
+
+app.get('/api/quasarr/overview', json(() => ({
+  version: '9.1.9',
+  apiVersion: '1.0.0',
+  webUrl: 'https://quasarr.example.com',
+  downloaderConnected: true,
+  health: { status: 'ok', downloader: { name: 'Haul', ok: true }, automaticCaptchaSolving: false, sourcesOk: true, sourcesConfigured: 3, sourcesWithIssues: [], movieMetadataOk: true, tvMetadataOk: true },
+  summary: { total: 2, captchas: 1, downloading: 1, queued: 0, extracting: 0, paused: 0, completed: 0, failed: 0, healthySources: 3, issueSources: 0 },
+  captchas: [{ id: 'Quasarr_tv_demo1', title: 'Synthetic.Show.S01E01.1080p', category: 'tv', state: 'awaiting_interaction', stage: 'link_decryption', totalBytes: 1_500_000_000, interactionRequired: true, interaction: { type: 'captcha', url: 'https://quasarr.example.com/captcha?package_id=Quasarr_tv_demo1', automaticSolving: 'unavailable', linkProtections: ['filecrypt'], mirrors: ['ddownload', 'rapidgator'] }, retryable: false, importReady: false, source: 'xx', createdAt: iso(20 * MIN) }],
+  downloads: [
+    { id: 'Quasarr_tv_demo1', title: 'Synthetic.Show.S01E01.1080p', category: 'tv', state: 'awaiting_interaction', stage: 'link_decryption', totalBytes: 1_500_000_000, interactionRequired: true, interaction: { type: 'captcha', url: 'https://quasarr.example.com/captcha?package_id=Quasarr_tv_demo1', automaticSolving: 'unavailable', linkProtections: ['filecrypt'], mirrors: ['ddownload', 'rapidgator'] }, retryable: false, importReady: false, source: 'xx', createdAt: iso(20 * MIN) },
+    { id: 'Quasarr_movies_demo2', title: 'Synthetic.Movie.2026.2160p', category: 'movies', state: 'downloading', stage: 'downloading', totalBytes: 12_000_000_000, downloadedBytes: 6_000_000_000, percent: 50, etaSeconds: 180, interactionRequired: false, retryable: false, importReady: false, source: 'yy', createdAt: iso(5 * MIN) },
+  ],
+  sources: [
+    { key: 'xx', language: 'de', categories: [2000, 5000], requiresLogin: false },
+    { key: 'yy', language: 'de', categories: [2000, 5000], requiresLogin: false },
+    { key: 'zz', language: 'en', categories: [5070], requiresLogin: true },
+  ],
+  categories: ['movies', 'tv'],
+})));
+app.delete('/api/quasarr/downloads/:id', json(() => ({ ok: true })));
+app.post('/api/quasarr/downloads/:id/retry', json(() => ({ ok: true })));
 app.get('/api/autobrr/overview', json(() => ({
   kind: 'autobrr',
   stats: { total: 48210, filtered: 912, rejected: 47298, approved: 701, pushRejected: 198, errors: 13 },
