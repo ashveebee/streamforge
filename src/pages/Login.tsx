@@ -39,15 +39,56 @@ function usePlexSignIn() {
     setError(undefined);
     // Open the window straight away, inside the click, so pop-up blockers allow it.
     const popup = window.open('about:blank', 'plex-sign-in', 'width=600,height=720');
+    const forwardUrl = `${window.location.origin}/plex-done`;
+    let wake: (() => void) | undefined;
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin === window.location.origin && (e.data as { type?: string } | null)?.type === 'streamforge-plex-done') {
+        wake?.();
+      }
+    };
+    window.addEventListener('message', onMessage);
     try {
-      const { handle: h, authUrl } = await api<{ handle: string; authUrl: string }>('/auth/plex/start', { method: 'POST' });
+      // Create the Plex PIN from the browser's own IP so Plex doesn't show a foreign-device Security Alert.
+      // Fall back to server-side PIN creation if the browser cannot reach plex.tv directly.
+      let clientPin: { pinId: number; code: string } | undefined;
+      try {
+        const cfg = await api<{ clientId: string; version: string; product: string }>('/auth/plex/config');
+        const pinRes = await fetch('https://plex.tv/api/v2/pins?strong=true', {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'X-Plex-Product': cfg.product,
+            'X-Plex-Version': cfg.version,
+            'X-Plex-Client-Identifier': cfg.clientId,
+            'X-Plex-Device-Name': cfg.product,
+            'X-Plex-Platform': 'Web',
+          },
+        });
+        if (pinRes.ok) {
+          const pin = (await pinRes.json()) as { id?: number; code?: string };
+          if (typeof pin.id === 'number' && typeof pin.code === 'string') clientPin = { pinId: pin.id, code: pin.code };
+        }
+      } catch {
+        // Fall through to server-side PIN creation.
+      }
+      const { handle: h, authUrl } = await api<{ handle: string; authUrl: string }>('/auth/plex/start', {
+        method: 'POST',
+        body: clientPin ? { ...clientPin, forwardUrl } : { forwardUrl },
+      });
       setHandle(h);
       if (popup) popup.location.href = authUrl;
       else window.open(authUrl, '_blank', 'noopener');
       // Plex approves within seconds; give up after ten minutes, or soon after the window closes.
       let closedFor = 0;
       for (let i = 0; i < 400; i++) {
-        await new Promise((r) => setTimeout(r, 1500));
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 1500);
+          wake = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+        wake = undefined;
         const r = await api<PlexResult>('/auth/plex/poll', { method: 'POST', body: { handle: h } });
         if (!r.pending) {
           popup?.close();
@@ -62,6 +103,8 @@ function usePlexSignIn() {
       setError(err instanceof Error ? err.message : t('login.plex.failed'));
       setBusy(false);
       return undefined;
+    } finally {
+      window.removeEventListener('message', onMessage);
     }
   }
   return { start, busy, error, setError, handle };

@@ -27,6 +27,10 @@ export function clientId() {
   return id;
 }
 
+export function clientConfig() {
+  return { clientId: clientId(), version: VERSION, product: 'StreamForge' };
+}
+
 export function plexHeaders(token?: string): Record<string, string> {
   return {
     Accept: 'application/json',
@@ -52,22 +56,40 @@ interface Pin {
  * Pending sign-ins, keyed by a random handle only the browser that started
  * the sign-in knows. The Plex PIN id itself never leaves the server.
  */
-const pending = new Map<string, { pinId: number; expires: number; token?: string }>();
+const pending = new Map<string, { pinId: number; code: string; expires: number; token?: string }>();
 
 function sweep() {
   const now = Date.now();
   for (const [k, p] of pending) if (p.expires < now) pending.delete(k);
 }
 
-/** Starts a sign-in: returns a handle to poll and the address to approve it at. */
-export async function startPin() {
+function buildAuthUrl(code: string, forwardUrl?: string) {
+  const params = new URLSearchParams({
+    clientID: clientId(),
+    code,
+    'context[device][product]': 'StreamForge',
+    ...(forwardUrl ? { forwardUrl } : {}),
+  });
+  return `https://app.plex.tv/auth#?${params}`;
+}
+
+/** Registers a PIN created in the browser so Plex sees the browser's own IP (no foreign-device warning). */
+export function registerPin(pinId: number, code: string, forwardUrl?: string) {
+  sweep();
+  if (pending.size > 200) throw new UpstreamError('Too many sign-ins in progress. Try again in a minute.', 429, 'plex');
+  const handle = randomBytes(24).toString('base64url');
+  pending.set(handle, { pinId, code, expires: Date.now() + 10 * 60_000 });
+  return { handle, authUrl: buildAuthUrl(code, forwardUrl) };
+}
+
+/** Starts a sign-in server-side (fallback when the browser cannot reach plex.tv directly). */
+export async function startPin(forwardUrl?: string) {
   sweep();
   if (pending.size > 200) throw new UpstreamError('Too many sign-ins in progress. Try again in a minute.', 429, 'plex');
   const pin = await requestJson<Pin>(buildUrl(PLEX_TV, '/api/v2/pins', { strong: true }), { method: 'POST', headers: plexHeaders(), service: 'plex' });
   const handle = randomBytes(24).toString('base64url');
-  pending.set(handle, { pinId: pin.id, expires: Date.now() + 10 * 60_000 });
-  const params = new URLSearchParams({ clientID: clientId(), code: pin.code, 'context[device][product]': 'StreamForge' });
-  return { handle, authUrl: `https://app.plex.tv/auth#?${params}` };
+  pending.set(handle, { pinId: pin.id, code: pin.code, expires: Date.now() + 10 * 60_000 });
+  return { handle, authUrl: buildAuthUrl(pin.code, forwardUrl) };
 }
 
 /** The account token once the person approved the sign-in; undefined while waiting. */
@@ -78,7 +100,7 @@ export async function pollPin(handle: string): Promise<string | undefined> {
     throw new UpstreamError('This sign-in has expired. Start again.', 410, 'plex');
   }
   if (p.token) return p.token;
-  const pin = await requestJson<Pin>(buildUrl(PLEX_TV, `/api/v2/pins/${p.pinId}`), { headers: plexHeaders(), service: 'plex' });
+  const pin = await requestJson<Pin>(buildUrl(PLEX_TV, `/api/v2/pins/${p.pinId}`, { code: p.code }), { headers: plexHeaders(), service: 'plex' });
   if (pin.authToken) p.token = pin.authToken;
   return p.token;
 }

@@ -49,7 +49,7 @@ app.use(
       useDefaults: true,
       directives: {
         'img-src': ["'self'", 'data:', 'blob:', 'https://image.tmdb.org', 'https:'],
-        'connect-src': ["'self'"],
+        'connect-src': ["'self'", 'https://plex.tv'],
         'script-src': ["'self'"],
         'style-src': ["'self'", "'unsafe-inline'"],
         'font-src': ["'self'", 'data:'],
@@ -57,6 +57,8 @@ app.use(
       },
     },
     crossOriginEmbedderPolicy: false,
+    // Keep same-origin isolation while allowing our own Plex sign-in popup to close cleanly.
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
     strictTransportSecurity: config.cookieSecure === 'true',
   }),
 );
