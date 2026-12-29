@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.2.0](https://github.com/ashveebee/streamforge/compare/v3.1.0...v3.2.0) (2026-12-23)
+
+
+### Features
+
+* add a view menu to now playing ([#121](https://github.com/ashveebee/streamforge/issues/121)) ([16387dd](https://github.com/ashveebee/streamforge/commit/16387ddacf69ed210f89ab9df155cb1b91f8e414))
+* add wrapped, movie night, leaving soon and more ([#123](https://github.com/ashveebee/streamforge/issues/123)) ([0a995ec](https://github.com/ashveebee/streamforge/commit/0a995eccd44e77c293937ee8e448f17d06ff01f5))
+
+
+### Bug Fixes
+
+* **deps:** bump helmet from 8.3.0 to 9.0.0 ([#118](https://github.com/ashveebee/streamforge/issues/118)) ([8c9b6a2](https://github.com/ashveebee/streamforge/commit/8c9b6a25830f5f72f9a652e0c77da6c0d4931f1f))
+* **deps:** bump systeminformation from 5.33.23 to 6.0.4 ([#119](https://github.com/ashveebee/streamforge/issues/119)) ([c0abab9](https://github.com/ashveebee/streamforge/commit/c0abab9d438e1a7234cc1d70c28bfdc17744186e))
+* **deps:** bump the runtime group across 1 directory with 3 updates ([#122](https://github.com/ashveebee/streamforge/issues/122)) ([19fb399](https://github.com/ashveebee/streamforge/commit/19fb399171285d5e9ce52690a5a8ae8a72a26750))
+
 ## [3.1.0](https://github.com/ashveebee/streamforge/compare/v3.0.0...v3.1.0) (2026-12-14)
 
 
