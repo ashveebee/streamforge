@@ -1,4 +1,4 @@
-export const CLIENT_TYPES = ['qbittorrent', 'transmission', 'biglybt', 'rtorrent', 'deluge', 'sabnzbd', 'nzbget'] as const;
+export const CLIENT_TYPES = ['qbittorrent', 'transmission', 'biglybt', 'rtorrent', 'deluge', 'sabnzbd', 'nzbget', 'haul'] as const;
 export type ClientType = (typeof CLIENT_TYPES)[number];
 
 export interface ClientConfig {
@@ -31,13 +31,24 @@ export interface ClientItem {
   eta?: number;
   ratio?: number;
   category?: string;
+  /** File hosters this download uses (e.g. ddownload, 1fichier, rapidgator). */
+  hosters?: string[];
   addedAt?: string;
   error?: string;
 }
 
+export interface ClientQuota {
+  hoster: string;
+  /** Remaining traffic in bytes when the hoster has a finite quota. */
+  remainingBytes?: number;
+  status: 'ok' | 'limited' | 'error';
+  message?: string;
+  expiresAt?: string;
+}
+
 export interface ClientSnapshot {
   version?: string;
-  protocol: 'torrent' | 'usenet';
+  protocol: 'torrent' | 'usenet' | 'ddl';
   downSpeed: number;
   upSpeed: number;
   /** Bytes/s; 0 or undefined = unlimited. */
@@ -46,6 +57,8 @@ export interface ClientSnapshot {
   paused: boolean;
   freeSpace?: number;
   items: ClientItem[];
+  /** Finite hoster quotas and dynamically detected hoster limits (unlimited healthy accounts omitted). */
+  quotas?: ClientQuota[];
 }
 
 export type ItemAction = 'pause' | 'resume' | 'remove' | 'remove-data';
@@ -55,7 +68,7 @@ export interface ClientAdapter {
   snapshot(): Promise<ClientSnapshot>;
   setPaused(paused: boolean): Promise<void>;
   item(id: string, action: ItemAction): Promise<void>;
-  /** Bytes/s, 0 = unlimited. `up` is ignored by usenet clients. */
+  /** Bytes/s, 0 = unlimited. `up` is ignored by usenet and DDL clients. */
   setLimits(down: number, up: number): Promise<void>;
   /** Categories, schedules and seeding limits, where the client supports them. */
   settings?: ClientSettingsApi;

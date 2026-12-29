@@ -62,9 +62,12 @@ function ItemRow({ c, i }: { c: ClientView; i: ClientItem }) {
   return (
     <li className="flex items-center gap-3 py-2.5">
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <span className="truncate text-[13px] font-medium" title={i.name}>{i.name}</span>
           {i.category && <Pill className="shrink-0">{i.category}</Pill>}
+          {i.hosters?.map((h) => (
+            <Pill key={h} tone="brand" className="shrink-0">{h}</Pill>
+          ))}
         </div>
         <div className="truncate text-[11px] text-ink-4">
           {[
@@ -78,7 +81,7 @@ function ItemRow({ c, i }: { c: ClientView; i: ClientItem }) {
             .join(' · ')}
         </div>
         <ProgressBar value={i.progress} height={3} glow={false} className="mt-1.5" color={i.state === 'error' ? 'var(--color-bad)' : i.state === 'stalled' ? 'var(--color-warn)' : undefined} />
-        {i.error && <p className="mt-1 text-[11px] text-bad">{i.error}</p>}
+        {i.error && <p className={cn('mt-1 text-[11px]', i.state === 'error' ? 'text-bad' : 'text-warn')}>{i.error}</p>}
       </div>
       <Pill tone={STATE[i.state]} className="shrink-0">{t(`library.dl.state.${i.state}`)}</Pill>
       {user?.isAdmin && (
@@ -156,6 +159,28 @@ function ClientCard({ c }: { c: ClientView }) {
         ) : (
           <>
             {user?.isAdmin && <div className="mb-3"><Limits key={`${c.downLimit}-${c.upLimit}`} c={c} /></div>}
+            {!!c.quotas?.length && (
+              <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                {c.quotas.map((q) => {
+                  const tone = q.status === 'error' ? 'bad' : q.status === 'limited' ? 'warn' : q.remainingBytes !== undefined && q.remainingBytes < 10 * 1024 ** 3 ? 'warn' : 'ok';
+                  const detail =
+                    q.status === 'limited'
+                      ? q.remainingBytes !== undefined
+                        ? `${bytes(q.remainingBytes)} · ${t('library.dl.quotaLimited')}`
+                        : t('library.dl.quotaLimited')
+                      : q.status === 'error'
+                        ? t('library.dl.state.error')
+                        : q.remainingBytes !== undefined
+                          ? t('library.dl.quotaLeft', { size: bytes(q.remainingBytes) })
+                          : '';
+                  return (
+                    <span key={q.hoster} title={q.message}>
+                      <Pill tone={tone}>{detail ? `${q.hoster} · ${detail}` : q.hoster}</Pill>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
             <div className="mb-2 flex flex-wrap gap-1" role="tablist" aria-label={t('library.dl.filter')}>
               {FILTERS.filter((f) => c.protocol === 'torrent' || f !== 'seeding').map((f) => {
                 const n = c.summary ? (f === 'all' ? c.summary.total : c.summary[f]) : (c.items ?? []).filter((i) => matches(f, i)).length;
