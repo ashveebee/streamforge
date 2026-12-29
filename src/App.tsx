@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { lazyPage } from '@/lib/lazyPage';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useRouteError } from 'react-router';
 import { AnimatePresence } from 'motion/react';
@@ -110,6 +110,22 @@ function AmbientRoute() {
   );
 }
 
+function PlexDone() {
+  useEffect(() => {
+    try {
+      window.opener?.postMessage({ type: 'streamforge-plex-done' }, window.location.origin);
+    } catch {
+      // Ignore if opened without an opener reference.
+    }
+    window.close();
+  }, []);
+  return (
+    <div className="grid min-h-dvh place-items-center p-6 text-center text-sm text-ink-3">
+      Signed in with Plex. You may close this window.
+    </div>
+  );
+}
+
 function PublicOnly() {
   const { status } = useAuth();
   if (status === 'loading') return <Splash />;
@@ -159,6 +175,7 @@ const router = createBrowserRouter([
   { element: <PublicOnly />, children: [{ path: '/login', element: <Login /> }] },
   { path: '/setup', element: <SetupRoute />, errorElement: <RouteError /> },
   { path: '/ambient', element: <AmbientRoute />, errorElement: <RouteError /> },
+  { path: '/plex-done', element: <PlexDone />, errorElement: <RouteError /> },
   // The public status page: no sign-in.
   {
     path: '/status',

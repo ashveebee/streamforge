@@ -998,7 +998,8 @@ const SECOND = MAIN_KIND === 'emby' ? { id: 'emby-cabin', name: 'Cabin', type: '
 if (process.env.DEMO_SIGNED_OUT === '1') app.get('/api/auth/me', (_req, res) => res.status(401).json({ error: 'unauthenticated', message: 'Sign in' }));
 if (MAIN_KIND) {
   if (FRESH) {
-    app.post('/api/auth/plex/start', json(() => ({ handle: 'demo-handle-0123456789abcdef', authUrl: 'about:blank' })));
+    app.get('/api/auth/plex/config', json(() => ({ clientId: 'streamforge-demo', version: '3.1.0', product: 'StreamForge' })));
+app.post('/api/auth/plex/start', json(() => ({ handle: 'demo-handle-0123456789abcdef', authUrl: 'about:blank' })));
     app.post('/api/auth/plex/poll', json(() => ({ servers: [{ id: 'm1', name: 'Home', version: '1.41.2' }, { id: 'm2', name: 'Cabin', version: '1.41.2' }] })));
     app.post('/api/auth/setup/discover', (req, res, next) =>
       req.query.type === 'emby'

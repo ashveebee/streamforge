@@ -402,14 +402,56 @@ const plexLimiter = rateLimit({
 
 const handleBody = z.object({ handle: z.string().min(16).max(100) }).strict();
 
-/** Starts "Sign in with Plex": the browser opens `authUrl` and polls with `handle`. */
-authRouter.post('/plex/start', setupLimiter, async (_req, res) => {
+const isSafeForwardUrl = (v: string, expectedHost?: string) => {
+  try {
+    const u = new URL(v);
+    return (
+      (u.protocol === 'http:' || u.protocol === 'https:') &&
+      u.pathname === '/plex-done' &&
+      !u.search &&
+      !u.hash &&
+      (!expectedHost || u.host.toLowerCase() === expectedHost.toLowerCase())
+    );
+  } catch {
+    return false;
+  }
+};
+
+const plexStartBody = z
+  .object({
+    pinId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+    code: z.string().min(4).max(128).optional(),
+    forwardUrl: z.string().max(512).optional(),
+  })
+  .strict()
+  .refine((b) => (b.pinId === undefined) === (b.code === undefined), 'pinId and code must be sent together');
+
+/** Client metadata so the browser can create the Plex PIN from its own IP (avoids Plex's foreign-device alert). */
+authRouter.get('/plex/config', setupLimiter, (_req, res) => {
   if (mediaReady() && !plexMode()) {
     res.status(409).json({ error: 'not_plex', message: 'Sign in with your Jellyfin account.' });
     return;
   }
+  res.set('Cache-Control', 'no-store').json(plexAuth.clientConfig());
+});
+
+/** Starts "Sign in with Plex": registers a browser-created PIN, or creates one server-side as fallback. */
+authRouter.post('/plex/start', setupLimiter, async (req, res) => {
+  if (mediaReady() && !plexMode()) {
+    res.status(409).json({ error: 'not_plex', message: 'Sign in with your Jellyfin account.' });
+    return;
+  }
+  const b = plexStartBody.safeParse(req.body ?? {});
+  if (!b.success || (b.data.forwardUrl && !isSafeForwardUrl(b.data.forwardUrl, req.get('host')))) {
+    res.status(400).json({ error: 'bad_request', message: 'Invalid request' });
+    return;
+  }
   try {
-    res.json(await plexAuth.startPin());
+    if (b.data.pinId !== undefined && b.data.code !== undefined) {
+      res.json(plexAuth.registerPin(b.data.pinId, b.data.code, b.data.forwardUrl));
+    } else {
+      res.json(await plexAuth.startPin(b.data.forwardUrl));
+    }
   } catch (err) {
     res.status(502).json({ error: 'upstream', message: `Could not reach plex.tv: ${(err as Error).message}` });
   }
