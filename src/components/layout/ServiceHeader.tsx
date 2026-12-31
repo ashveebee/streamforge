@@ -24,6 +24,8 @@ export function ServiceHeader({
   const health = useHealth();
   const s = health.data?.services.find((x) => x.id === (instance ?? id)) ?? health.data?.services.find((x) => x.id === id);
   const meta = media ? MEDIA_SERVERS[media] : SERVICES[id];
+  // The server may rename a service (OpenSubsonic wears your own server's label).
+  const name = s?.name ?? meta.name;
   const moonfinWeb = useServiceConfig().data?.moonfin?.web;
   const linkCls =
     'inline-flex h-9 items-center gap-2 rounded-xl border border-line-strong bg-white/[0.03] px-3 text-sm font-medium text-ink-2 transition hover:bg-white/[0.06] hover:text-ink';
@@ -34,7 +36,7 @@ export function ServiceHeader({
       <PageHeader
         icon={<ServiceIcon id={media && media !== 'jellyfin' ? media : id} size={52} className="rounded-2xl" />}
         eyebrow={meta.tagline}
-        title={meta.name}
+        title={name}
         description={
           <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
             {s && <StatusBadge status={s.status} />}
@@ -52,7 +54,7 @@ export function ServiceHeader({
               {actions}
               {openService && (
                 <a href={openService} target="_blank" rel="noreferrer noopener" className={linkCls}>
-                  {t('ui.open', { name: meta.name })} <ExternalLink className="size-3.5" />
+                  {t('ui.open', { name })} <ExternalLink className="size-3.5" />
                 </a>
               )}
               {openMoonfin && (

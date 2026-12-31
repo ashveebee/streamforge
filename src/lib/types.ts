@@ -2,7 +2,7 @@ import type { ArtworkRef } from './api';
 
 /* Client-side view of the StreamForge API. Mirrors server/ responses. */
 
-export type ServiceId = 'jellyfin' | 'sonarr' | 'radarr' | 'prowlarr' | 'seerr' | 'infinidisk' | 'bazarr' | 'lidarr' | 'readarr' | 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'autobrr' | 'spokarr' | 'shoko';
+export type ServiceId = 'jellyfin' | 'sonarr' | 'radarr' | 'prowlarr' | 'seerr' | 'infinidisk' | 'bazarr' | 'lidarr' | 'readarr' | 'whisparr' | 'tdarr' | 'unmanic' | 'audiobookshelf' | 'opensubsonic' | 'autobrr' | 'spokarr' | 'shoko';
 export type ServiceStatus = 'healthy' | 'degraded' | 'offline' | 'unconfigured';
 
 export interface User {
@@ -455,8 +455,12 @@ export interface ServiceSettingsView {
   publicUrl: string;
   apiKeySet: boolean;
   apiKeyHint?: string;
-  /** Spokarr and Shoko only: the account they sign in with (the API key field holds its password). */
+  /** Spokarr, Shoko and OpenSubsonic: the account they sign in with (the API key field holds its password). */
   username?: string;
+  /** OpenSubsonic only: a label for the connected server, shown on its page. */
+  serverName?: string;
+  /** OpenSubsonic only: show extended info (Aurral's download queue). */
+  extendedInfo?: boolean;
   /** Infinidisk only. */
   authHeader?: string;
   statusPath?: string;
@@ -535,8 +539,12 @@ export interface ServiceSettingsInput {
   publicUrl?: string;
   /** Omit to keep the saved key; empty string removes it. */
   apiKey?: string;
-  /** Spokarr and Shoko only. */
+  /** Spokarr, Shoko and OpenSubsonic only. */
   username?: string;
+  /** OpenSubsonic only: a label for the connected server. */
+  serverName?: string;
+  /** OpenSubsonic only: show extended info (Aurral's download queue). */
+  extendedInfo?: boolean;
   authHeader?: string;
   statusPath?: string;
   healthPath?: string;

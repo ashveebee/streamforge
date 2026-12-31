@@ -16,6 +16,7 @@ const ui: Messages['ui'] = {
     tdarr: 'Transkodierung',
     unmanic: 'Transkodierung',
     audiobookshelf: 'Hörbücher',
+    opensubsonic: 'Musicserver',
     autobrr: 'IRC-Releases',
     spokarr: 'Hörbuch-Anfragen',
     shoko: 'Anime-Bibliothek',

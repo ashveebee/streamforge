@@ -62,6 +62,8 @@ export const useServiceConfig = () =>
       api<{
         services: Record<ServiceId, boolean>;
         enabled: Record<ServiceId, boolean>;
+        /** Display names that differ from the defaults (OpenSubsonic wears your server's label). */
+        names?: Partial<Record<ServiceId, string>>;
         instances: ArrInstanceRef[];
         jellyfinServers?: JellyfinServerRef[];
         /** The server people sign in with. */

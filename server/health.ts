@@ -17,7 +17,7 @@ import { onQueueSample } from './services/queueWatch.js';
 import { stalledMap } from './services/cleanup.js';
 import { clientTotals } from './services/clients/index.js';
 import { emit } from './services/notify.js';
-import { isConfigured, isEnabled, onSettingsChange, publicUrl, SERVICE_IDS, SERVICE_NAMES } from './settings.js';
+import { isConfigured, isEnabled, onSettingsChange, publicUrl, serviceName, SERVICE_IDS, SERVICE_NAMES } from './settings.js';
 import type { ServiceClient } from './lib/http.js';
 import type { HealthIssue, HealthProbe, ServiceId } from './services/types.js';
 
@@ -83,6 +83,7 @@ function probeFor(id: ServiceId): (() => Promise<HealthProbe>) | undefined {
     case 'tdarr':
     case 'unmanic':
     case 'audiobookshelf':
+    case 'opensubsonic':
     case 'autobrr':
     case 'spokarr':
       return appProbe(id);
@@ -114,7 +115,7 @@ function freshState(id: ServiceId): ServiceHealth {
   return {
     id,
     kind: id,
-    name: SERVICE_NAMES[id],
+    name: serviceName(id),
     configured,
     status: configured ? 'offline' : 'unconfigured',
     issues: [],

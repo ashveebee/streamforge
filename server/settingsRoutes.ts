@@ -99,8 +99,12 @@ const body = z
     publicUrl: urlField.optional(),
     /** Omitted = keep the saved key; empty string = remove it. */
     apiKey: z.string().trim().max(1024).optional(),
-    /** Spokarr and Shoko only: the account they sign in with. */
+    /** Spokarr, Shoko and OpenSubsonic: the account they sign in with. */
     username: z.string().trim().max(256).optional(),
+    /** OpenSubsonic only: a label for the connected server. */
+    serverName: z.string().trim().max(128).optional(),
+    /** OpenSubsonic only: show extended info (Aurral's extras). */
+    extendedInfo: z.boolean().optional(),
     authHeader: z
       .string()
       .trim()
@@ -123,7 +127,9 @@ function merge(id: ServiceId, b: Body): ServiceSettings {
   if (b.url !== undefined) next.url = b.url;
   if (b.publicUrl !== undefined) next.publicUrl = b.publicUrl;
   if (b.apiKey !== undefined) next.apiKey = b.apiKey;
-  if (id === 'spokarr' || id === 'shoko') next.username = b.username ?? current.username;
+  if (id === 'spokarr' || id === 'shoko' || id === 'opensubsonic') next.username = b.username ?? current.username;
+  if (id === 'opensubsonic') next.serverName = b.serverName ?? current.serverName;
+  if (id === 'opensubsonic') next.extendedInfo = b.extendedInfo ?? current.extendedInfo;
   if (id === 'infinidisk') {
     next.authHeader = b.authHeader ?? current.authHeader;
     next.statusPath = b.statusPath ?? current.statusPath;
@@ -132,7 +138,8 @@ function merge(id: ServiceId, b: Body): ServiceSettings {
   }
   // Never send a saved key to a different server unless it was re-entered.
   if (b.apiKey === undefined && current.apiKey && origin(next.url) !== origin(current.url)) {
-    throw new SettingsError(id === 'spokarr' || id === 'shoko' ? 'Re-enter the password when changing the server address.' : 'Re-enter the API key when changing the server address.');
+    const passwordMode = id === 'spokarr' || id === 'shoko' || (id === 'opensubsonic' && !!next.username);
+    throw new SettingsError(passwordMode ? 'Re-enter the password when changing the server address.' : 'Re-enter the API key when changing the server address.');
   }
   return next;
 }
@@ -146,6 +153,7 @@ function missing(id: ServiceId, s: ServiceSettings) {
   if (id === 'tdarr' || id === 'unmanic') return 'Enter the server address.';
   if (id === 'spokarr') return 'Enter the server address, username and password.';
   if (id === 'shoko') return 'Enter the server address and a Shoko username.';
+  if (id === 'opensubsonic') return s.url ? 'Enter the API key, or a username and password.' : 'Enter the server address and API key.';
   return s.url ? 'Enter the API key.' : 'Enter the server address and API key.';
 }
 
@@ -176,6 +184,8 @@ export async function testSettings(id: ServiceId, s: ServiceSettings): Promise<H
     case 'autobrr':
       return appProbe(id, { url, apiKey: apiKey || undefined })!();
     case 'spokarr':
+      return appProbe(id, { url, apiKey, username: s.username })!();
+    case 'opensubsonic':
       return appProbe(id, { url, apiKey, username: s.username })!();
     case 'shoko':
       // A fresh client, so a person pressing Test may sign in again after a refusal.
