@@ -12,6 +12,7 @@ import { seerr, seerrProbe } from './services/seerr.js';
 import { infinidiskProbe } from './services/infinidisk.js';
 import { bazarr, bazarrProbe } from './services/bazarr.js';
 import { shoko, shokoProbe } from './services/shoko.js';
+import { quasarr, quasarrProbe } from './services/quasarr.js';
 import { lidarr, musicQueue, readarr, type BookOrMusic } from './services/music.js';
 import { onQueueSample } from './services/queueWatch.js';
 import { stalledMap } from './services/cleanup.js';
@@ -75,6 +76,8 @@ function probeFor(id: ServiceId): (() => Promise<HealthProbe>) | undefined {
       return bazarr() && (() => bazarrProbe());
     case 'shoko':
       return shoko() && (() => shokoProbe());
+    case 'quasarr':
+      return quasarr() && (() => quasarrProbe());
     case 'lidarr':
       return arr(lidarr(), 'v1');
     case 'readarr':

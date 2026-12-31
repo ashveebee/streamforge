@@ -19,6 +19,7 @@ const ui: Messages['ui'] = {
     autobrr: 'Sorties IRC',
     spokarr: 'Demandes de livres audio',
     shoko: 'Bibliothèque d’anime',
+    quasarr: 'DDL et CAPTCHAs',
   },
   method: { directPlay: 'Lecture directe', directStream: 'Flux direct', transcode: 'Transcodage' },
   kind: {

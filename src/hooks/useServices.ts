@@ -289,3 +289,88 @@ export function useShokoAction() {
     onSuccess: () => setTimeout(() => void qc.invalidateQueries({ queryKey: ['shoko'], exact: true }), 5000),
   });
 }
+
+/* ---------------------------------- quasarr --------------------------------- */
+
+export interface QuasarrDownload {
+  id: string;
+  title: string;
+  category?: string;
+  state: string;
+  stage?: string;
+  totalBytes?: number;
+  downloadedBytes?: number;
+  percent?: number;
+  etaSeconds?: number;
+  interactionRequired: boolean;
+  interaction?: {
+    type: string;
+    url?: string;
+    automaticSolving?: string;
+    linkProtections: string[];
+    mirrors: string[];
+  };
+  retryable: boolean;
+  importReady: boolean;
+  outputPath?: string;
+  error?: string;
+  source?: string;
+  createdAt?: string;
+}
+
+export interface QuasarrSource {
+  key: string;
+  language?: string;
+  categories: number[];
+  requiresLogin: boolean;
+  issue?: { operation: string; since?: string };
+}
+
+export interface QuasarrOverview {
+  version?: string;
+  apiVersion?: string;
+  webUrl: string;
+  downloaderConnected: boolean;
+  health: {
+    status: string;
+    downloader?: { name: string; ok: boolean };
+    automaticCaptchaSolving: boolean;
+    sourcesOk: boolean;
+    sourcesConfigured: number;
+    sourcesWithIssues: string[];
+    movieMetadataOk?: boolean;
+    tvMetadataOk?: boolean;
+  };
+  summary: {
+    total: number;
+    captchas: number;
+    downloading: number;
+    queued: number;
+    extracting: number;
+    paused: number;
+    completed: number;
+    failed: number;
+    healthySources: number;
+    issueSources: number;
+  };
+  captchas: QuasarrDownload[];
+  downloads: QuasarrDownload[];
+  sources: QuasarrSource[];
+  categories: string[];
+}
+
+export const useQuasarr = () => {
+  const on = useConfigured('quasarr');
+  return useQuery({ queryKey: ['quasarr'], queryFn: ({ signal }) => api<QuasarrOverview>('/quasarr/overview', { signal }), refetchInterval: 10_000, enabled: on });
+};
+
+export function useQuasarrAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (a: { kind: 'remove'; id: string; deleteData: boolean } | { kind: 'retry'; id: string }) =>
+      a.kind === 'retry'
+        ? api<{ ok: boolean }>(`/quasarr/downloads/${encodeURIComponent(a.id)}/retry`, { method: 'POST' })
+        : api<{ ok: boolean }>(`/quasarr/downloads/${encodeURIComponent(a.id)}?deleteData=${a.deleteData ? 'true' : 'false'}`, { method: 'DELETE' }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['quasarr'], exact: true }),
+  });
+}

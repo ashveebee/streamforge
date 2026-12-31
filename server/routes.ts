@@ -48,6 +48,7 @@ import { DiagnosisError, diagnosisStatus, explain, updateDiagnosisPrefs } from '
 import { setAlertPercent, storageForecast } from './services/storage.js';
 import { storageVolumes } from './services/storageVolumes.js';
 import { prowlarrOverview } from './services/prowlarr.js';
+import { quasarrOverview, quasarrRemoveDownload, quasarrRetryDownload } from './services/quasarr.js';
 import { decideRequest, seerrOverview } from './services/seerr.js';
 import { knownRequestSource, requestSource } from './services/requestSource.js';
 import { appApiSettings, claimOwner, newKey as newAppKey, peopleCount as appApiPeople, saveAppApi } from './appapi/base.js';
@@ -667,6 +668,34 @@ api.post(
   handle('shoko', async (req) => {
     audit(req, '[shoko] run import');
     return shokoRunImport();
+  }),
+);
+
+/* ---------------------------------- quasarr --------------------------------- */
+
+const quasarrDownloadId = (v: unknown) => {
+  const s = String(v ?? '');
+  if (!/^[\w.-]{1,128}$/.test(s)) throw new HttpError(400, 'Invalid download id');
+  return s;
+};
+api.get('/quasarr/overview', handle('quasarr', () => quasarrOverview()));
+api.delete(
+  '/quasarr/downloads/:id',
+  requireAdmin,
+  handle('quasarr', async (req) => {
+    const id = quasarrDownloadId(req.params.id);
+    const deleteData = req.query.deleteData !== 'false';
+    audit(req, `[quasarr] removed download ${id}${deleteData ? ' (with files)' : ''}`);
+    return quasarrRemoveDownload(id, deleteData);
+  }),
+);
+api.post(
+  '/quasarr/downloads/:id/retry',
+  requireAdmin,
+  handle('quasarr', async (req) => {
+    const id = quasarrDownloadId(req.params.id);
+    audit(req, `[quasarr] retried download ${id}`);
+    return quasarrRetryDownload(id);
   }),
 );
 

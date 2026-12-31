@@ -17,6 +17,7 @@ import { seerrClient, seerrProbe } from './services/seerr.js';
 import { infinidiskProbe, infinidiskTarget } from './services/infinidisk.js';
 import { bazarrClient, bazarrProbe } from './services/bazarr.js';
 import { shokoClient, shokoProbe } from './services/shoko.js';
+import { quasarrClient, quasarrProbe } from './services/quasarr.js';
 import {
   addPushSubscription,
   CHANNEL_TYPES,
@@ -180,6 +181,8 @@ export async function testSettings(id: ServiceId, s: ServiceSettings): Promise<H
     case 'shoko':
       // A fresh client, so a person pressing Test may sign in again after a refusal.
       return shokoProbe(shokoClient({ url, apiKey, username: s.username }));
+    case 'quasarr':
+      return quasarrProbe(quasarrClient({ url, publicUrl: s.publicUrl, apiKey }));
   }
 }
 

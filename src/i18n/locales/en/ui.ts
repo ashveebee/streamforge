@@ -23,6 +23,7 @@ export default {
     autobrr: 'IRC releases',
     spokarr: 'Audiobook requests',
     shoko: 'Anime library',
+    quasarr: 'DDL & CAPTCHAs',
   },
   method: {
     directPlay: 'Direct Play',

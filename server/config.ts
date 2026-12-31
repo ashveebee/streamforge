@@ -81,6 +81,9 @@ const schema = z.object({
   SHOKO_PUBLIC_URL: optionalUrl,
   SHOKO_USERNAME: optionalString,
   SHOKO_PASSWORD: optionalString,
+  QUASARR_URL: optionalUrl,
+  QUASARR_PUBLIC_URL: optionalUrl,
+  QUASARR_API_KEY: optionalString,
 
   INFINIDISK_URL: optionalUrl,
   INFINIDISK_PUBLIC_URL: optionalUrl,
@@ -154,6 +157,7 @@ export const config = {
     spokarr: { url: env.SPOKARR_URL, publicUrl: env.SPOKARR_PUBLIC_URL, username: env.SPOKARR_USERNAME, apiKey: env.SPOKARR_PASSWORD },
     // Shoko signs in with a Shoko user too; the password (often blank for "Default") sits where a key would.
     shoko: { url: env.SHOKO_URL, publicUrl: env.SHOKO_PUBLIC_URL, username: env.SHOKO_USERNAME, apiKey: env.SHOKO_PASSWORD },
+    quasarr: { url: env.QUASARR_URL, publicUrl: env.QUASARR_PUBLIC_URL, apiKey: env.QUASARR_API_KEY },
     infinidisk: {
       url: env.INFINIDISK_URL,
       publicUrl: env.INFINIDISK_PUBLIC_URL,

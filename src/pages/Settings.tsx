@@ -89,6 +89,7 @@ const HELP: Record<ServiceId, { placeholder: string; keyHelp: MessageKey; keyOpt
   autobrr: { placeholder: 'https://autobrr.example.com', keyHelp: 'ext.apps.keyHelp.autobrr' },
   spokarr: { placeholder: 'http://spokarr.local:5057', keyHelp: 'ext.apps.spokarr.passwordHelp' },
   shoko: { placeholder: 'http://shoko.local:8111', keyHelp: 'svc.shoko.passwordHelp', keyOptional: true },
+  quasarr: { placeholder: 'http://quasarr.local:8080', keyHelp: 'svc.quasarr.keyHelp' },
 };
 
 /* -------------------------------- inputs -------------------------------- */
@@ -516,7 +517,7 @@ function ServiceCard({ s, index }: { s: ServiceSettingsView; index: number }) {
 const GROUPS = [
   { id: 'media', services: ['jellyfin'] },
   { id: 'library', services: ['sonarr', 'radarr', 'lidarr', 'readarr', 'whisparr'] },
-  { id: 'indexers', services: ['prowlarr', 'autobrr'] },
+  { id: 'indexers', services: ['prowlarr', 'quasarr', 'autobrr'] },
   { id: 'requests', services: ['seerr'] },
   { id: 'metadata', services: ['bazarr', 'shoko'] },
   { id: 'storage', services: ['infinidisk'] },

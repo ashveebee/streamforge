@@ -31,6 +31,7 @@ const SpokarrPage = lazyPage(() => import('@/pages/Apps').then((m) => ({ default
 const AutobrrPage = lazyPage(() => import('@/pages/Apps').then((m) => ({ default: m.AutobrrPage })));
 const Bazarr = lazyPage(() => import('@/pages/Bazarr'));
 const Shoko = lazyPage(() => import('@/pages/Shoko'));
+const Quasarr = lazyPage(() => import('@/pages/Quasarr'));
 const Lidarr = lazyPage(() => import('@/pages/Music').then((m) => ({ default: m.LidarrPage })));
 const Readarr = lazyPage(() => import('@/pages/Music').then((m) => ({ default: m.ReadarrPage })));
 const Infinidisk = lazyPage(() => import('@/pages/Infinidisk'));
@@ -223,6 +224,7 @@ const router = createBrowserRouter([
       { path: '/infinidisk', element: page(<Infinidisk />, 'infinidisk') },
       { path: '/bazarr', element: page(<Bazarr />, 'bazarr') },
       { path: '/shoko', element: page(<Shoko />, 'shoko') },
+      { path: '/quasarr', element: page(<Quasarr />, 'quasarr') },
       { path: '/lidarr', element: page(<Lidarr />, 'lidarr') },
       { path: '/readarr', element: page(<Readarr />, 'readarr') },
       { path: '/whisparr', element: page(<WhisparrPage />, 'whisparr') },
